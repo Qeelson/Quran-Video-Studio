@@ -15,7 +15,47 @@ const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
 function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}
 function fillReciters(){reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.audioEditions.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')}
 async function loadSurahs(){try{const list=await QuranData.surahs();surahSelect.innerHTML=list.map(s=>'<option value="'+s.number+'">'+s.number+' · '+s.englishName+'</option>').join('');await loadVerses();setStatus('Quran text and English translation are connected.')}catch(e){setStatus('Could not load Quran data. Check your connection and try again.',true)}}
-async function loadVerses(){try{currentVerses=await QuranData.verses(Number(surahSelect.value));const select=$('#verse-range');select.innerHTML='<option value="all">All verses ('+currentVerses.length+')</option>'+currentVerses.map(v=>'<option value="'+v.numberInSurah+'">'+v.numberInSurah+'</option>').join('');renderVerse(0)}catch(e){setStatus('Unable to load this Surah right now.',true)}}
+async function loadVerses(){try{currentVerses=await QuranData.verses(Number(surahSelect.value));const select=$('#verse-range');select.innerHTML='<option value="all">All verses ('+currentVerses.length+')</option>'+currentVerses.map(v=>'<option value="'+v.numberInSurah+'">Verse '+v.numberInSurah+'</option>').join('');renderVerse(0);buildVerseTimings()}catch(e){setStatus('Unable to load this Surah right now.',true)}}
+
+let verseTimings=[];
+function formatSeconds(value){const n=Math.max(0,Number(value)||0);const mins=Math.floor(n/60);const secs=(n%60).toFixed(1).padStart(4,'0');return String(mins).padStart(2,'0')+':'+secs}
+function buildVerseTimings(){
+  verseTimings=currentVerses.map((verse,index)=>({number:verse.numberInSurah,start:index*5,end:(index+1)*5}));
+  renderTimingRows();
+}
+function renderTimingRows(){
+  const host=$('#verse-timing-list');if(!host)return;
+  host.replaceChildren();
+  const summary=$('#timing-summary');
+  if(summary)summary.textContent=verseTimings.length+' verses · '+(verseTimings.length?formatSeconds(verseTimings[0].start)+' to '+formatSeconds(verseTimings[verseTimings.length-1].end):'No verses loaded')+' · Draft timing only';
+  verseTimings.forEach((timing,index)=>{
+    const verse=currentVerses.find(v=>v.numberInSurah===timing.number);if(!verse)return;
+    const row=document.createElement('article');row.className='timing-row';
+    const top=document.createElement('div');top.className='timing-row-top';
+    const number=document.createElement('b');number.className='timing-number';number.textContent=String(timing.number).padStart(2,'0');
+    const preview=document.createElement('button');preview.type='button';preview.className='secondary timing-preview';preview.textContent='Preview verse';preview.addEventListener('click',()=>{renderVerse(index);$('#verse-range').value=String(timing.number)});
+    top.append(number,preview);
+    const arabic=document.createElement('div');arabic.className='timing-arabic';arabic.dir='rtl';arabic.textContent=verse.arabic;
+    const english=document.createElement('p');english.className='timing-english';english.textContent=verse.english;
+    const controls=document.createElement('div');controls.className='timing-inputs';
+    [['Start (sec)','start'],['End (sec)','end']].forEach(([label,key])=>{
+      const wrap=document.createElement('label');wrap.className='timing-field';wrap.append(document.createTextNode(label));
+      const input=document.createElement('input');input.type='number';input.min='0';input.step='0.1';input.value=timing[key].toFixed(1);input.setAttribute('aria-label',label+' for verse '+timing.number);
+      input.addEventListener('change',()=>{
+        const value=Number(input.value);
+        if(!Number.isFinite(value)||value<0){input.value=timing[key].toFixed(1);return}
+        timing[key]=Math.round(value*10)/10;
+        if(timing.end<=timing.start){if(key==='start')timing.end=timing.start+0.1;else timing.start=Math.max(0,timing.end-0.1)}
+        renderTimingRows();
+      });
+      wrap.append(input);controls.append(wrap);
+    });
+    row.append(top,arabic,english,controls);host.append(row);
+  });
+}
+$('#load-editor-verses').onclick=()=>{if(!currentVerses.length){setStatus('Load Quran verses before editing timings.',true);return}buildVerseTimings()};
+$('#reset-timings').onclick=()=>buildVerseTimings();
+
 function renderVerse(index){const v=currentVerses[index];if(!v)return;$('.arabic-preview').textContent=v.arabic;$('.translation-preview').textContent=v.english;$('.surah-preview').textContent='VERSE '+v.numberInSurah+' · '+surahSelect.options[surahSelect.selectedIndex].text}
 surahSelect.addEventListener('change',loadVerses);$('#verse-range').addEventListener('change',e=>{const index=e.target.value==='all'?0:currentVerses.findIndex(v=>v.numberInSurah===Number(e.target.value));renderVerse(index)});
 let recitationAudio=new Audio();let recitationTracks=[];let recitationIndex=0;let recitationBusy=false;
@@ -54,5 +94,5 @@ reciterSelect.addEventListener('change',stopRecitation);
 function updateReciterList(){const list=$('.reciter-list');list.innerHTML=QuranData.audioEditions.map(r=>'<div><span>'+r.name+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('');list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;show('studio')})}
 $('#auto-create').onclick=()=>{if(!fileInput.files[0])return setStatus('Upload background footage first.',true);if(!reciterSelect.value)return setStatus('Choose a reciter first.',true);setStatus('Your video setup is ready. You can preview the selected recitation. MP4 rendering still needs a verified timing source and FFmpeg worker.',true)};
 $('#export-top').onclick=()=>setStatus('Export will be enabled after the rendering service is connected.',true);
-$('#add-verse').onclick=()=>{const box=$('.verse-placeholder').parentElement;const row=document.createElement('div');row.className='verse-placeholder';row.innerHTML='<b>+</b><span>New verse timing row</span><small>Timing source required</small>';box.insertBefore(row,$('#add-verse'))};
+
 fillReciters();updateReciterList();loadSurahs();
