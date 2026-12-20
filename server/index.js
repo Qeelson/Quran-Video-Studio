@@ -28,9 +28,7 @@ app.post('/api/projects/:id/background',upload.single('video'),(req,res)=>{try{c
 app.post('/api/projects/:id/render',async(req,res)=>{
  try{
   const p=project(req.params.id);if(!p.background||!fs.existsSync(p.background))return res.status(400).json({error:'Upload background footage first.'});
-  const body=req.body||{};const audioUrl=String(body.audioUrl||'');let parsed;
-  try{parsed=new URL(audioUrl)}catch{return res.status(400).json({error:'A valid recitation audio URL is required.'})}
-  if(parsed.protocol!=='https:'||!['cdn.islamic.network','everyayah.com','cdn.alquran.cloud'].includes(parsed.hostname))return res.status(400).json({error:'Audio host is not on the approved source list.'});
+  const body=req.body||{};const audioUrls=Array.isArray(body.audioUrls)?body.audioUrls.map(String):[String(body.audioUrl||'')];if(!audioUrls.length||audioUrls.length>300)return res.status(400).json({error:'Provide recitation audio URLs for the selected verses.'});for(const url of audioUrls){let parsed;try{parsed=new URL(url)}catch{return res.status(400).json({error:'A valid recitation audio URL is required.'})}if(parsed.protocol!=='https:'||!['cdn.islamic.network','everyayah.com','cdn.alquran.cloud'].includes(parsed.hostname))return res.status(400).json({error:'Audio host is not on the approved source list.'})}
   const verses=body.verses;if(!Array.isArray(verses)||!verses.length||verses.length>300)return res.status(400).json({error:'Provide 1 to 300 verse subtitle entries.'});
   let previous=0;for(const v of verses){if(!Number.isFinite(v.start)||!Number.isFinite(v.end)||v.start<0||v.end<=v.start||v.start<previous)return res.status(400).json({error:'Verse timings must be positive, ordered and non-overlapping.'});if(!safeText(v.arabic)||!safeText(v.english))return res.status(400).json({error:'Each verse needs Arabic and English text.'});previous=v.end}
   const jobId=id(),dir=path.join(ROOT,jobId);fs.mkdirSync(dir);const output=path.join(dir,'quran-video.mp4'),audio=path.join(dir,'recitation.mp3'),subtitle=path.join(dir,'subtitles.srt');
@@ -39,8 +37,7 @@ app.post('/api/projects/:id/render',async(req,res)=>{
   (async()=>{
    const job=jobs.get(jobId);job.status='running';
    try{
-    const response=await fetch(audioUrl,{signal:AbortSignal.timeout(120000)});if(!response.ok)throw new Error('Recitation audio download failed: '+response.status);
-    fs.writeFileSync(audio,Buffer.from(await response.arrayBuffer()));
+    const parts=[];for(let i=0;i<audioUrls.length;i++){const response=await fetch(audioUrls[i],{signal:AbortSignal.timeout(120000)});if(!response.ok)throw new Error('Recitation audio download failed: '+response.status);const part=path.join(dir,'part-'+String(i).padStart(4,'0')+'.mp3');fs.writeFileSync(part,Buffer.from(await response.arrayBuffer()));parts.push(part)}const concat=path.join(dir,'audio-list.txt');fs.writeFileSync(concat,parts.map(file=>\"file '\"+file.replace(/'/g,\"'\\\\''\")+\"'\").join('\\n'));await new Promise((resolve,reject)=>{const ff=spawn(process.env.FFMPEG_PATH||'ffmpeg',['-y','-f','concat','-safe','0','-i',concat,'-c','copy',audio]);ff.on('error',reject);ff.on('close',code=>code===0?resolve():reject(new Error('Could not join verse audio files.'))) });
     let srt='',n=1;for(const v of verses){srt+=n+++'\n'+srtTime(v.start)+' --> '+srtTime(v.end)+'\n'+safeText(v.arabic)+'\n'+safeText(v.english)+'\n\n'}fs.writeFileSync(subtitle,srt,'utf8');
     const args=['-y','-i',p.background,'-i',audio,'-vf',`subtitles='${subtitle.replace(/'/g,"\\\\'")}'`,'-map','0:v:0','-map','1:a:0','-c:v','libx264','-preset','veryfast','-crf','21','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',output];
     await new Promise((resolve,reject)=>{const ff=spawn(process.env.FFMPEG_PATH||'ffmpeg',args);let err='';ff.stderr.on('data',d=>{err=(err+d.toString()).slice(-6000)});ff.on('error',reject);ff.on('close',code=>code===0?resolve():reject(new Error('FFmpeg failed: '+err.slice(-1200))))});
