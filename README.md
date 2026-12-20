@@ -18,7 +18,17 @@ A web workspace for creating Quran recitation videos with Arabic text, English t
 This first commit is the frontend foundation, not a finished video renderer. The browser can now request reciter audio URLs from AlQuran Cloud and stream them one verse at a time for preview. This does not yet create a combined recitation file or an MP4. Automatic generation and export require a backend rendering service (for example FFmpeg), persistent media storage, reliable verse timestamps, and documented permission for the intended use of each recitation. Reciter audio must not be redistributed until the provider's terms and permissions are confirmed. Quran text and translation must be checked against authoritative sources and their attribution requirements.
 
 ## Run locally
-Open `index.html` in a modern browser. No build step is required for this initial frontend.
+
+Requirements: Node.js 20+, FFmpeg, and fonts with Arabic glyph support (Noto Naskh Arabic is recommended).
+
+```bash
+npm install
+npm start
+```
+
+Open `http://localhost:3000`. The API health check is `/api/health`.
+
+The repository includes a Dockerfile that installs FFmpeg and Noto fonts. The current job registry and project metadata are in memory, and rendered files are stored in the container temporary directory; a restart clears them. This is an initial single-instance renderer, not yet a production distributed queue.
 
 ## Planned architecture
 - Frontend: React/Next.js migration as the editor grows
@@ -30,5 +40,5 @@ Open `index.html` in a modern browser. No build step is required for this initia
 ## Roadmap
 1. Connect verified Quran text and English translation.
 2. Complete reciter edition validation and document audio-use permissions; integrate a trusted verse-level timing source.
-3. Build backend render jobs, preview generation and MP4 export.
+3. Harden the FFmpeg render service with persistent storage, authenticated jobs, reliable verse timing data and production queue workers.
 4. Expand project persistence and connect editor timing data to the render-job API.
