@@ -19,8 +19,11 @@ async function loadVerses(){try{currentVerses=await QuranData.verses(Number(sura
 
 let verseTimings=[];
 function formatSeconds(value){const n=Math.max(0,Number(value)||0);const mins=Math.floor(n/60);const secs=(n%60).toFixed(1).padStart(4,'0');return String(mins).padStart(2,'0')+':'+secs}
+function timingStorageKey(){return 'quran-studio-timings-'+surahSelect.value}
+function saveVerseTimings(){try{localStorage.setItem(timingStorageKey(),JSON.stringify(verseTimings))}catch(error){console.warn('Could not save timing draft in this browser.',error)}}
 function buildVerseTimings(){
-  verseTimings=currentVerses.map((verse,index)=>({number:verse.numberInSurah,start:index*5,end:(index+1)*5}));
+  let saved=[];try{saved=JSON.parse(localStorage.getItem(timingStorageKey())||'[]')}catch(error){saved=[]}
+  verseTimings=currentVerses.map((verse,index)=>{const prior=saved.find(item=>item.number===verse.numberInSurah);return prior&&Number.isFinite(prior.start)&&Number.isFinite(prior.end)&&prior.start>=0&&prior.end>prior.start?{number:verse.numberInSurah,start:prior.start,end:prior.end}:{number:verse.numberInSurah,start:index*5,end:(index+1)*5}});
   renderTimingRows();
 }
 function renderTimingRows(){
@@ -46,7 +49,7 @@ function renderTimingRows(){
         if(!Number.isFinite(value)||value<0){input.value=timing[key].toFixed(1);return}
         timing[key]=Math.round(value*10)/10;
         if(timing.end<=timing.start){if(key==='start')timing.end=timing.start+0.1;else timing.start=Math.max(0,timing.end-0.1)}
-        renderTimingRows();
+        saveVerseTimings();renderTimingRows();
       });
       wrap.append(input);controls.append(wrap);
     });
@@ -54,7 +57,7 @@ function renderTimingRows(){
   });
 }
 $('#load-editor-verses').onclick=()=>{if(!currentVerses.length){setStatus('Load Quran verses before editing timings.',true);return}buildVerseTimings()};
-$('#reset-timings').onclick=()=>buildVerseTimings();
+$('#reset-timings').onclick=()=>{try{localStorage.removeItem(timingStorageKey())}catch(error){}buildVerseTimings()};
 
 function renderVerse(index){const v=currentVerses[index];if(!v)return;$('.arabic-preview').textContent=v.arabic;$('.translation-preview').textContent=v.english;$('.surah-preview').textContent='VERSE '+v.numberInSurah+' · '+surahSelect.options[surahSelect.selectedIndex].text}
 surahSelect.addEventListener('change',loadVerses);$('#verse-range').addEventListener('change',e=>{const index=e.target.value==='all'?0:currentVerses.findIndex(v=>v.numberInSurah===Number(e.target.value));renderVerse(index)});
