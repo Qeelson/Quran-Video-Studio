@@ -1,13 +1,15 @@
 {
   "name": "quran-video-studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Create Quran recitation videos with Arabic text and English translation.",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "express": "^4.21.2",
     "multer": "^1.4.5-lts.1"
