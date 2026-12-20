@@ -35,7 +35,15 @@
   async function recitation(surahNumber,editionId){
     const edition=audioEditions.find(item=>item.id===editionId);
     if(!edition) throw new Error('Unknown reciter edition');
-    return {edition,audio:await get('/surah/'+surahNumber+'/'+editionId)};
+    const data=await get('/surah/'+surahNumber+'/'+editionId);
+    const ayahs=(data.ayahs||[]).map(ayah=>({
+      number:ayah.number,
+      numberInSurah:ayah.numberInSurah,
+      audioUrl:ayah.audio || null,
+      audioSecondary:Array.isArray(ayah.audioSecondary)?ayah.audioSecondary:[]
+    }));
+    if(!ayahs.length || ayahs.some(ayah=>!ayah.audioUrl)) throw new Error('Audio URLs are not available for this reciter.');
+    return {edition,surahNumber,ayahs};
   }
   window.QuranData={surahs,verses,recitation,audioEditions,englishEdition:ENGLISH_EDITION};
 })();
