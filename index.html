@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101713" />
+  <title>Quran Video Studio</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="brand-mark">۞</span><span>Quran <b>Studio</b><small>VIDEO CREATOR</small></span></a>
+      <div class="nav-label">WORKSPACE</div>
+      <button class="nav active" data-view="studio">▣ <span>Studio</span></button>
+      <button class="nav" data-view="projects">▤ <span>My projects</span></button>
+      <button class="nav" data-view="reciters">♫ <span>Reciter library</span></button>
+      <div class="sidebar-bottom"><div class="status-dot"></div><span>Creative space</span><small>v0.1 preview</small></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><span class="eyebrow">QURAN VIDEO WORKSPACE</span><h1 id="page-title">Create a video</h1></div><button class="primary" id="export-top">Export video <span>↗</span></button></header>
+      <section id="studio-view">
+        <div class="intro"><div><h2>Bring the words to life.</h2><p>Create a beautiful Quran video with recitation and synchronized subtitles.</p></div><span class="step-pill">01 <i>/</i> SETUP</span></div>
+        <div class="workspace-grid">
+          <section class="panel preview-panel">
+            <div class="panel-heading"><div><span class="eyebrow">LIVE PREVIEW</span><h3>Your video canvas</h3></div><span class="preview-tag">16:9 · Preview</span></div>
+            <div class="video-canvas" id="canvas">
+              <div class="canvas-overlay"></div>
+              <div class="canvas-content"><div class="ornament">۞</div><div class="arabic-preview" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div><div class="translation-preview">In the name of Allah, the Most Compassionate, the Most Merciful</div><div class="surah-preview">AL-FATIHAH · 1:1</div></div>
+              <div class="canvas-empty" id="canvas-empty">Upload a background video to begin</div>
+            </div>
+            <div class="transport"><button id="play-preview">▶ Preview</button><span>00:00 <i> / </i> 00:00</span><span class="muted">Preview updates as you edit</span></div>
+            <div class="timeline"><div class="timeline-head"><b>Timeline</b><span>00:00 ─────────────────── 00:30</span></div><div class="track"><label>VIDEO</label><div class="track-line video-track">Background footage</div></div><div class="track"><label>AUDIO</label><div class="track-line audio-track">Quran recitation</div></div><div class="track"><label>TEXT</label><div class="track-line text-track">Arabic + English subtitles</div></div></div>
+          </section>
+          <section class="panel settings-panel">
+            <div class="panel-heading"><div><span class="eyebrow">VIDEO SETUP</span><h3>Build your scene</h3></div><span class="number">1—4</span></div>
+            <div class="field-group"><label>01 · BACKGROUND VIDEO</label><label class="upload-zone" for="video-file"><span class="upload-icon">↑</span><b>Choose your footage</b><small>MP4, MOV or WebM · Add your own video</small><input id="video-file" type="file" accept="video/*" /></label><div class="file-row" id="file-name">No video selected</div><div class="audio-control"><span>Original video audio</span><b id="mute-state">0% · Muted</b></div><input type="range" min="0" max="100" value="0" id="source-volume" /></div>
+            <div class="field-group"><label>02 · QURAN RECITATION</label><select id="reciter"><option value="">Choose a reciter</option><option>Mahmoud Khalil Al-Husary</option><option>Mishary Rashid Alafasy</option><option>Abdul Rahman Al-Sudais</option><option>Maher Al-Muaiqly</option><option>Abdul Basit Abdus Samad</option></select><small class="hint">Reciter audio will be connected after the licensed audio source is configured.</small></div>
+            <div class="field-group"><label>03 · QURAN SELECTION</label><div class="two-fields"><select id="surah"><option value="1">1 · Al-Fatihah</option><option value="2">2 · Al-Baqarah</option><option value="18">18 · Al-Kahf</option><option value="36">36 · Ya-Sin</option><option value="55">55 · Ar-Rahman</option><option value="67">67 · Al-Mulk</option><option value="112">112 · Al-Ikhlas</option></select><select id="verse-range"><option>All verses</option><option>Verses 1–5</option><option>Verses 1–7</option></select></div></div>
+            <div class="field-group"><label>04 · SUBTITLE STYLE</label><div class="style-options"><button class="style-choice selected" data-style="classic">Classic</button><button class="style-choice" data-style="minimal">Minimal</button><button class="style-choice" data-style="cinematic">Cinematic</button></div><div class="subtitle-toggles"><label><input type="checkbox" checked id="arabic-toggle"> Arabic text</label><label><input type="checkbox" checked id="english-toggle"> English translation</label></div></div>
+            <button class="primary full" id="auto-create">✦ Generate video automatically</button>
+            <p class="fine-print">You can fine-tune timing, layout and every subtitle in the manual editor.</p>
+          </section>
+        </div>
+        <section class="manual-panel panel"><div><span class="eyebrow">FOR MORE CONTROL</span><h3>Advanced manual editor</h3><p>Adjust subtitle timing, position, typography and scene layout with a detailed editing workflow.</p></div><button class="secondary" id="open-editor">Open manual editor ↗</button></section>
+      </section>
+      <section id="editor-view" class="hidden"><div class="intro"><div><h2>Manual editing</h2><p>Fine-tune the video composition and subtitle presentation.</p></div><button class="secondary" id="back-studio">← Back to setup</button></div><div class="editor-grid"><div class="panel"><span class="eyebrow">SUBTITLE DESIGN</span><h3>Typography & placement</h3><label class="control-label">Arabic font size <output id="arabic-size-out">38 px</output></label><input type="range" min="24" max="64" value="38" id="arabic-size"><label class="control-label">English font size <output id="english-size-out">16 px</output></label><input type="range" min="12" max="28" value="16" id="english-size"><label class="control-label">Subtitle position</label><select id="subtitle-position"><option>Lower centre</option><option>Centre</option><option>Upper centre</option></select><label class="control-label">Text colour</label><input type="color" value="#ffffff" id="text-color"></div><div class="panel"><span class="eyebrow">VERSE TIMING</span><h3>Subtitle sequence</h3><p class="hint">Verse-level timing controls will appear here when recitation timing data is connected.</p><div class="verse-placeholder"><b>01</b><span dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</span><small>00:00 — 00:05</small></div><div class="verse-placeholder"><b>02</b><span dir="rtl">الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ</span><small>00:05 — 00:10</small></div><button class="secondary" id="add-verse">+ Add verse row</button></div></div></section>
+      <section id="projects-view" class="hidden panel"><span class="eyebrow">YOUR WORKSPACE</span><h2>My projects</h2><p>Your saved video projects will appear here. Start by creating a new video in Studio.</p><button class="primary" id="new-project">Create a video</button></section>
+      <section id="reciters-view" class="hidden panel"><span class="eyebrow">AUDIO LIBRARY</span><h2>Reciter library</h2><p>Choose a reciter for your Quran video. Audio playback and download options will be enabled when a licensed audio provider is integrated.</p><div class="reciter-list"><div>Mahmoud Khalil Al-Husary <small>Murattal</small></div><div>Mishary Rashid Alafasy <small>Murattal</small></div><div>Abdul Rahman Al-Sudais <small>Murattal</small></div><div>Maher Al-Muaiqly <small>Murattal</small></div><div>Abdul Basit Abdus Samad <small>Murattal</small></div></div></section>
+      <footer>Quran Video Studio <span>Built with care and respect for the Quran.</span></footer>
+    </main>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>
