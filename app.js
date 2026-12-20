@@ -99,3 +99,25 @@ $('#auto-create').onclick=()=>{if(!fileInput.files[0])return setStatus('Upload b
 $('#export-top').onclick=()=>setStatus('Export will be enabled after the rendering service is connected.',true);
 
 fillReciters();updateReciterList();loadSurahs();
+
+async function startAutomaticRender(){
+ if(!fileInput.files[0])throw new Error('Upload your background footage first.');
+ if(!reciterSelect.value)throw new Error('Choose a reciter first.');
+ if(!currentVerses.length||verseTimings.length!==currentVerses.length)throw new Error('Wait for the selected Surah and timing rows to load.');
+ for(let i=0;i<verseTimings.length;i++){const t=verseTimings[i];if(t.end<=t.start)throw new Error('Check the timing for verse '+t.number+'.');if(i&&t.start<verseTimings[i-1].end)throw new Error('Verse timings overlap at verse '+t.number+'.');}
+ setStatus('Preparing video project…');
+ const created=await fetch('/api/projects',{method:'POST'});if(!created.ok)throw new Error('Rendering service is unavailable. Deploy the Node backend with FFmpeg first.');
+ const project=await created.json();
+ const form=new FormData();form.append('video',fileInput.files[0]);
+ const uploaded=await fetch('/api/projects/'+project.id+'/background',{method:'POST',body:form});
+ if(!uploaded.ok){const e=await uploaded.json();throw new Error(e.error||'Background upload failed.')}
+ setStatus('Loading recitation tracks…');
+ const recitation=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);
+ const verses=currentVerses.map((v,i)=>({number:v.numberInSurah,arabic:v.arabic,english:v.english,start:verseTimings[i].start,end:verseTimings[i].end}));
+ const response=await fetch('/api/projects/'+project.id+'/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audioUrls:recitation.ayahs.map(v=>v.audioUrl),verses})});
+ const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not start rendering.');
+ setStatus('Rendering your MP4…');
+ while(true){await new Promise(resolve=>setTimeout(resolve,2500));const check=await fetch('/api/jobs/'+result.jobId);const job=await check.json();if(!check.ok)throw new Error(job.error||'Render status unavailable.');if(job.status==='complete'){setStatus('Your MP4 is ready.');let link=$('#render-download');if(!link){link=document.createElement('a');link.id='render-download';link.className='render-download';$('#auto-create').after(link)}link.href=job.downloadUrl;link.download='quran-video.mp4';link.textContent='Download your Quran video';return}if(job.status==='failed')throw new Error(job.error||'Rendering failed.')}
+}
+$('#auto-create').onclick=async()=>{const b=$('#auto-create');b.disabled=true;b.textContent='Preparing render…';try{await startAutomaticRender()}catch(e){setStatus(e.message,true)}finally{b.disabled=false;b.textContent='✦ Generate video automatically'}};
+$('#export-top').onclick=()=>$('#auto-create').click();
