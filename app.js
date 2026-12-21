@@ -184,34 +184,29 @@ $('#export-top').onclick=()=>setStatus('Export will be enabled after the renderi
 fillReciters();updateReciterList();loadSurahs();
 
 async function startAutomaticRender(){
- if(!fileInput.files[0])throw new Error('Upload your background footage first.');
+ if(!activeBackgroundFile)throw new Error('Choose a background video or select one from Saved footage.');
  if(!reciterSelect.value)throw new Error('Choose a reciter first.');
  if(!currentVerses.length)throw new Error('Wait for the selected Surah to load.');
- const automaticTiming=$('#audio-derived-timing')?.checked!==false;
- const selectedForValidation=$('#verse-range').value==='all'?currentVerses:currentVerses.filter(v=>v.numberInSurah===Number($('#verse-range').value));
- if(!automaticTiming){
-  if(!selectedForValidation.length)throw new Error('Choose a valid verse range.');
-  let previousEnd=0;
-  for(const verse of selectedForValidation){const t=verseTimings.find(item=>item.number===verse.numberInSurah);if(!t||t.end<=t.start||t.start<previousEnd)throw new Error('Check the manual timing for verse '+verse.numberInSurah+'.');previousEnd=t.end;}
- }
- setStatus('Preparing video project…');
- const created=await fetch('/api/projects',{method:'POST'});if(!created.ok)throw new Error('Rendering service is unavailable. Deploy the Node backend with FFmpeg first.');
- const project=await created.json();
- const form=new FormData();form.append('video',fileInput.files[0]);
- const uploaded=await fetch('/api/projects/'+project.id+'/background',{method:'POST',body:form});
- if(!uploaded.ok){const e=await uploaded.json();throw new Error(e.error||'Background upload failed.')}
  setStatus('Loading recitation tracks…');
  const recitation=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);
  const selectedVerse=$('#verse-range').value;
  const selectedVerses=selectedVerse==='all'?currentVerses:currentVerses.filter(v=>v.numberInSurah===Number(selectedVerse));
  const selectedAudio=recitation.ayahs.filter(v=>selectedVerse==='all'||v.numberInSurah===Number(selectedVerse));
- const firstManualTiming=automaticTiming?null:verseTimings.find(t=>t.number===selectedVerses[0]?.numberInSurah);
- const timingOffset=firstManualTiming?.start||0;
- const verses=selectedVerses.map(v=>{const timing=automaticTiming?null:verseTimings.find(t=>t.number===v.numberInSurah);return {number:v.numberInSurah,arabic:v.arabic,english:v.english,...(timing?{start:timing.start-timingOffset,end:timing.end-timingOffset}:{})}});
- const response=await fetch('/api/projects/'+project.id+'/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audioUrls:selectedAudio.map(v=>v.audioUrl),verses,timingMode:automaticTiming?'audio':'manual',subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||38),textColor:$('#text-color')?.value||'#FFFFFF',sourceVolume:Number($('#source-volume').value)/100,aspectRatio:$('#aspect-ratio').value,subtitlePosition:$('#subtitle-position')?.value||'Lower centre',englishFontSize:Number($('#english-size')?.value||16)})});
- const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not start rendering.');
- setStatus('Rendering your MP4…');
- while(true){await new Promise(resolve=>setTimeout(resolve,2500));const check=await fetch('/api/jobs/'+result.jobId);const job=await check.json();if(!check.ok)throw new Error(job.error||'Render status unavailable.');if(job.status==='running')setStatus('Rendering your MP4… '+(job.progress||0)+'%');if(job.status==='complete'){setStatus('Your MP4 is ready. Subtitle timing: '+(job.timingMode==='audio'?'measured from recitation audio':'manual editor timings')+'.');let link=$('#render-download');if(!link){link=document.createElement('a');link.id='render-download';link.className='render-download';$('#auto-create').after(link)}link.href=job.downloadUrl;link.download='quran-video.mp4';link.textContent='Download your Quran video';return}if(job.status==='failed')throw new Error(job.error||'Rendering failed.')}
+ if(!selectedAudio.length)throw new Error('No recitation audio found for this selection.');
+ const verses=selectedVerses.map(v=>({number:v.numberInSurah,arabic:v.arabic,english:v.english}));
+ setStatus('Rendering on this device. Keep Quran Studio open while it works…');
+ const result=await QuranLocalRenderer.render({
+  videoFile:activeBackgroundFile,audioTracks:selectedAudio,verses,
+  options:{subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||38),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,subtitlePosition:$('#subtitle-position')?.value||'Lower centre',englishFontSize:Number($('#english-size')?.value||16)},
+  onProgress:p=>setStatus('Rendering on your phone… '+p+'%')
+ });
+ const id='export-'+Date.now();
+ await QuranLocalStore.put({id,kind:'export',name:result.filename,type:result.mimeType,updatedAt:Date.now(),blob:result.blob,duration:result.duration});
+ let link=$('#render-download');if(!link){link=document.createElement('a');link.id='render-download';link.className='render-download';$('#auto-create').after(link)}
+ if(window.lastQuranExportUrl)URL.revokeObjectURL(window.lastQuranExportUrl);
+ window.lastQuranExportUrl=URL.createObjectURL(result.blob);
+ link.href=window.lastQuranExportUrl;link.download=result.filename;link.textContent='Download your Quran video ('+Math.round(result.blob.size/1048576)+' MB)';
+ setStatus('Your video is ready. It was rendered on this device and saved locally. Format: WebM.');
 }
 $('#auto-create').onclick=async()=>{const b=$('#auto-create');b.disabled=true;b.textContent='Preparing render…';try{await startAutomaticRender()}catch(e){setStatus(e.message,true)}finally{b.disabled=false;b.textContent='✦ Generate video automatically'}};
 $('#export-top').onclick=()=>$('#auto-create').click();
