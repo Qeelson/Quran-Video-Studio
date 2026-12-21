@@ -41,7 +41,7 @@ async function startCanvasPreview(){
  if(previewPlaying){previewAudio.pause();video.pause();previewPlaying=false;$('#play-preview').textContent='▶ Resume preview';$('#preview-state').textContent='Preview paused';return}
  if(previewTracks.length&&previewAudio.src&&previewAudio.paused&&previewIndex<previewTracks.length){previewPlaying=true;video.play().catch(()=>{});previewAudio.play().then(()=>{$('#play-preview').textContent='Ⅱ Pause preview';$('#preview-state').textContent='Resumed'}).catch(error=>{stopCanvasPreview();setStatus('Recitation playback failed: '+error.message,true)});return}
  try{
-  if(!previewTracks.length){$('#preview-state').textContent='Loading recitation…';const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);const selected=$('#verse-range').value;previewTracks=result.ayahs.filter(x=>selected==='all'||x.numberInSurah===Number(selected));previewIndex=0}
+  if(!previewTracks.length){$('#preview-state').textContent='Loading recitation…';const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);const range=getVerseSelection();previewTracks=result.ayahs.filter(x=>x.numberInSurah>=range.start&&x.numberInSurah<=range.end);previewIndex=0}
   if(!previewTracks.length)throw new Error('No recitation tracks found for this selection.');
   previewPlaying=true;video.play().catch(()=>{});playPreviewTrack();
  }catch(error){previewPlaying=false;$('#preview-state').textContent=error.message;setStatus(error.message,true)}
@@ -60,7 +60,8 @@ const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
 function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}
 function fillReciters(){reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.audioEditions.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')}
 async function loadSurahs(){try{const list=await QuranData.surahs();surahSelect.innerHTML=list.map(s=>'<option value="'+s.number+'">'+s.number+' · '+s.englishName+'</option>').join('');await loadVerses();setStatus('Quran text and English translation are connected.')}catch(e){setStatus('Could not load Quran data. Check your connection and try again.',true)}}
-async function loadVerses(){try{currentVerses=await QuranData.verses(Number(surahSelect.value));const select=$('#verse-range');select.innerHTML='<option value="all">All verses ('+currentVerses.length+')</option>'+currentVerses.map(v=>'<option value="'+v.numberInSurah+'">Verse '+v.numberInSurah+'</option>').join('');renderVerse(0);buildVerseTimings()}catch(e){setStatus('Unable to load this Surah right now.',true)}}
+async function loadVerses(){try{currentVerses=await QuranData.verses(Number(surahSelect.value));const start=$('#verse-start'),end=$('#verse-end');const opts=currentVerses.map(v=>'<option value="'+v.numberInSurah+'">Verse '+v.numberInSurah+'</option>').join('');start.innerHTML=opts;end.innerHTML='<option value="0">End of Surah</option>'+opts;start.value='1';end.value='0';renderVerse(0);buildVerseTimings()}catch(e){setStatus('Unable to load this Surah right now.',true)}}
+function getVerseSelection(){const start=Number($('#verse-start').value||1),last=Number($('#verse-end').value||0);return {start,end:last===0?currentVerses.length:Math.max(start,Math.min(currentVerses.length,last))}}
 
 let verseTimings=[];
 function formatSeconds(value){const n=Math.max(0,Number(value)||0);const mins=Math.floor(n/60);const secs=(n%60).toFixed(1).padStart(4,'0');return String(mins).padStart(2,'0')+':'+secs}
@@ -91,7 +92,7 @@ function renderTimingRows(){
       segment.addEventListener('click',()=>{
         selectedTimingIndex=index;
         renderVerse(index);
-        $('#verse-range').value=String(timing.number);
+        $('#verse-start').value=String(timing.number);$('#verse-end').value=String(timing.number);
         renderTimingRows();
       });
       timeline.append(segment);
@@ -108,10 +109,10 @@ function renderTimingRows(){
   verseTimings.forEach((timing,index)=>{
     const verse=currentVerses.find(v=>v.numberInSurah===timing.number);if(!verse)return;
     const row=document.createElement('article');row.className='timing-row'+(index===selectedTimingIndex?' selected':'');
-    row.addEventListener('click',event=>{if(event.target.closest('input,button'))return;selectedTimingIndex=index;renderVerse(index);$('#verse-range').value=String(timing.number);renderTimingRows()});
+    row.addEventListener('click',event=>{if(event.target.closest('input,button'))return;selectedTimingIndex=index;renderVerse(index);$('#verse-start').value=String(timing.number);$('#verse-end').value=String(timing.number);renderTimingRows()});
     const top=document.createElement('div');top.className='timing-row-top';
     const number=document.createElement('b');number.className='timing-number';number.textContent=String(timing.number).padStart(2,'0');
-    const preview=document.createElement('button');preview.type='button';preview.className='secondary timing-preview';preview.textContent='Show verse';preview.addEventListener('click',()=>{selectedTimingIndex=index;renderVerse(index);$('#verse-range').value=String(timing.number);renderTimingRows()});
+    const preview=document.createElement('button');preview.type='button';preview.className='secondary timing-preview';preview.textContent='Show verse';preview.addEventListener('click',()=>{selectedTimingIndex=index;renderVerse(index);$('#verse-start').value=String(timing.number);$('#verse-end').value=String(timing.number);renderTimingRows()});
     top.append(number,preview);
     const arabic=document.createElement('div');arabic.className='timing-arabic';arabic.dir='rtl';arabic.textContent=verse.arabic;
     const english=document.createElement('p');english.className='timing-english';english.textContent=verse.english;
@@ -143,7 +144,7 @@ $('#load-editor-verses').onclick=()=>{if(!currentVerses.length){setStatus('Load 
 $('#reset-timings').onclick=()=>{try{localStorage.removeItem(timingStorageKey())}catch(error){}buildVerseTimings()};
 
 function renderVerse(index){const v=currentVerses[index];if(!v)return;$('.arabic-preview').textContent=v.arabic;$('.translation-preview').textContent=v.english;$('.surah-preview').textContent='VERSE '+v.numberInSurah+' · '+surahSelect.options[surahSelect.selectedIndex].text}
-surahSelect.addEventListener('change',loadVerses);$('#verse-range').addEventListener('change',e=>{const index=e.target.value==='all'?0:currentVerses.findIndex(v=>v.numberInSurah===Number(e.target.value));renderVerse(index)});
+surahSelect.addEventListener('change',loadVerses);function updateVersePreview(){const range=getVerseSelection();const index=currentVerses.findIndex(v=>v.numberInSurah===range.start);renderVerse(Math.max(0,index))}$('#verse-start').addEventListener('change',()=>{if(Number($('#verse-end').value)!==0&&Number($('#verse-end').value)<Number($('#verse-start').value))$('#verse-end').value=$('#verse-start').value;updateVersePreview()});$('#verse-end').addEventListener('change',updateVersePreview);
 let recitationAudio=new Audio();let recitationTracks=[];let recitationIndex=0;let recitationBusy=false;
 function audioStatus(message,error=false){const el=$('#audio-status');if(el){el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}}
 function stopRecitation(){stopCanvasPreview();previewTracks=[];recitationAudio.pause();recitationAudio.removeAttribute('src');recitationAudio.load();recitationTracks=[];recitationIndex=0;recitationBusy=false;$('#play-recitation').textContent='▶ Play recitation';audioStatus('Playback stopped.')}
@@ -154,9 +155,7 @@ async function playRecitation(){
   try{
     audioStatus('Loading recitation audio…');
     const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);
-    const selected=$('#verse-range').value;
-    const start=selected==='all'?1:Number(selected);
-    recitationTracks=result.ayahs.filter(x=>selected==='all'||x.numberInSurah===start);
+    const range=getVerseSelection();recitationTracks=result.ayahs.filter(x=>x.numberInSurah>=range.start&&x.numberInSurah<=range.end);
     if(!recitationTracks.length)throw new Error('No audio tracks found for this selection.');
     recitationIndex=0;recitationBusy=true;
     playCurrentTrack();
@@ -189,9 +188,7 @@ async function startAutomaticRender(){
  if(!currentVerses.length)throw new Error('Wait for the selected Surah to load.');
  setStatus('Loading recitation tracks…');
  const recitation=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);
- const selectedVerse=$('#verse-range').value;
- const selectedVerses=selectedVerse==='all'?currentVerses:currentVerses.filter(v=>v.numberInSurah===Number(selectedVerse));
- const selectedAudio=recitation.ayahs.filter(v=>selectedVerse==='all'||v.numberInSurah===Number(selectedVerse));
+ const range=getVerseSelection();const selectedVerses=currentVerses.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);const selectedAudio=recitation.ayahs.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);
  if(!selectedAudio.length)throw new Error('No recitation audio found for this selection.');
  const verses=selectedVerses.map(v=>({number:v.numberInSurah,arabic:v.arabic,english:v.english}));
  setStatus('Rendering on this device. Keep Quran Studio open while it works…');
