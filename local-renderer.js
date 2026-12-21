@@ -15,9 +15,10 @@ window.QuranLocalRenderer = {
   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   let current=0,elapsed=0,total=0,raf=0,failed=null;
-  const audios=audioTracks.map(track=>{const el=new Audio();el.crossOrigin='anonymous';el.preload='auto';el.src=track.audioUrl;const source=audioContext.createMediaElementSource(el);source.connect(destination);return {el,track,source}});
-  const durationOf=async item=>new Promise(resolve=>{if(Number.isFinite(item.el.duration)){resolve(item.el.duration);return}const done=()=>resolve(Number.isFinite(item.el.duration)?item.el.duration:5);item.el.addEventListener('loadedmetadata',done,{once:true});item.el.addEventListener('error',()=>resolve(5),{once:true});item.el.load()});
-  const durations=await Promise.all(audios.map(durationOf));if(durations.some((d,i)=>!Number.isFinite(d)||d<=0||!audioTracks[i].audioUrl))throw new Error('One or more recitation audio files could not be loaded. Try another reciter or check your internet connection.');total=durations.reduce((a,b)=>a+b,0);
+  const audios=audioTracks.map(track=>{const el=new Audio();el.crossOrigin='anonymous';el.preload='auto';const source=audioContext.createMediaElementSource(el);source.connect(destination);const urls=[track.audioUrl,...(track.audioSecondary||[])].filter((url,index,all)=>url&&all.indexOf(url)===index);return {el,track,source,urls,urlIndex:0}});
+  const loadAudioSource=async(item,index)=>new Promise((resolve,reject)=>{const url=item.urls[index];if(!url)return reject(new Error('No alternate audio URL is available.'));item.el.pause();item.el.src=url;item.el.load();const timer=setTimeout(()=>{cleanup();reject(new Error('Audio source timed out.'))},12000);const cleanup=()=>{clearTimeout(timer);item.el.removeEventListener('loadedmetadata',ready);item.el.removeEventListener('error',failed)};const ready=()=>{cleanup();item.urlIndex=index;resolve(item.el.duration)};const failed=()=>{cleanup();reject(new Error('Audio source returned a media error.'))};item.el.addEventListener('loadedmetadata',ready,{once:true});item.el.addEventListener('error',failed,{once:true})});
+  const durationOf=async item=>{let lastError;for(let i=0;i<item.urls.length;i++){try{return await loadAudioSource(item,i)}catch(error){lastError=error}}throw new Error('Could not load verse '+item.track.numberInSurah+' from the recitation server. '+(lastError?.message||''))};
+  const durations=await Promise.all(audios.map(durationOf));if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations. Check your connection or choose another reciter.');total=durations.reduce((a,b)=>a+b,0);
   const draw=()=>{
    if(video.readyState>=2){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight);const w=video.videoWidth*scale,h=video.videoHeight*scale;ctx.drawImage(video,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
    const index=Math.min(current,verses.length-1);const verse=verses[index];if(verse){
@@ -36,8 +37,8 @@ window.QuranLocalRenderer = {
   try{
    try{await video.play()}catch(error){throw new Error('Your background footage cannot be played by this browser. Please convert it to MP4 (H.264) and select it again.')}await audioContext.resume();draw();recorder.start(1000);
    for(current=0;current<audios.length;current++){
-    const item=audios[current];item.el.currentTime=0;try{await item.el.play()}catch(error){throw new Error('Recitation audio for verse '+item.track.numberInSurah+' could not be played. Try another reciter or check your internet connection.');}
-    await new Promise((resolve,reject)=>{item.el.onended=resolve;item.el.onerror=()=>reject(new Error('A recitation track could not be played.'));});
+    const item=audios[current];let started=false,lastError;for(let attempt=item.urlIndex;attempt<item.urls.length;attempt++){try{if(attempt!==item.urlIndex)await loadAudioSource(item,attempt);item.el.currentTime=0;await item.el.play();started=true;break}catch(error){lastError=error;item.el.pause()}}if(!started)throw new Error('Could not play verse '+item.track.numberInSurah+' after trying '+item.urls.length+' audio source(s). '+(lastError?.message||'Check your connection or choose another reciter.'));
+    await new Promise((resolve,reject)=>{item.el.onended=resolve;item.el.onerror=()=>reject(new Error('Audio stream interrupted at verse '+item.track.numberInSurah+'.'));});
     elapsed+=durations[current];onProgress?.(Math.min(99,Math.round(elapsed/total*100)));
    }
    cancelAnimationFrame(raf);await stop();
