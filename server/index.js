@@ -47,6 +47,24 @@ function srtTime(seconds) {
   const rest = ms % 1000;
   return [h, m, s].map(n => String(n).padStart(2, '0')).join(':') + ',' + String(rest).padStart(3, '0');
 }
+function probeDuration(file) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.env.FFPROBE_PATH || 'ffprobe', [
+      '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', file
+    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', chunk => { stdout += chunk.toString(); });
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-2000); });
+    child.once('error', reject);
+    child.once('close', code => {
+      const duration = Number(stdout.trim());
+      if (code !== 0 || !Number.isFinite(duration) || duration <= 0) {
+        reject(new Error('Could not read verse audio duration: ' + stderr));
+      } else resolve(duration);
+    });
+  });
+}
 function runFfmpeg(args) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.env.FFMPEG_PATH || 'ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -105,14 +123,17 @@ app.post('/api/projects/:id/render', async (req, res) => {
     const verses = body.verses;
     if (!Array.isArray(verses) || verses.length < 1 || verses.length > 300) return res.status(400).json({ error: 'Provide between 1 and 300 verse subtitle entries.' });
     if (audioUrls.length !== verses.length) return res.status(400).json({ error: 'There must be one recitation audio track for each verse.' });
+    const timingMode = body.timingMode === 'manual' ? 'manual' : 'audio';
     let previousEnd = 0;
     for (let i = 0; i < verses.length; i++) {
       const verse = verses[i];
-      if (!Number.isFinite(verse.start) || !Number.isFinite(verse.end) || verse.start < 0 || verse.end <= verse.start || verse.start < previousEnd) {
-        return res.status(400).json({ error: 'Verse timings must be valid, ordered and non-overlapping.' });
+      if (timingMode === 'manual') {
+        if (!Number.isFinite(verse.start) || !Number.isFinite(verse.end) || verse.start < 0 || verse.end <= verse.start || verse.start < previousEnd) {
+          return res.status(400).json({ error: 'Verse timings must be valid, ordered and non-overlapping.' });
+        }
+        previousEnd = verse.end;
       }
       if (!subtitleText(verse.arabic) || !subtitleText(verse.english)) return res.status(400).json({ error: 'Each verse needs Arabic and English text.' });
-      previousEnd = verse.end;
       const parsed = new URL(String(audioUrls[i]));
       if (parsed.protocol !== 'https:' || !ALLOWED_AUDIO_HOSTS.has(parsed.hostname)) return res.status(400).json({ error: 'A recitation URL is not from an approved HTTPS host.' });
     }
@@ -131,19 +152,27 @@ app.post('/api/projects/:id/render', async (req, res) => {
       job.status = 'running';
       try {
         const audioParts = [];
+        const audioDurations = [];
         for (let i = 0; i < audioUrls.length; i++) {
           const part = path.join(directory, 'verse-' + String(i + 1).padStart(3, '0') + '.mp3');
           await downloadAudio(String(audioUrls[i]), part);
           audioParts.push(part);
+          if (timingMode === 'audio') audioDurations.push(await probeDuration(part));
           job.progress = Math.round(((i + 1) / audioUrls.length) * 35);
         }
+        const renderVerses = timingMode === 'audio'
+          ? verses.map((verse, index) => {
+              const start = audioDurations.slice(0, index).reduce((sum, duration) => sum + duration, 0);
+              return { ...verse, start, end: start + audioDurations[index] };
+            })
+          : verses;
         const concatFile = path.join(directory, 'audio-list.txt');
         const concatLines = audioParts.map(file => "file '" + file.replace(/'/g, "'\\''") + "'").join('\n');
         fs.writeFileSync(concatFile, concatLines + '\n', 'utf8');
         await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', concatFile, '-vn', '-c:a', 'libmp3lame', '-q:a', '3', audioOutput]);
 
         let srt = '';
-        verses.forEach((verse, index) => {
+        renderVerses.forEach((verse, index) => {
           srt += (index + 1) + '\n' + srtTime(verse.start) + ' --> ' + srtTime(verse.end) + '\n' +
             subtitleText(verse.arabic) + '\n' + subtitleText(verse.english) + '\n\n';
         });
@@ -158,6 +187,8 @@ app.post('/api/projects/:id/render', async (req, res) => {
         ]);
         job.status = 'complete';
         job.progress = 100;
+        job.timingMode = timingMode;
+        job.duration = renderVerses[renderVerses.length - 1].end;
         job.output = output;
         job.downloadUrl = '/api/jobs/' + jobId + '/download';
       } catch (error) {
