@@ -121,7 +121,7 @@ async function playRecitation(){
     const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);
     const selected=$('#verse-range').value;
     const start=selected==='all'?1:Number(selected);
-    recitationTracks=result.ayahs.filter(x=>x.numberInSurah>=start);
+    recitationTracks=result.ayahs.filter(x=>selected==='all'||x.numberInSurah===start);
     if(!recitationTracks.length)throw new Error('No audio tracks found for this selection.');
     recitationIndex=0;recitationBusy=true;
     playCurrentTrack();
@@ -152,7 +152,7 @@ async function startAutomaticRender(){
  if(!fileInput.files[0])throw new Error('Upload your background footage first.');
  if(!reciterSelect.value)throw new Error('Choose a reciter first.');
  if(!currentVerses.length||verseTimings.length!==currentVerses.length)throw new Error('Wait for the selected Surah and timing rows to load.');
- for(let i=0;i<verseTimings.length;i++){const t=verseTimings[i];if(t.end<=t.start)throw new Error('Check the timing for verse '+t.number+'.');if(i&&t.start<verseTimings[i-1].end)throw new Error('Verse timings overlap at verse '+t.number+'.');}
+ if($('#audio-derived-timing')?.checked===false){for(let i=0;i<verseTimings.length;i++){const t=verseTimings[i];if(t.end<=t.start)throw new Error('Check the timing for verse '+t.number+'.');if(i&&t.start<verseTimings[i-1].end)throw new Error('Verse timings overlap at verse '+t.number+'.');}}
  setStatus('Preparing video project…');
  const created=await fetch('/api/projects',{method:'POST'});if(!created.ok)throw new Error('Rendering service is unavailable. Deploy the Node backend with FFmpeg first.');
  const project=await created.json();
