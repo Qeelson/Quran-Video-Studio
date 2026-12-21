@@ -178,7 +178,13 @@ app.post('/api/projects/:id/render', async (req, res) => {
         });
         fs.writeFileSync(subtitleFile, srt, 'utf8');
         const subtitleFilterPath = subtitleFile.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
-        const filter = "subtitles='" + subtitleFilterPath + "'";
+        const subtitleStyle = ['classic', 'minimal', 'cinematic'].includes(body.subtitleStyle) ? body.subtitleStyle : 'classic';
+        const fontSize = Math.min(48, Math.max(16, Number(body.arabicFontSize) || 30));
+        const primary = /^#[0-9a-fA-F]{6}$/.test(body.textColor) ? body.textColor : '#FFFFFF';
+        const rgb = primary.slice(1);
+        const assColor = '&H00' + rgb.match(/../g).reverse().join('').toUpperCase();
+        const outline = subtitleStyle === 'minimal' ? 1 : subtitleStyle === 'cinematic' ? 3 : 2;
+        const filter = "subtitles='" + subtitleFilterPath + "':force_style='FontName=Noto Naskh Arabic,FontSize=" + fontSize + ",PrimaryColour=" + assColor + ",OutlineColour=&H80000000,Outline=" + outline + ",Shadow=1,Alignment=2,MarginV=36'";
         await runFfmpeg([
           '-y', '-i', item.background, '-i', audioOutput,
           '-map', '0:v:0', '-map', '1:a:0',
