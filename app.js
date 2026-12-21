@@ -32,9 +32,9 @@ $('#arabic-toggle').onchange=e=>$('.arabic-preview').style.display=e.target.chec
 $('#arabic-size').oninput=e=>{$('.arabic-preview').style.fontSize=e.target.value+'px';$('#arabic-size-out').textContent=e.target.value+' px'};$('#english-size').oninput=e=>{$('.translation-preview').style.fontSize=e.target.value+'px';$('#english-size-out').textContent=e.target.value+' px'};
 $('#text-color').oninput=e=>{$('.arabic-preview').style.color=e.target.value;$('.translation-preview').style.color=e.target.value};
 $('#subtitle-position').onchange=e=>{$('.canvas-content').style.alignSelf=e.target.value==='Upper centre'?'flex-start':e.target.value==='Lower centre'?'flex-end':'center'};
-const previewAudio=new Audio();let previewTracks=[],previewIndex=0,previewPlaying=false;
+const previewAudio=new Audio();let previewTracks=[],previewIndex=0,previewPlaying=false,previewGeneration=0;
 function clock(seconds){const n=Math.max(0,Math.floor(seconds||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
-function stopCanvasPreview(){previewAudio.pause();previewAudio.removeAttribute('src');previewAudio.load();previewPlaying=false;const video=$('#uploaded-video');if(video)video.pause();$('#play-preview').textContent='▶ Preview with recitation';$('#preview-state').textContent='Preview stopped'}
+function stopCanvasPreview(){previewGeneration++;previewPlaying=false;previewAudio.pause();previewAudio.removeAttribute('src');previewAudio.load();const video=$('#uploaded-video');if(video)video.pause();$('#play-preview').textContent='▶ Preview with recitation';$('#preview-state').textContent='Preview stopped'}
 async function startCanvasPreview(){
  const video=$('#uploaded-video');if(!video)return setStatus('Upload background footage before previewing.',true);
  if(!reciterSelect.value)return setStatus('Choose a reciter before previewing.',true);
