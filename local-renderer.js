@@ -9,6 +9,7 @@ window.QuranLocalRenderer = {
   const canvas=document.createElement('canvas');const portrait=options.aspectRatio==='portrait';canvas.width=portrait?720:1280;canvas.height=portrait?1280:720;
   const ctx=canvas.getContext('2d');const stream=canvas.captureStream(30);
   const audioContext=new AudioContext();const destination=audioContext.createMediaStreamDestination();
+  destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
   const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
   if(!mime)throw new Error('This browser cannot record WebM video. Please update Chrome.');
   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
