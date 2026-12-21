@@ -52,22 +52,21 @@ async function playAudioTrack(audio,track){
  let lastError;
  for(const url of urls){
   try{
-   audio.pause();audio.removeAttribute('src');
-   await new Promise((resolve,reject)=>{
-    let settled=false;
-    const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);audio.removeEventListener('canplay',ready);audio.removeEventListener('error',failed);error?reject(error):resolve()};
-    const ready=()=>finish();
-    const failed=()=>finish(new Error('Audio source failed to load.'));
-    const timer=setTimeout(()=>finish(new Error('Audio source timed out.')),15000);
-    audio.addEventListener('canplay',ready,{once:true});audio.addEventListener('error',failed,{once:true});
-    audio.src=url;audio.load();
-    if(audio.readyState>=3)ready();
-   });
+   audio.pause();
+   audio.onended=null;
+   audio.onerror=null;
+   audio.removeAttribute('src');
+   audio.src=url;
+   audio.preload='auto';
+   audio.load();
    await audio.play();
    return;
-  }catch(error){lastError=error;audio.pause()}
+  }catch(error){
+   lastError=error;
+   audio.pause();
+  }
  }
- throw new Error('Recitation audio for verse '+track.numberInSurah+' could not be played after trying '+urls.length+' source(s). '+(lastError?.message||'Check your connection or choose another reciter.'));
+ throw new Error('Could not start verse '+track.numberInSurah+'. Browser error: '+(lastError?.name||'PlaybackError')+' — '+(lastError?.message||'Audio source unavailable'));
 }
 async function playPreviewTrack(){
  const generation=previewGeneration;
