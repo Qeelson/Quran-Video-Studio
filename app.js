@@ -46,11 +46,34 @@ async function startCanvasPreview(){
   previewPlaying=true;video.play().catch(()=>{});playPreviewTrack();
  }catch(error){previewPlaying=false;$('#preview-state').textContent=error.message;setStatus(error.message,true)}
 }
-function playPreviewTrack(){
+async function playAudioTrack(audio,track){
+ const urls=[track.audioUrl,...(track.audioSecondary||[])].filter((url,index,all)=>typeof url==='string'&&url&&all.indexOf(url)===index);
+ if(!urls.length)throw new Error('No audio URL is available for verse '+track.numberInSurah+'.');
+ let lastError;
+ for(const url of urls){
+  try{
+   audio.pause();audio.removeAttribute('src');audio.load();audio.src=url;audio.load();
+   await new Promise((resolve,reject)=>{
+    let settled=false;
+    const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);audio.removeEventListener('canplay',ready);audio.removeEventListener('error',failed);error?reject(error):resolve()};
+    const ready=()=>finish();
+    const failed=()=>finish(new Error('Audio source failed to load.'));
+    const timer=setTimeout(()=>finish(new Error('Audio source timed out.')),12000);
+    audio.addEventListener('canplay',ready,{once:true});audio.addEventListener('error',failed,{once:true});
+   });
+   await audio.play();
+   return;
+  }catch(error){lastError=error;audio.pause()}
+ }
+ throw new Error('Recitation audio for verse '+track.numberInSurah+' could not be played after trying '+urls.length+' source(s). '+(lastError?.message||'Check your connection or choose another reciter.'));
+}
+async function playPreviewTrack(){
+ const generation=previewGeneration;
  const track=previewTracks[previewIndex];if(!track){stopCanvasPreview();$('#preview-state').textContent='Preview complete';return}
  const verseIndex=currentVerses.findIndex(v=>v.numberInSurah===track.numberInSurah);if(verseIndex>=0)renderVerse(verseIndex);
  $('#preview-state').textContent='Verse '+track.numberInSurah+' / '+currentVerses.length;
- previewAudio.src=track.audioUrl;previewAudio.play().then(()=>{$('#play-preview').textContent='Ⅱ Pause preview'}).catch(error=>{stopCanvasPreview();setStatus('Recitation playback failed: '+error.message,true)});
+ try{await playAudioTrack(previewAudio,track);if(generation!==previewGeneration)return;$('#play-preview').textContent='Ⅱ Pause preview'}
+ catch(error){if(generation!==previewGeneration)return;stopCanvasPreview();setStatus(error.message,true)}
 }
 previewAudio.addEventListener('ended',()=>{previewIndex++;playPreviewTrack()});
 previewAudio.addEventListener('timeupdate',()=>{$('#preview-clock').innerHTML=clock(previewAudio.currentTime)+' <i> / </i> '+(Number.isFinite(previewAudio.duration)?clock(previewAudio.duration):'--:--')});
@@ -167,8 +190,7 @@ function playCurrentTrack(){
   const verseIndex=currentVerses.findIndex(v=>v.numberInSurah===track.numberInSurah);
   if(verseIndex>=0)renderVerse(verseIndex);
   audioStatus('Playing verse '+track.numberInSurah+' of '+currentVerses.length+'…');
-  recitationAudio.src=track.audioUrl;
-  recitationAudio.play().then(()=>$('#play-recitation').textContent='Ⅱ Pause recitation').catch(()=>{recitationBusy=false;audioStatus('Playback could not start. Check your connection and tap play again.',true)});
+  playAudioTrack(recitationAudio,track).then(()=>$('#play-recitation').textContent='Ⅱ Pause recitation').catch(error=>{recitationBusy=false;audioStatus(error.message,true);$('#play-recitation').textContent='▶ Play recitation'});
 }
 recitationAudio.addEventListener('ended',()=>{recitationIndex++;playCurrentTrack()});
 recitationAudio.addEventListener('error',()=>{if(recitationBusy){recitationBusy=false;audioStatus('This audio track could not be loaded. Try another reciter.',true);$('#play-recitation').textContent='▶ Play recitation'}});
