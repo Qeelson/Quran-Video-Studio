@@ -1,0 +1,27 @@
+name: Validate Quran Video Studio
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check quran-data.js
+          node --check server/index.js
+      - name: Install backend dependencies
+        run: npm install
+      - name: Check server can load
+        run: node -e "require('express'); require('multer'); console.log('Backend dependencies load successfully')"
