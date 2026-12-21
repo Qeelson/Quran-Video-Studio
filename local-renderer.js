@@ -17,7 +17,7 @@ window.QuranLocalRenderer = {
   let current=0,elapsed=0,total=0,raf=0,failed=null;
   const audios=audioTracks.map(track=>{const el=new Audio();el.crossOrigin='anonymous';el.preload='auto';el.src=track.audioUrl;const source=audioContext.createMediaElementSource(el);source.connect(destination);return {el,track,source}});
   const durationOf=async item=>new Promise(resolve=>{if(Number.isFinite(item.el.duration)){resolve(item.el.duration);return}const done=()=>resolve(Number.isFinite(item.el.duration)?item.el.duration:5);item.el.addEventListener('loadedmetadata',done,{once:true});item.el.addEventListener('error',()=>resolve(5),{once:true});item.el.load()});
-  const durations=await Promise.all(audios.map(durationOf));total=durations.reduce((a,b)=>a+b,0);
+  const durations=await Promise.all(audios.map(durationOf));if(durations.some((d,i)=>!Number.isFinite(d)||d<=0||!audioTracks[i].audioUrl))throw new Error('One or more recitation audio files could not be loaded. Try another reciter or check your internet connection.');total=durations.reduce((a,b)=>a+b,0);
   const draw=()=>{
    if(video.readyState>=2){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight);const w=video.videoWidth*scale,h=video.videoHeight*scale;ctx.drawImage(video,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
    const index=Math.min(current,verses.length-1);const verse=verses[index];if(verse){
@@ -34,9 +34,9 @@ window.QuranLocalRenderer = {
   };
   const stop=()=>new Promise(resolve=>{recorder.onstop=resolve;recorder.stop()});
   try{
-   await video.play();await audioContext.resume();draw();recorder.start(1000);
+   try{await video.play()}catch(error){throw new Error('Your background footage cannot be played by this browser. Please convert it to MP4 (H.264) and select it again.')}await audioContext.resume();draw();recorder.start(1000);
    for(current=0;current<audios.length;current++){
-    const item=audios[current];item.el.currentTime=0;await item.el.play();
+    const item=audios[current];item.el.currentTime=0;try{await item.el.play()}catch(error){throw new Error('Recitation audio for verse '+item.track.numberInSurah+' could not be played. Try another reciter or check your internet connection.');}
     await new Promise((resolve,reject)=>{item.el.onended=resolve;item.el.onerror=()=>reject(new Error('A recitation track could not be played.'));});
     elapsed+=durations[current];onProgress?.(Math.min(99,Math.round(elapsed/total*100)));
    }
