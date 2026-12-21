@@ -113,8 +113,11 @@ async function startAutomaticRender(){
  if(!uploaded.ok){const e=await uploaded.json();throw new Error(e.error||'Background upload failed.')}
  setStatus('Loading recitation tracks…');
  const recitation=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);
- const verses=currentVerses.map((v,i)=>({number:v.numberInSurah,arabic:v.arabic,english:v.english,start:verseTimings[i].start,end:verseTimings[i].end}));
- const response=await fetch('/api/projects/'+project.id+'/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audioUrls:recitation.ayahs.map(v=>v.audioUrl),verses,timingMode:$('#audio-derived-timing')?.checked===false?'manual':'audio'})});
+ const selectedVerse=$('#verse-range').value;
+ const selectedVerses=selectedVerse==='all'?currentVerses:currentVerses.filter(v=>v.numberInSurah===Number(selectedVerse));
+ const selectedAudio=recitation.ayahs.filter(v=>selectedVerse==='all'||v.numberInSurah===Number(selectedVerse));
+ const verses=selectedVerses.map(v=>{const timing=verseTimings.find(t=>t.number===v.numberInSurah);return {number:v.numberInSurah,arabic:v.arabic,english:v.english,start:timing?.start,end:timing?.end}});
+ const response=await fetch('/api/projects/'+project.id+'/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audioUrls:selectedAudio.map(v=>v.audioUrl),verses,timingMode:$('#audio-derived-timing')?.checked===false?'manual':'audio'})});
  const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not start rendering.');
  setStatus('Rendering your MP4…');
  while(true){await new Promise(resolve=>setTimeout(resolve,2500));const check=await fetch('/api/jobs/'+result.jobId);const job=await check.json();if(!check.ok)throw new Error(job.error||'Render status unavailable.');if(job.status==='running')setStatus('Rendering your MP4… '+(job.progress||0)+'%');if(job.status==='complete'){setStatus('Your MP4 is ready. Subtitle timing: '+(job.timingMode==='audio'?'measured from recitation audio':'manual editor timings')+'.');let link=$('#render-download');if(!link){link=document.createElement('a');link.id='render-download';link.className='render-download';$('#auto-create').after(link)}link.href=job.downloadUrl;link.download='quran-video.mp4';link.textContent='Download your Quran video';return}if(job.status==='failed')throw new Error(job.error||'Rendering failed.')}
