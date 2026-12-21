@@ -8,6 +8,12 @@ A web workspace for creating Quran recitation videos with Arabic text, English t
 - Original footage audio defaults to 0% (muted)
 - Reciter selection interface with verse-by-verse audio streaming preview
 - Arabic and English verse preview advances as recitation audio plays
+- Video canvas preview plays background footage together with the selected recitation
+- Preview pause and resume controls
+- Classic, minimal and cinematic subtitle preview styles
+- Export applies selected subtitle visibility, colour, font sizing and style
+- Original footage audio can be mixed at the selected volume; 0% remains the default
+- Automatic subtitle timing is calculated from measured audio-file durations; manual timing remains available
 - Pause, resume and stop controls for recitation preview
 - Surah selection and Arabic/English subtitle controls
 - Manual subtitle styling and editable per-verse start/end timing rows
@@ -15,7 +21,7 @@ A web workspace for creating Quran recitation videos with Arabic text, English t
 - Verse preview controls inside the manual timeline editor
 
 ## Important integration work
-The browser frontend and initial FFmpeg backend are now both present. The renderer is still an early single-process implementation and needs end-to-end testing before it should be relied on for finished videos. The browser can now request reciter audio URLs from AlQuran Cloud and stream them one verse at a time for preview. This does not yet create a combined recitation file or an MP4. Automatic generation and export require a backend rendering service (for example FFmpeg), persistent media storage, reliable verse timestamps, and documented permission for the intended use of each recitation. Reciter audio must not be redistributed until the provider's terms and permissions are confirmed. Quran text and translation must be checked against authoritative sources and their attribution requirements.
+The browser frontend and initial FFmpeg backend are both present. The backend can accept uploaded footage, download and join selected verse recitation files, derive automatic subtitle timings from measured audio durations or use manual timings, burn Arabic and English subtitles, optionally mix original footage audio, and return an MP4 download. The browser also supports a recitation-aware video preview with pause and resume. This renderer is still an early single-process implementation and has not yet passed a complete real-media end-to-end test. It requires a running Node.js/FFmpeg environment; GitHub Pages alone cannot execute the renderer. Reciter audio must not be redistributed until the provider's terms and permissions are confirmed. Quran text and translation must be checked against authoritative sources and their attribution requirements.
 
 ## GitHub-first development
 
@@ -44,7 +50,7 @@ The repository includes a Dockerfile that installs FFmpeg and Noto fonts. The cu
 - Jobs: asynchronous render queue with progress reporting
 
 ## Roadmap
-1. Connect verified Quran text and English translation.
-2. Complete reciter edition validation and document audio-use permissions; integrate a trusted verse-level timing source.
-3. Harden the FFmpeg render service with persistent storage, authenticated jobs, reliable verse timing data and production queue workers.
-4. Expand project persistence and connect editor timing data to the render-job API.
+1. Validate Quran text and English translation against authoritative sources and preserve attribution.
+2. Verify reciter editions, audio availability and permissions for public exports.
+3. Run full end-to-end MP4 tests, including Arabic shaping, subtitle layout, video/audio duration and background-audio mixing.
+4. Add persistent project storage, authenticated render jobs and a production render queue.
