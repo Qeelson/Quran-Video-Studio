@@ -14,3 +14,9 @@
 .timing-mode{align-items:center;justify-content:flex-start;gap:8px;line-height:1.5}
 .timing-mode input{accent-color:var(--gold)}
 .render-download{display:block;text-align:center;margin-top:12px;padding:12px;background:#26352a;color:#e7d4a9;border-radius:7px;text-decoration:none;font-size:12px;font-weight:700}
+
+/* Output aspect-ratio preview */
+.video-canvas[data-ratio="portrait"]{aspect-ratio:9/16;max-width:360px;margin-inline:auto}
+.video-canvas[data-ratio="portrait"] .canvas-content{padding:14px 12px}
+.video-canvas[data-ratio="portrait"] .arabic-preview{font-size:clamp(18px,4vw,30px)}
+.video-canvas[data-ratio="portrait"] .translation-preview{font-size:clamp(9px,2vw,13px)}
