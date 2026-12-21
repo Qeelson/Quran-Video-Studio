@@ -46,21 +46,45 @@ function formatSeconds(value){const n=Math.max(0,Number(value)||0);const mins=Ma
 function timingStorageKey(){return 'quran-studio-timings-'+surahSelect.value}
 function saveVerseTimings(){try{localStorage.setItem(timingStorageKey(),JSON.stringify(verseTimings))}catch(error){console.warn('Could not save timing draft in this browser.',error)}}
 function buildVerseTimings(){
+  selectedTimingIndex=0;
   let saved=[];try{saved=JSON.parse(localStorage.getItem(timingStorageKey())||'[]')}catch(error){saved=[]}
   verseTimings=currentVerses.map((verse,index)=>{const prior=saved.find(item=>item.number===verse.numberInSurah);return prior&&Number.isFinite(prior.start)&&Number.isFinite(prior.end)&&prior.start>=0&&prior.end>prior.start?{number:verse.numberInSurah,start:prior.start,end:prior.end}:{number:verse.numberInSurah,start:index*5,end:(index+1)*5}});
   renderTimingRows();
 }
+let selectedTimingIndex=0;
 function renderTimingRows(){
   const host=$('#verse-timing-list');if(!host)return;
   host.replaceChildren();
+  const timeline=$('#verse-timeline');
+  if(timeline){
+    timeline.replaceChildren();
+    verseTimings.forEach((timing,index)=>{
+      const segment=document.createElement('button');
+      segment.type='button';
+      segment.className='verse-segment'+(index===selectedTimingIndex?' active':'');
+      segment.style.flexBasis=Math.max(26,(timing.end-timing.start)*22)+'px';
+      segment.textContent=String(timing.number);
+      segment.title='Verse '+timing.number+' · '+formatSeconds(timing.start)+'–'+formatSeconds(timing.end);
+      segment.setAttribute('aria-label','Select verse '+timing.number);
+      segment.setAttribute('aria-pressed',String(index===selectedTimingIndex));
+      segment.addEventListener('click',()=>{
+        selectedTimingIndex=index;
+        renderVerse(index);
+        $('#verse-range').value=String(timing.number);
+        renderTimingRows();
+      });
+      timeline.append(segment);
+    });
+  }
   const summary=$('#timing-summary');
   if(summary)summary.textContent=verseTimings.length+' verses · '+(verseTimings.length?formatSeconds(verseTimings[0].start)+' to '+formatSeconds(verseTimings[verseTimings.length-1].end):'No verses loaded')+' · Draft timing only';
   verseTimings.forEach((timing,index)=>{
     const verse=currentVerses.find(v=>v.numberInSurah===timing.number);if(!verse)return;
-    const row=document.createElement('article');row.className='timing-row';
+    const row=document.createElement('article');row.className='timing-row'+(index===selectedTimingIndex?' selected':'');
+    row.addEventListener('click',event=>{if(event.target.closest('input,button'))return;selectedTimingIndex=index;renderVerse(index);$('#verse-range').value=String(timing.number);renderTimingRows()});
     const top=document.createElement('div');top.className='timing-row-top';
     const number=document.createElement('b');number.className='timing-number';number.textContent=String(timing.number).padStart(2,'0');
-    const preview=document.createElement('button');preview.type='button';preview.className='secondary timing-preview';preview.textContent='Preview verse';preview.addEventListener('click',()=>{renderVerse(index);$('#verse-range').value=String(timing.number)});
+    const preview=document.createElement('button');preview.type='button';preview.className='secondary timing-preview';preview.textContent='Show verse';preview.addEventListener('click',()=>{selectedTimingIndex=index;renderVerse(index);$('#verse-range').value=String(timing.number);renderTimingRows()});
     top.append(number,preview);
     const arabic=document.createElement('div');arabic.className='timing-arabic';arabic.dir='rtl';arabic.textContent=verse.arabic;
     const english=document.createElement('p');english.className='timing-english';english.textContent=verse.english;
