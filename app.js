@@ -77,7 +77,13 @@ function renderTimingRows(){
     });
   }
   const summary=$('#timing-summary');
-  if(summary)summary.textContent=verseTimings.length+' verses · '+(verseTimings.length?formatSeconds(verseTimings[0].start)+' to '+formatSeconds(verseTimings[verseTimings.length-1].end):'No verses loaded')+' · Draft timing only';
+  if(summary){
+    const last=verseTimings[verseTimings.length-1];
+    const total=last?last.end:0;
+    const valid=verseTimings.every((t,i)=>t.end>t.start&&(!i||t.start>=verseTimings[i-1].end));
+    summary.textContent=verseTimings.length+' verses · '+(verseTimings.length?formatSeconds(verseTimings[0].start)+' to '+formatSeconds(total)+' · '+formatSeconds(total)+' total':'No verses loaded')+' · '+(valid?'No overlaps':'Timing overlap detected')+' · Draft timing only';
+    summary.style.color=valid?'':'#e3a18f';
+  }
   verseTimings.forEach((timing,index)=>{
     const verse=currentVerses.find(v=>v.numberInSurah===timing.number);if(!verse)return;
     const row=document.createElement('article');row.className='timing-row'+(index===selectedTimingIndex?' selected':'');
@@ -101,7 +107,15 @@ function renderTimingRows(){
       });
       wrap.append(input);controls.append(wrap);
     });
-    row.append(top,arabic,english,controls);host.append(row);
+    const actions=document.createElement('div');actions.className='timing-actions';
+    const alignStart=document.createElement('button');alignStart.type='button';alignStart.className='secondary';alignStart.textContent='Align after previous';
+    alignStart.disabled=index===0;
+    alignStart.addEventListener('click',()=>{timing.start=verseTimings[index-1].end;if(timing.end<=timing.start)timing.end=timing.start+0.1;saveVerseTimings();renderTimingRows()});
+    const alignEnd=document.createElement('button');alignEnd.type='button';alignEnd.className='secondary';alignEnd.textContent='End at next verse';
+    alignEnd.disabled=index===verseTimings.length-1;
+    alignEnd.addEventListener('click',()=>{timing.end=verseTimings[index+1].start;if(timing.end<=timing.start)timing.start=Math.max(0,timing.end-0.1);saveVerseTimings();renderTimingRows()});
+    actions.append(alignStart,alignEnd);
+    row.append(top,arabic,english,controls,actions);host.append(row);
   });
 }
 $('#load-editor-verses').onclick=()=>{if(!currentVerses.length){setStatus('Load Quran verses before editing timings.',true);return}buildVerseTimings()};
