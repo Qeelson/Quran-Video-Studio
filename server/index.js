@@ -1,52 +1,185 @@
-const express=require('express');
-const multer=require('multer');
-const fs=require('node:fs');
-const path=require('node:path');
-const os=require('node:os');
-const crypto=require('node:crypto');
-const {spawn}=require('node:child_process');
+const express = require('express');
+const multer = require('multer');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { spawn } = require('node:child_process');
+const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 
-const app=express();
-const PORT=process.env.PORT||3000;
-const ROOT=path.join(os.tmpdir(),'quran-video-studio');
-const projects=new Map();
-const jobs=new Map();
-fs.mkdirSync(ROOT,{recursive:true});
-app.use(express.json({limit:'4mb'}));
-app.use(express.static(path.join(__dirname,'..')));
-const upload=multer({dest:ROOT,limits:{fileSize:1024*1024*1024},fileFilter:(req,file,cb)=>{
-  const ok=['video/mp4','video/quicktime','video/webm','video/x-matroska'].includes(file.mimetype);
-  cb(ok?null:new Error('Unsupported video type'),ok);
-}});
-function id(){return crypto.randomBytes(12).toString('hex')}
-function project(id){const p=projects.get(id);if(!p)throw Object.assign(new Error('Project not found'),{status:404});return p}
-function safeText(s){return String(s||'').replace(/[\\{}]/g,' ').replace(/\s+/g,' ').trim()}
-function srtTime(sec){const ms=Math.max(0,Math.round(sec*1000));const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000),r=ms%1000;return [h,m,s].map(n=>String(n).padStart(2,'0')).join(':')+','+String(r).padStart(3,'0')}
-app.get('/api/health',(req,res)=>res.json({ok:true,renderer:'ffmpeg',projects:projects.size,jobs:jobs.size}));
-app.post('/api/projects',(req,res)=>{const projectId=id();projects.set(projectId,{id:projectId,createdAt:new Date().toISOString(),background:null});res.status(201).json({id:projectId})});
-app.post('/api/projects/:id/background',upload.single('video'),(req,res)=>{try{const p=project(req.params.id);if(!req.file)return res.status(400).json({error:'Upload a video file.'});if(p.background)fs.rmSync(p.background,{force:true});const target=path.join(ROOT,p.id+'-background'+path.extname(req.file.originalname||'.mp4'));fs.renameSync(req.file.path,target);p.background=target;res.json({ok:true,filename:path.basename(target),size:req.file.size})}catch(e){res.status(e.status||400).json({error:e.message})}});
-app.post('/api/projects/:id/render',async(req,res)=>{
- try{
-  const p=project(req.params.id);if(!p.background||!fs.existsSync(p.background))return res.status(400).json({error:'Upload background footage first.'});
-  const body=req.body||{};const audioUrls=Array.isArray(body.audioUrls)?body.audioUrls.map(String):[String(body.audioUrl||'')];if(!audioUrls.length||audioUrls.length>300)return res.status(400).json({error:'Provide recitation audio URLs for the selected verses.'});for(const url of audioUrls){let parsed;try{parsed=new URL(url)}catch{return res.status(400).json({error:'A valid recitation audio URL is required.'})}if(parsed.protocol!=='https:'||!['cdn.islamic.network','everyayah.com','cdn.alquran.cloud'].includes(parsed.hostname))return res.status(400).json({error:'Audio host is not on the approved source list.'})}
-  const verses=body.verses;if(!Array.isArray(verses)||!verses.length||verses.length>300)return res.status(400).json({error:'Provide 1 to 300 verse subtitle entries.'});
-  let previous=0;for(const v of verses){if(!Number.isFinite(v.start)||!Number.isFinite(v.end)||v.start<0||v.end<=v.start||v.start<previous)return res.status(400).json({error:'Verse timings must be positive, ordered and non-overlapping.'});if(!safeText(v.arabic)||!safeText(v.english))return res.status(400).json({error:'Each verse needs Arabic and English text.'});previous=v.end}
-  const jobId=id(),dir=path.join(ROOT,jobId);fs.mkdirSync(dir);const output=path.join(dir,'quran-video.mp4'),audio=path.join(dir,'recitation.mp3'),subtitle=path.join(dir,'subtitles.srt');
-  jobs.set(jobId,{id:jobId,status:'queued',progress:0,createdAt:new Date().toISOString()});
-  res.status(202).json({jobId,status:'queued'});
-  (async()=>{
-   const job=jobs.get(jobId);job.status='running';
-   try{
-    const parts=[];for(let i=0;i<audioUrls.length;i++){const response=await fetch(audioUrls[i],{signal:AbortSignal.timeout(120000)});if(!response.ok)throw new Error('Recitation audio download failed: '+response.status);const part=path.join(dir,'part-'+String(i).padStart(4,'0')+'.mp3');fs.writeFileSync(part,Buffer.from(await response.arrayBuffer()));parts.push(part)}const concat=path.join(dir,'audio-list.txt');fs.writeFileSync(concat,parts.map(file=>\"file '\"+file.replace(/'/g,\"'\\\\''\")+\"'\").join('\\n'));await new Promise((resolve,reject)=>{const ff=spawn(process.env.FFMPEG_PATH||'ffmpeg',['-y','-f','concat','-safe','0','-i',concat,'-c','copy',audio]);ff.on('error',reject);ff.on('close',code=>code===0?resolve():reject(new Error('Could not join verse audio files.'))) });
-    let srt='',n=1;for(const v of verses){srt+=n+++'\n'+srtTime(v.start)+' --> '+srtTime(v.end)+'\n'+safeText(v.arabic)+'\n'+safeText(v.english)+'\n\n'}fs.writeFileSync(subtitle,srt,'utf8');
-    const args=['-y','-i',p.background,'-i',audio,'-vf',`subtitles='${subtitle.replace(/'/g,"\\\\'")}'`,'-map','0:v:0','-map','1:a:0','-c:v','libx264','-preset','veryfast','-crf','21','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',output];
-    await new Promise((resolve,reject)=>{const ff=spawn(process.env.FFMPEG_PATH||'ffmpeg',args);let err='';ff.stderr.on('data',d=>{err=(err+d.toString()).slice(-6000)});ff.on('error',reject);ff.on('close',code=>code===0?resolve():reject(new Error('FFmpeg failed: '+err.slice(-1200))))});
-    job.status='complete';job.progress=100;job.output=output;job.downloadUrl='/api/jobs/'+jobId+'/download';
-   }catch(e){job.status='failed';job.error=e.message}
-  })();
- }catch(e){res.status(e.status||400).json({error:e.message})}
+const app = express();
+const PORT = Number(process.env.PORT || 3000);
+const ROOT = path.join(os.tmpdir(), 'quran-video-studio');
+const projects = new Map();
+const jobs = new Map();
+const MAX_VIDEO_BYTES = 512 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+const ALLOWED_AUDIO_HOSTS = new Set(['cdn.islamic.network', 'everyayah.com', 'cdn.alquran.cloud']);
+
+fs.mkdirSync(ROOT, { recursive: true });
+app.use(express.json({ limit: '4mb' }));
+app.use(express.static(path.join(__dirname, '..')));
+
+const upload = multer({
+  dest: ROOT,
+  limits: { fileSize: MAX_VIDEO_BYTES },
+  fileFilter(req, file, cb) {
+    const allowed = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska'];
+    cb(allowed.includes(file.mimetype) ? null : new Error('Unsupported video type.'), allowed.includes(file.mimetype));
+  }
 });
-app.get('/api/jobs/:id',(req,res)=>{const job=jobs.get(req.params.id);if(!job)return res.status(404).json({error:'Job not found'});res.json({id:job.id,status:job.status,progress:job.progress,error:job.error,downloadUrl:job.downloadUrl})});
-app.get('/api/jobs/:id/download',(req,res)=>{const job=jobs.get(req.params.id);if(!job||job.status!=='complete'||!job.output)return res.status(404).json({error:'Rendered video is not ready.'});res.download(job.output,'quran-video.mp4')});
-app.use((err,req,res,next)=>res.status(400).json({error:err.message||'Request failed'}));
-app.listen(PORT,()=>console.log('Quran Video Studio API listening on '+PORT));
+
+const makeId = () => crypto.randomBytes(12).toString('hex');
+function getProject(projectId) {
+  const item = projects.get(projectId);
+  if (!item) throw Object.assign(new Error('Project not found.'), { status: 404 });
+  return item;
+}
+function subtitleText(value) {
+  return String(value || '').replace(/[\\{}]/g, ' ').replace(/[\r\n]+/g, ' ').trim();
+}
+function srtTime(seconds) {
+  const ms = Math.max(0, Math.round(seconds * 1000));
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  const rest = ms % 1000;
+  return [h, m, s].map(n => String(n).padStart(2, '0')).join(':') + ',' + String(rest).padStart(3, '0');
+}
+function runFfmpeg(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.env.FFMPEG_PATH || 'ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-8000); });
+    child.once('error', reject);
+    child.once('close', code => code === 0 ? resolve() : reject(new Error('FFmpeg exited with code ' + code + ': ' + stderr.slice(-1800))));
+  });
+}
+async function downloadAudio(url, destination) {
+  const parsed = new URL(url);
+  if (parsed.protocol !== 'https:' || !ALLOWED_AUDIO_HOSTS.has(parsed.hostname)) {
+    throw new Error('Audio URL is not from an approved HTTPS host.');
+  }
+  const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(120000) });
+  if (!response.ok || !response.body) throw new Error('Audio download failed (HTTP ' + response.status + ').');
+  const length = Number(response.headers.get('content-length') || 0);
+  if (length > MAX_AUDIO_BYTES) throw new Error('An audio verse exceeds the 25 MB limit.');
+  let received = 0;
+  const limiter = new (require('node:stream').Transform)({
+    transform(chunk, encoding, callback) {
+      received += chunk.length;
+      callback(received > MAX_AUDIO_BYTES ? new Error('An audio verse exceeds the 25 MB limit.') : null, chunk);
+    }
+  });
+  await pipeline(Readable.fromWeb(response.body), limiter, fs.createWriteStream(destination));
+}
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, renderer: 'ffmpeg', projects: projects.size, jobs: jobs.size });
+});
+app.post('/api/projects', (req, res) => {
+  const projectId = makeId();
+  projects.set(projectId, { id: projectId, createdAt: new Date().toISOString(), background: null });
+  res.status(201).json({ id: projectId });
+});
+app.post('/api/projects/:id/background', upload.single('video'), (req, res) => {
+  try {
+    const item = getProject(req.params.id);
+    if (!req.file) return res.status(400).json({ error: 'Upload a video file.' });
+    if (item.background) fs.rmSync(item.background, { force: true });
+    const extension = path.extname(req.file.originalname || '').toLowerCase();
+    const target = path.join(ROOT, item.id + '-background' + (['.mp4', '.mov', '.webm', '.mkv'].includes(extension) ? extension : '.mp4'));
+    fs.renameSync(req.file.path, target);
+    item.background = target;
+    res.json({ ok: true, filename: path.basename(target), size: req.file.size });
+  } catch (error) {
+    res.status(error.status || 400).json({ error: error.message });
+  }
+});
+app.post('/api/projects/:id/render', async (req, res) => {
+  try {
+    const item = getProject(req.params.id);
+    if (!item.background || !fs.existsSync(item.background)) return res.status(400).json({ error: 'Upload background footage first.' });
+    const body = req.body || {};
+    const audioUrls = Array.isArray(body.audioUrls) ? body.audioUrls : [];
+    const verses = body.verses;
+    if (!Array.isArray(verses) || verses.length < 1 || verses.length > 300) return res.status(400).json({ error: 'Provide between 1 and 300 verse subtitle entries.' });
+    if (audioUrls.length !== verses.length) return res.status(400).json({ error: 'There must be one recitation audio track for each verse.' });
+    let previousEnd = 0;
+    for (let i = 0; i < verses.length; i++) {
+      const verse = verses[i];
+      if (!Number.isFinite(verse.start) || !Number.isFinite(verse.end) || verse.start < 0 || verse.end <= verse.start || verse.start < previousEnd) {
+        return res.status(400).json({ error: 'Verse timings must be valid, ordered and non-overlapping.' });
+      }
+      if (!subtitleText(verse.arabic) || !subtitleText(verse.english)) return res.status(400).json({ error: 'Each verse needs Arabic and English text.' });
+      previousEnd = verse.end;
+      const parsed = new URL(String(audioUrls[i]));
+      if (parsed.protocol !== 'https:' || !ALLOWED_AUDIO_HOSTS.has(parsed.hostname)) return res.status(400).json({ error: 'A recitation URL is not from an approved HTTPS host.' });
+    }
+
+    const jobId = makeId();
+    const directory = path.join(ROOT, jobId);
+    fs.mkdirSync(directory, { recursive: true });
+    const output = path.join(directory, 'quran-video.mp4');
+    const audioOutput = path.join(directory, 'recitation.mp3');
+    const subtitleFile = path.join(directory, 'subtitles.srt');
+    const job = { id: jobId, status: 'queued', progress: 0, createdAt: new Date().toISOString() };
+    jobs.set(jobId, job);
+    res.status(202).json({ jobId, status: job.status });
+
+    (async () => {
+      job.status = 'running';
+      try {
+        const audioParts = [];
+        for (let i = 0; i < audioUrls.length; i++) {
+          const part = path.join(directory, 'verse-' + String(i + 1).padStart(3, '0') + '.mp3');
+          await downloadAudio(String(audioUrls[i]), part);
+          audioParts.push(part);
+          job.progress = Math.round(((i + 1) / audioUrls.length) * 35);
+        }
+        const concatFile = path.join(directory, 'audio-list.txt');
+        const concatLines = audioParts.map(file => "file '" + file.replace(/'/g, "'\\''") + "'").join('\n');
+        fs.writeFileSync(concatFile, concatLines + '\n', 'utf8');
+        await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', concatFile, '-vn', '-c:a', 'libmp3lame', '-q:a', '3', audioOutput]);
+
+        let srt = '';
+        verses.forEach((verse, index) => {
+          srt += (index + 1) + '\n' + srtTime(verse.start) + ' --> ' + srtTime(verse.end) + '\n' +
+            subtitleText(verse.arabic) + '\n' + subtitleText(verse.english) + '\n\n';
+        });
+        fs.writeFileSync(subtitleFile, srt, 'utf8');
+        const subtitleFilterPath = subtitleFile.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+        const filter = "subtitles='" + subtitleFilterPath + "'";
+        await runFfmpeg([
+          '-y', '-i', item.background, '-i', audioOutput,
+          '-map', '0:v:0', '-map', '1:a:0',
+          '-vf', filter, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
+          '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', output
+        ]);
+        job.status = 'complete';
+        job.progress = 100;
+        job.output = output;
+        job.downloadUrl = '/api/jobs/' + jobId + '/download';
+      } catch (error) {
+        job.status = 'failed';
+        job.error = error.message;
+      }
+    })();
+  } catch (error) {
+    res.status(error.status || 400).json({ error: error.message || 'Render request failed.' });
+  }
+});
+app.get('/api/jobs/:id', (req, res) => {
+  const job = jobs.get(req.params.id);
+  if (!job) return res.status(404).json({ error: 'Job not found.' });
+  res.json({ id: job.id, status: job.status, progress: job.progress, error: job.error, downloadUrl: job.downloadUrl });
+});
+app.get('/api/jobs/:id/download', (req, res) => {
+  const job = jobs.get(req.params.id);
+  if (!job || job.status !== 'complete' || !job.output || !fs.existsSync(job.output)) return res.status(404).json({ error: 'Rendered video is not ready.' });
+  res.download(job.output, 'quran-video.mp4');
+});
+app.use((error, req, res, next) => {
+  res.status(error.status || 400).json({ error: error.message || 'Request failed.' });
+});
+app.listen(PORT, () => console.log('Quran Video Studio API listening on port ' + PORT));
