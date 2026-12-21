@@ -10,7 +10,29 @@ $('#arabic-toggle').onchange=e=>$('.arabic-preview').style.display=e.target.chec
 $('#arabic-size').oninput=e=>{$('.arabic-preview').style.fontSize=e.target.value+'px';$('#arabic-size-out').textContent=e.target.value+' px'};$('#english-size').oninput=e=>{$('.translation-preview').style.fontSize=e.target.value+'px';$('#english-size-out').textContent=e.target.value+' px'};
 $('#text-color').oninput=e=>{$('.arabic-preview').style.color=e.target.value;$('.translation-preview').style.color=e.target.value};
 $('#subtitle-position').onchange=e=>{$('.canvas-content').style.alignSelf=e.target.value==='Upper centre'?'flex-start':e.target.value==='Lower centre'?'flex-end':'center'};
-$('#play-preview').onclick=()=>{const v=$('#uploaded-video');if(!v)return;v.paused?v.play():v.pause();$('#play-preview').textContent=v.paused?'▶ Preview':'Ⅱ Pause'};
+const previewAudio=new Audio();let previewTracks=[],previewIndex=0,previewPlaying=false;
+function clock(seconds){const n=Math.max(0,Math.floor(seconds||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function stopCanvasPreview(){previewAudio.pause();previewAudio.removeAttribute('src');previewAudio.load();previewPlaying=false;const video=$('#uploaded-video');if(video)video.pause();$('#play-preview').textContent='▶ Preview with recitation';$('#preview-state').textContent='Preview stopped'}
+async function startCanvasPreview(){
+ const video=$('#uploaded-video');if(!video)return setStatus('Upload background footage before previewing.',true);
+ if(!reciterSelect.value)return setStatus('Choose a reciter before previewing.',true);
+ if(previewPlaying){previewAudio.pause();video.pause();previewPlaying=false;$('#play-preview').textContent='▶ Resume preview';$('#preview-state').textContent='Preview paused';return}
+ try{
+  if(!previewTracks.length){$('#preview-state').textContent='Loading recitation…';const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);const selected=$('#verse-range').value;previewTracks=result.ayahs.filter(x=>selected==='all'||x.numberInSurah===Number(selected));previewIndex=0}
+  if(!previewTracks.length)throw new Error('No recitation tracks found for this selection.');
+  previewPlaying=true;video.play().catch(()=>{});playPreviewTrack();
+ }catch(error){previewPlaying=false;$('#preview-state').textContent=error.message;setStatus(error.message,true)}
+}
+function playPreviewTrack(){
+ const track=previewTracks[previewIndex];if(!track){stopCanvasPreview();$('#preview-state').textContent='Preview complete';return}
+ const verseIndex=currentVerses.findIndex(v=>v.numberInSurah===track.numberInSurah);if(verseIndex>=0)renderVerse(verseIndex);
+ $('#preview-state').textContent='Verse '+track.numberInSurah+' / '+currentVerses.length;
+ previewAudio.src=track.audioUrl;previewAudio.play().then(()=>{$('#play-preview').textContent='Ⅱ Pause preview'}).catch(error=>{stopCanvasPreview();setStatus('Recitation playback failed: '+error.message,true)});
+}
+previewAudio.addEventListener('ended',()=>{previewIndex++;playPreviewTrack()});
+previewAudio.addEventListener('timeupdate',()=>{$('#preview-clock').innerHTML=clock(previewAudio.currentTime)+' <i> / </i> '+(Number.isFinite(previewAudio.duration)?clock(previewAudio.duration):'--:--')});
+$('#play-preview').onclick=startCanvasPreview;
+
 const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
 function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}
 function fillReciters(){reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.audioEditions.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')}
@@ -63,7 +85,7 @@ function renderVerse(index){const v=currentVerses[index];if(!v)return;$('.arabic
 surahSelect.addEventListener('change',loadVerses);$('#verse-range').addEventListener('change',e=>{const index=e.target.value==='all'?0:currentVerses.findIndex(v=>v.numberInSurah===Number(e.target.value));renderVerse(index)});
 let recitationAudio=new Audio();let recitationTracks=[];let recitationIndex=0;let recitationBusy=false;
 function audioStatus(message,error=false){const el=$('#audio-status');if(el){el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}}
-function stopRecitation(){recitationAudio.pause();recitationAudio.removeAttribute('src');recitationAudio.load();recitationTracks=[];recitationIndex=0;recitationBusy=false;$('#play-recitation').textContent='▶ Play recitation';audioStatus('Playback stopped.')}
+function stopRecitation(){stopCanvasPreview();previewTracks=[];recitationAudio.pause();recitationAudio.removeAttribute('src');recitationAudio.load();recitationTracks=[];recitationIndex=0;recitationBusy=false;$('#play-recitation').textContent='▶ Play recitation';audioStatus('Playback stopped.')}
 async function playRecitation(){
   if(!reciterSelect.value)return audioStatus('Choose a reciter first.',true);
   if(recitationBusy && recitationAudio.paused && recitationAudio.src){recitationAudio.play().then(()=>{$('#play-recitation').textContent='Ⅱ Pause recitation'}).catch(()=>audioStatus('Audio playback was blocked. Tap play again.',true));return}
@@ -92,8 +114,8 @@ recitationAudio.addEventListener('ended',()=>{recitationIndex++;playCurrentTrack
 recitationAudio.addEventListener('error',()=>{if(recitationBusy){recitationBusy=false;audioStatus('This audio track could not be loaded. Try another reciter.',true);$('#play-recitation').textContent='▶ Play recitation'}});
 $('#play-recitation').onclick=playRecitation;
 $('#stop-recitation').onclick=stopRecitation;
-surahSelect.addEventListener('change',stopRecitation);
-reciterSelect.addEventListener('change',stopRecitation);
+surahSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];previewIndex=0;});
+reciterSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];previewIndex=0;});
 function updateReciterList(){const list=$('.reciter-list');list.innerHTML=QuranData.audioEditions.map(r=>'<div><span>'+r.name+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('');list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;show('studio')})}
 $('#auto-create').onclick=()=>{if(!fileInput.files[0])return setStatus('Upload background footage first.',true);if(!reciterSelect.value)return setStatus('Choose a reciter first.',true);setStatus('Your video setup is ready. You can preview the selected recitation. MP4 rendering still needs a verified timing source and FFmpeg worker.',true)};
 $('#export-top').onclick=()=>setStatus('Export will be enabled after the rendering service is connected.',true);
