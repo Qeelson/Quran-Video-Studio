@@ -17,6 +17,7 @@ async function startCanvasPreview(){
  const video=$('#uploaded-video');if(!video)return setStatus('Upload background footage before previewing.',true);
  if(!reciterSelect.value)return setStatus('Choose a reciter before previewing.',true);
  if(previewPlaying){previewAudio.pause();video.pause();previewPlaying=false;$('#play-preview').textContent='▶ Resume preview';$('#preview-state').textContent='Preview paused';return}
+ if(previewTracks.length&&previewAudio.src&&previewAudio.paused&&previewIndex<previewTracks.length){previewPlaying=true;video.play().catch(()=>{});previewAudio.play().then(()=>{$('#play-preview').textContent='Ⅱ Pause preview';$('#preview-state').textContent='Resumed'}).catch(error=>{stopCanvasPreview();setStatus('Recitation playback failed: '+error.message,true)});return}
  try{
   if(!previewTracks.length){$('#preview-state').textContent='Loading recitation…';const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);const selected=$('#verse-range').value;previewTracks=result.ayahs.filter(x=>selected==='all'||x.numberInSurah===Number(selected));previewIndex=0}
   if(!previewTracks.length)throw new Error('No recitation tracks found for this selection.');
