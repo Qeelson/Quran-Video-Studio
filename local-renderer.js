@@ -15,13 +15,12 @@ window.QuranLocalRenderer = {
   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   let current=0,elapsed=0,total=0,raf=0,failed=null;
-  const audios=audioTracks.map(track=>{const el=new Audio();el.crossOrigin='anonymous';el.preload='auto';const source=audioContext.createMediaElementSource(el);source.connect(destination);const urls=[track.audioUrl,...(track.audioSecondary||[])].filter((url,index,all)=>url&&all.indexOf(url)===index);return {el,track,source,urls,urlIndex:0}});
-  const loadAudioSource=async(item,index)=>new Promise((resolve,reject)=>{const url=item.urls[index];if(!url)return reject(new Error('No alternate audio URL is available.'));item.el.pause();item.el.src=url;item.el.load();const timer=setTimeout(()=>{cleanup();reject(new Error('Audio source timed out.'))},12000);const cleanup=()=>{clearTimeout(timer);item.el.removeEventListener('loadedmetadata',ready);item.el.removeEventListener('error',failed)};const ready=()=>{cleanup();item.urlIndex=index;resolve(item.el.duration)};const failed=()=>{cleanup();reject(new Error('Audio source returned a media error.'))};item.el.addEventListener('loadedmetadata',ready,{once:true});item.el.addEventListener('error',failed,{once:true})});
-  const durationOf=async item=>{let lastError;for(let i=0;i<item.urls.length;i++){try{return await loadAudioSource(item,i)}catch(error){lastError=error}}throw new Error('Could not load verse '+item.track.numberInSurah+' from the recitation server. '+(lastError?.message||''))};
-  const durations=await Promise.all(audios.map(durationOf));if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations. Check your connection or choose another reciter.');total=durations.reduce((a,b)=>a+b,0);
+  const decodedTracks=await Promise.all(audioTracks.map(async track=>{const urls=[track.audioUrl,...(track.audioSecondary||[])].filter((url,index,all)=>url&&all.indexOf(url)===index);let lastError;for(const url of urls){try{const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)throw new Error('Audio server returned HTTP '+response.status);const bytes=await response.arrayBuffer();const buffer=await audioContext.decodeAudioData(bytes);return {track,buffer}}catch(error){lastError=error}}throw new Error('Could not load recitation audio for verse '+track.numberInSurah+'. '+(lastError?.message||'Check your connection or choose another reciter.'))}));
+  const durations=decodedTracks.map(item=>item.buffer.duration);if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations.');total=durations.reduce((a,b)=>a+b,0);
+  const scheduledSources=[];let audioStart=0;
   const draw=()=>{
    if(video.readyState>=2){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight);const w=video.videoWidth*scale,h=video.videoHeight*scale;ctx.drawImage(video,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
-   const index=Math.min(current,verses.length-1);const verse=verses[index];if(verse){
+   const elapsed=audioContext.currentTime-audioStart;let offset=0;current=0;while(current<durations.length-1&&elapsed>=offset+durations[current]){offset+=durations[current];current++}const index=Math.min(current,verses.length-1);const verse=verses[index];if(verse){
     const style=options.subtitleStyle||'classic';const y=options.subtitlePosition==='Upper centre'?canvas.height*.2:options.subtitlePosition==='Centre'?canvas.height*.55:canvas.height*.78;
     const maxWidth=canvas.width*.86;ctx.textAlign='center';ctx.textBaseline='middle';
     const arabic=options.showArabic?verse.arabic:'';const english=options.showEnglish?verse.english:'';
@@ -31,21 +30,21 @@ window.QuranLocalRenderer = {
     if(english){ctx.direction='ltr';ctx.font=Math.round(options.englishFontSize*(canvas.width/1280)*2)+'px sans-serif';ctx.fillText(english,canvas.width/2,y+48,maxWidth)}
     ctx.shadowBlur=0;
    }
-   raf=requestAnimationFrame(draw);
+   if(total>0)onProgress?.(Math.min(99,Math.max(0,Math.round(Math.max(0,elapsed)/total*100))));raf=requestAnimationFrame(draw);
   };
   const stop=()=>new Promise(resolve=>{recorder.onstop=resolve;recorder.stop()});
   try{
    try{await video.play()}catch(error){throw new Error('Your background footage cannot be played by this browser. Please convert it to MP4 (H.264) and select it again.')}await audioContext.resume();draw();recorder.start(1000);
-   for(current=0;current<audios.length;current++){
-    const item=audios[current];let started=false,lastError;for(let attempt=item.urlIndex;attempt<item.urls.length;attempt++){try{if(attempt!==item.urlIndex)await loadAudioSource(item,attempt);item.el.currentTime=0;await item.el.play();started=true;break}catch(error){lastError=error;item.el.pause()}}if(!started)throw new Error('Could not play verse '+item.track.numberInSurah+' after trying '+item.urls.length+' audio source(s). '+(lastError?.message||'Check your connection or choose another reciter.'));
-    await new Promise((resolve,reject)=>{item.el.onended=resolve;item.el.onerror=()=>reject(new Error('Audio stream interrupted at verse '+item.track.numberInSurah+'.'));});
-    elapsed+=durations[current];onProgress?.(Math.min(99,Math.round(elapsed/total*100)));
-   }
+   await new Promise((resolve,reject)=>{
+    audioStart=audioContext.currentTime+0.12;let cursor=audioStart;
+    decodedTracks.forEach((item,index)=>{const source=audioContext.createBufferSource();source.buffer=item.buffer;source.connect(destination);scheduledSources.push(source);if(index===decodedTracks.length-1)source.onended=resolve;source.start(cursor);cursor+=item.buffer.duration});
+    if(!scheduledSources.length)reject(new Error('No audio tracks were prepared.'));
+   });
    cancelAnimationFrame(raf);await stop();
    const blob=new Blob(chunks,{type:mime});if(!blob.size)throw new Error('The browser produced an empty video.');
    const result={blob,filename:'quran-video.webm',mimeType:mime,duration:total};
    return result;
   }catch(error){failed=error;cancelAnimationFrame(raf);if(recorder.state!=='inactive')await stop();throw failed}
-  finally{cancelAnimationFrame(raf);video.pause();URL.revokeObjectURL(video.src);audios.forEach(x=>{x.el.pause();x.el.removeAttribute('src');x.el.load()});stream.getTracks().forEach(t=>t.stop());destination.stream.getTracks().forEach(t=>t.stop());await audioContext.close()}
+  finally{cancelAnimationFrame(raf);video.pause();URL.revokeObjectURL(video.src);scheduledSources.forEach(source=>{try{source.stop()}catch(error){}});stream.getTracks().forEach(t=>t.stop());destination.stream.getTracks().forEach(t=>t.stop());await audioContext.close()}
  }
 };
