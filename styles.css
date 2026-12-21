@@ -38,3 +38,6 @@
 .timing-actions button:disabled{opacity:.4;cursor:not-allowed}
 .timing-summary{font-variant-numeric:tabular-nums}
 .verse-segment{min-width:26px;overflow:hidden;white-space:nowrap}
+
+/* Reusable on-device footage library */
+.footage-library{margin:10px 0 13px;padding:11px;background:#111a15;border:1px solid var(--line);border-radius:7px}.library-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10px;color:#dce6dc}.library-heading span{font-size:9px;color:var(--muted);text-align:right}.footage-list{display:grid;gap:7px;margin-top:9px}.footage-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;background:#1b281f;border-radius:5px}.footage-info{min-width:0;display:grid;gap:3px}.footage-info b{font-size:10px;color:#e2e9e1;overflow-wrap:anywhere}.footage-info small{font-size:9px;color:var(--muted)}.footage-actions{display:flex;gap:5px;flex-shrink:0}.footage-actions button{font-size:9px;padding:6px 8px}.footage-actions button:last-child{color:#d8a39a}
