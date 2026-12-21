@@ -39,6 +39,17 @@ function getProject(projectId) {
 function subtitleText(value) {
   return String(value || '').replace(/[\\{}]/g, ' ').replace(/[\r\n]+/g, ' ').trim();
 }
+function assTime(seconds) {
+  const centiseconds = Math.max(0, Math.round(seconds * 100));
+  const h = Math.floor(centiseconds / 360000);
+  const m = Math.floor((centiseconds % 360000) / 6000);
+  const s = Math.floor((centiseconds % 6000) / 100);
+  const cs = centiseconds % 100;
+  return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '.' + String(cs).padStart(2, '0');
+}
+function assText(value) {
+  return subtitleText(value).replace(/\\/g, '\\\\').replace(/[{}]/g, '');
+}
 function srtTime(seconds) {
   const ms = Math.max(0, Math.round(seconds * 1000));
   const h = Math.floor(ms / 3600000);
@@ -154,7 +165,7 @@ app.post('/api/projects/:id/render', async (req, res) => {
     fs.mkdirSync(directory, { recursive: true });
     const output = path.join(directory, 'quran-video.mp4');
     const audioOutput = path.join(directory, 'recitation.mp3');
-    const subtitleFile = path.join(directory, 'subtitles.srt');
+    const subtitleFile = path.join(directory, 'subtitles.ass');
     const job = { id: jobId, status: 'queued', progress: 0, createdAt: new Date().toISOString() };
     jobs.set(jobId, job);
     res.status(202).json({ jobId, status: job.status });
@@ -182,15 +193,9 @@ app.post('/api/projects/:id/render', async (req, res) => {
         fs.writeFileSync(concatFile, concatLines + '\n', 'utf8');
         await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', concatFile, '-vn', '-c:a', 'libmp3lame', '-q:a', '3', audioOutput]);
 
-        let srt = '';
-        renderVerses.forEach((verse, index) => {
-          srt += (index + 1) + '\n' + srtTime(verse.start) + ' --> ' + srtTime(verse.end) + '\n' +
-            (body.showArabic === false ? '' : subtitleText(verse.arabic)) + '\n' + (body.showEnglish === false ? '' : subtitleText(verse.english)) + '\n\n';
-        });
-        fs.writeFileSync(subtitleFile, srt, 'utf8');
-        const subtitleFilterPath = subtitleFile.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
         const subtitleStyle = ['classic', 'minimal', 'cinematic'].includes(body.subtitleStyle) ? body.subtitleStyle : 'classic';
-        const fontSize = Math.min(48, Math.max(16, Number(body.arabicFontSize) || 30));
+        const arabicSize = Math.min(64, Math.max(20, Number(body.arabicFontSize) || 38));
+        const englishSize = Math.min(36, Math.max(10, Number(body.englishFontSize) || 16));
         const primary = /^#[0-9a-fA-F]{6}$/.test(body.textColor) ? body.textColor : '#FFFFFF';
         const rgb = primary.slice(1);
         const assColor = '&H00' + rgb.match(/../g).reverse().join('').toUpperCase();
@@ -198,11 +203,31 @@ app.post('/api/projects/:id/render', async (req, res) => {
         const aspectRatio = body.aspectRatio === 'portrait' ? 'portrait' : 'landscape';
         const width = aspectRatio === 'portrait' ? 1080 : 1920;
         const height = aspectRatio === 'portrait' ? 1920 : 1080;
-        const englishSize = Math.min(36, Math.max(10, Number(body.englishFontSize) || 16));
         const position = ['Lower centre', 'Centre', 'Upper centre'].includes(body.subtitlePosition) ? body.subtitlePosition : 'Lower centre';
         const alignment = position === 'Centre' ? 5 : position === 'Upper centre' ? 8 : 2;
-        const marginV = position === 'Upper centre' ? 70 : position === 'Centre' ? 0 : 42;
-        const filter = "scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":" + height + ",setsar=1,subtitles='" + subtitleFilterPath + "':force_style='FontName=Noto Naskh Arabic,FontSize=" + fontSize + ",PrimaryColour=" + assColor + ",OutlineColour=&H80000000,Outline=" + outline + ",Shadow=1,Alignment=" + alignment + ",MarginV=" + marginV + "'";
+        const arabicMargin = position === 'Upper centre' ? 150 : position === 'Centre' ? 35 : 82;
+        const englishMargin = position === 'Upper centre' ? 75 : position === 'Centre' ? 90 : 38;
+        const showArabic = body.showArabic !== false;
+        const showEnglish = body.showEnglish !== false;
+        if (!showArabic && !showEnglish) throw new Error('Enable Arabic text, English translation, or both before exporting.');
+        const assHeader = [
+          '[Script Info]', 'Title: Quran Video Studio', 'ScriptType: v4.00+', 'WrapStyle: 2',
+          'ScaledBorderAndShadow: yes', 'PlayResX: ' + width, 'PlayResY: ' + height, '',
+          '[V4+ Styles]',
+          'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+          'Style: Arabic,Noto Naskh Arabic,' + arabicSize + ',' + assColor + ',&H000000FF,&H80000000,&H64000000,0,0,0,0,100,100,0,0,1,' + outline + ',1,' + alignment + ',60,60,' + arabicMargin + ',1',
+          'Style: English,Noto Sans,' + englishSize + ',' + assColor + ',&H000000FF,&H80000000,&H64000000,0,0,0,0,100,100,0,0,1,' + outline + ',1,' + alignment + ',80,80,' + englishMargin + ',1',
+          '', '[Events]',
+          'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text'
+        ];
+        const assEvents = [];
+        renderVerses.forEach(verse => {
+          if (showArabic) assEvents.push('Dialogue: 0,' + assTime(verse.start) + ',' + assTime(verse.end) + ',Arabic,,0,0,0,,' + assText(verse.arabic));
+          if (showEnglish) assEvents.push('Dialogue: 1,' + assTime(verse.start) + ',' + assTime(verse.end) + ',English,,0,0,0,,' + assText(verse.english));
+        });
+        fs.writeFileSync(subtitleFile, assHeader.concat(assEvents).join('\\n') + '\\n', 'utf8');
+        const subtitleFilterPath = subtitleFile.replace(/\\\\/g, '/').replace(/:/g, '\\\\:').replace(/'/g, "\\\\'");
+        const filter = "scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":" + height + ",setsar=1,subtitles='" + subtitleFilterPath + "'";
         const sourceVolume = Math.min(1, Math.max(0, Number(body.sourceVolume) || 0));
         const backgroundHasAudio = sourceVolume > 0 && await probeHasAudio(item.background);
         const ffmpegArgs = ['-y', '-i', item.background, '-i', audioOutput, '-map', '0:v:0', '-vf', filter];
