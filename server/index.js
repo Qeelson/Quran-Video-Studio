@@ -256,7 +256,7 @@ app.post('/api/projects/:id/render', async (req, res) => {
 app.get('/api/jobs/:id', (req, res) => {
   const job = jobs.get(req.params.id);
   if (!job) return res.status(404).json({ error: 'Job not found.' });
-  res.json({ id: job.id, status: job.status, progress: job.progress, error: job.error, downloadUrl: job.downloadUrl });
+  res.json({ id: job.id, status: job.status, progress: job.progress, timingMode: job.timingMode, error: job.error, downloadUrl: job.downloadUrl });
 });
 app.get('/api/jobs/:id/download', (req, res) => {
   const job = jobs.get(req.params.id);
