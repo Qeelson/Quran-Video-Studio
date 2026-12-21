@@ -47,6 +47,17 @@ function srtTime(seconds) {
   const rest = ms % 1000;
   return [h, m, s].map(n => String(n).padStart(2, '0')).join(':') + ',' + String(rest).padStart(3, '0');
 }
+function probeHasAudio(file) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.env.FFPROBE_PATH || 'ffprobe', [
+      '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=index', '-of', 'csv=p=0', file
+    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    child.stdout.on('data', chunk => { output += chunk.toString(); });
+    child.once('error', reject);
+    child.once('close', code => code === 0 ? resolve(Boolean(output.trim())) : reject(new Error('Could not inspect background audio.')));
+  });
+}
 function probeDuration(file) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.env.FFPROBE_PATH || 'ffprobe', [
@@ -185,12 +196,16 @@ app.post('/api/projects/:id/render', async (req, res) => {
         const assColor = '&H00' + rgb.match(/../g).reverse().join('').toUpperCase();
         const outline = subtitleStyle === 'minimal' ? 1 : subtitleStyle === 'cinematic' ? 3 : 2;
         const filter = "subtitles='" + subtitleFilterPath + "':force_style='FontName=Noto Naskh Arabic,FontSize=" + fontSize + ",PrimaryColour=" + assColor + ",OutlineColour=&H80000000,Outline=" + outline + ",Shadow=1,Alignment=2,MarginV=36'";
-        await runFfmpeg([
-          '-y', '-i', item.background, '-i', audioOutput,
-          '-map', '0:v:0', '-map', '1:a:0',
-          '-vf', filter, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
-          '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', output
-        ]);
+        const sourceVolume = Math.min(1, Math.max(0, Number(body.sourceVolume) || 0));
+        const backgroundHasAudio = sourceVolume > 0 && await probeHasAudio(item.background);
+        const ffmpegArgs = ['-y', '-i', item.background, '-i', audioOutput, '-map', '0:v:0', '-vf', filter];
+        if (backgroundHasAudio) {
+          ffmpegArgs.push('-filter_complex', '[0:a:0]volume=' + sourceVolume.toFixed(2) + '[bg];[1:a:0][bg]amix=inputs=2:duration=first:dropout_transition=2[aout]', '-map', '[aout]');
+        } else {
+          ffmpegArgs.push('-map', '1:a:0');
+        }
+        ffmpegArgs.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', output);
+        await runFfmpeg(ffmpegArgs);
         job.status = 'complete';
         job.progress = 100;
         job.timingMode = timingMode;
