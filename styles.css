@@ -31,3 +31,10 @@
 .timing-row{cursor:pointer;transition:border-color .15s ease}
 .timing-row.selected{border-color:var(--gold);box-shadow:inset 3px 0 0 var(--gold)}
 .verse-segment:focus-visible,.timing-preview:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+
+.timing-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.timing-actions button{font-size:11px;padding:8px 10px}
+.timing-actions button:disabled{opacity:.4;cursor:not-allowed}
+.timing-summary{font-variant-numeric:tabular-nums}
+.verse-segment{min-width:26px;overflow:hidden;white-space:nowrap}
