@@ -165,8 +165,14 @@ fillReciters();updateReciterList();loadSurahs();
 async function startAutomaticRender(){
  if(!fileInput.files[0])throw new Error('Upload your background footage first.');
  if(!reciterSelect.value)throw new Error('Choose a reciter first.');
- if(!currentVerses.length||verseTimings.length!==currentVerses.length)throw new Error('Wait for the selected Surah and timing rows to load.');
- if($('#audio-derived-timing')?.checked===false){for(let i=0;i<verseTimings.length;i++){const t=verseTimings[i];if(t.end<=t.start)throw new Error('Check the timing for verse '+t.number+'.');if(i&&t.start<verseTimings[i-1].end)throw new Error('Verse timings overlap at verse '+t.number+'.');}}
+ if(!currentVerses.length)throw new Error('Wait for the selected Surah to load.');
+ const automaticTiming=$('#audio-derived-timing')?.checked!==false;
+ const selectedForValidation=$('#verse-range').value==='all'?currentVerses:currentVerses.filter(v=>v.numberInSurah===Number($('#verse-range').value));
+ if(!automaticTiming){
+  if(!selectedForValidation.length)throw new Error('Choose a valid verse range.');
+  let previousEnd=0;
+  for(const verse of selectedForValidation){const t=verseTimings.find(item=>item.number===verse.numberInSurah);if(!t||t.end<=t.start||t.start<previousEnd)throw new Error('Check the manual timing for verse '+verse.numberInSurah+'.');previousEnd=t.end;}
+ }
  setStatus('Preparing video project…');
  const created=await fetch('/api/projects',{method:'POST'});if(!created.ok)throw new Error('Rendering service is unavailable. Deploy the Node backend with FFmpeg first.');
  const project=await created.json();
@@ -178,8 +184,10 @@ async function startAutomaticRender(){
  const selectedVerse=$('#verse-range').value;
  const selectedVerses=selectedVerse==='all'?currentVerses:currentVerses.filter(v=>v.numberInSurah===Number(selectedVerse));
  const selectedAudio=recitation.ayahs.filter(v=>selectedVerse==='all'||v.numberInSurah===Number(selectedVerse));
- const verses=selectedVerses.map(v=>{const timing=verseTimings.find(t=>t.number===v.numberInSurah);return {number:v.numberInSurah,arabic:v.arabic,english:v.english,start:timing?.start,end:timing?.end}});
- const response=await fetch('/api/projects/'+project.id+'/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audioUrls:selectedAudio.map(v=>v.audioUrl),verses,timingMode:$('#audio-derived-timing')?.checked===false?'manual':'audio',subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||38),textColor:$('#text-color')?.value||'#FFFFFF',sourceVolume:Number($('#source-volume').value)/100,aspectRatio:$('#aspect-ratio').value,subtitlePosition:$('#subtitle-position')?.value||'Lower centre',englishFontSize:Number($('#english-size')?.value||16)})});
+ const firstManualTiming=automaticTiming?null:verseTimings.find(t=>t.number===selectedVerses[0]?.numberInSurah);
+ const timingOffset=firstManualTiming?.start||0;
+ const verses=selectedVerses.map(v=>{const timing=automaticTiming?null:verseTimings.find(t=>t.number===v.numberInSurah);return {number:v.numberInSurah,arabic:v.arabic,english:v.english,...(timing?{start:timing.start-timingOffset,end:timing.end-timingOffset}:{})}});
+ const response=await fetch('/api/projects/'+project.id+'/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audioUrls:selectedAudio.map(v=>v.audioUrl),verses,timingMode:automaticTiming?'audio':'manual',subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||38),textColor:$('#text-color')?.value||'#FFFFFF',sourceVolume:Number($('#source-volume').value)/100,aspectRatio:$('#aspect-ratio').value,subtitlePosition:$('#subtitle-position')?.value||'Lower centre',englishFontSize:Number($('#english-size')?.value||16)})});
  const result=await response.json();if(!response.ok)throw new Error(result.error||'Could not start rendering.');
  setStatus('Rendering your MP4…');
  while(true){await new Promise(resolve=>setTimeout(resolve,2500));const check=await fetch('/api/jobs/'+result.jobId);const job=await check.json();if(!check.ok)throw new Error(job.error||'Render status unavailable.');if(job.status==='running')setStatus('Rendering your MP4… '+(job.progress||0)+'%');if(job.status==='complete'){setStatus('Your MP4 is ready. Subtitle timing: '+(job.timingMode==='audio'?'measured from recitation audio':'manual editor timings')+'.');let link=$('#render-download');if(!link){link=document.createElement('a');link.id='render-download';link.className='render-download';$('#auto-create').after(link)}link.href=job.downloadUrl;link.download='quran-video.mp4';link.textContent='Download your Quran video';return}if(job.status==='failed')throw new Error(job.error||'Rendering failed.')}
