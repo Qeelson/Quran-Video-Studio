@@ -225,8 +225,8 @@ app.post('/api/projects/:id/render', async (req, res) => {
           if (showArabic) assEvents.push('Dialogue: 0,' + assTime(verse.start) + ',' + assTime(verse.end) + ',Arabic,,0,0,0,,' + assText(verse.arabic));
           if (showEnglish) assEvents.push('Dialogue: 1,' + assTime(verse.start) + ',' + assTime(verse.end) + ',English,,0,0,0,,' + assText(verse.english));
         });
-        fs.writeFileSync(subtitleFile, assHeader.concat(assEvents).join('\\n') + '\\n', 'utf8');
-        const subtitleFilterPath = subtitleFile.replace(/\\\\/g, '/').replace(/:/g, '\\\\:').replace(/'/g, "\\\\'");
+        fs.writeFileSync(subtitleFile, assHeader.concat(assEvents).join('\n') + '\n', 'utf8');
+        const subtitleFilterPath = subtitleFile.replace(/\\/g, '/').replace(/:/g, '\\\\:').replace(/'/g, "\\\\'");
         const filter = "scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":" + height + ",setsar=1,subtitles='" + subtitleFilterPath + "'";
         const sourceVolume = Math.min(1, Math.max(0, Number(body.sourceVolume) || 0));
         const backgroundHasAudio = sourceVolume > 0 && await probeHasAudio(item.background);
