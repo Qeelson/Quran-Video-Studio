@@ -55,3 +55,8 @@ The repository includes a Dockerfile that installs FFmpeg and Noto fonts. The cu
 2. Verify reciter editions, audio availability and permissions for public exports.
 3. Run full end-to-end MP4 tests, including Arabic shaping, subtitle layout, video/audio duration and background-audio mixing.
 4. Add persistent project storage, authenticated render jobs and a production render queue.
+
+
+## GitHub Pages and on-device rendering
+
+The frontend is being prepared for GitHub Pages. The first browser-local renderer records the video canvas and recitation audio with the browser MediaRecorder API and currently exports WebM. It does not require the Node.js backend for this local recording path. MP4 conversion, full manual timing support, robust mobile memory handling, and offline reciter audio caching are still future work. Device footage and exports are stored in the browser's IndexedDB and can be removed by clearing site data; users should keep backups.
