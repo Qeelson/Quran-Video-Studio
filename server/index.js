@@ -185,7 +185,7 @@ app.post('/api/projects/:id/render', async (req, res) => {
         let srt = '';
         renderVerses.forEach((verse, index) => {
           srt += (index + 1) + '\n' + srtTime(verse.start) + ' --> ' + srtTime(verse.end) + '\n' +
-            subtitleText(verse.arabic) + '\n' + subtitleText(verse.english) + '\n\n';
+            (body.showArabic === false ? '' : subtitleText(verse.arabic)) + '\n' + (body.showEnglish === false ? '' : subtitleText(verse.english)) + '\n\n';
         });
         fs.writeFileSync(subtitleFile, srt, 'utf8');
         const subtitleFilterPath = subtitleFile.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
@@ -195,7 +195,14 @@ app.post('/api/projects/:id/render', async (req, res) => {
         const rgb = primary.slice(1);
         const assColor = '&H00' + rgb.match(/../g).reverse().join('').toUpperCase();
         const outline = subtitleStyle === 'minimal' ? 1 : subtitleStyle === 'cinematic' ? 3 : 2;
-        const filter = "subtitles='" + subtitleFilterPath + "':force_style='FontName=Noto Naskh Arabic,FontSize=" + fontSize + ",PrimaryColour=" + assColor + ",OutlineColour=&H80000000,Outline=" + outline + ",Shadow=1,Alignment=2,MarginV=36'";
+        const aspectRatio = body.aspectRatio === 'portrait' ? 'portrait' : 'landscape';
+        const width = aspectRatio === 'portrait' ? 1080 : 1920;
+        const height = aspectRatio === 'portrait' ? 1920 : 1080;
+        const englishSize = Math.min(36, Math.max(10, Number(body.englishFontSize) || 16));
+        const position = ['Lower centre', 'Centre', 'Upper centre'].includes(body.subtitlePosition) ? body.subtitlePosition : 'Lower centre';
+        const alignment = position === 'Centre' ? 5 : position === 'Upper centre' ? 8 : 2;
+        const marginV = position === 'Upper centre' ? 70 : position === 'Centre' ? 0 : 42;
+        const filter = "scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":" + height + ",setsar=1,subtitles='" + subtitleFilterPath + "':force_style='FontName=Noto Naskh Arabic,FontSize=" + fontSize + ",PrimaryColour=" + assColor + ",OutlineColour=&H80000000,Outline=" + outline + ",Shadow=1,Alignment=" + alignment + ",MarginV=" + marginV + "'";
         const sourceVolume = Math.min(1, Math.max(0, Number(body.sourceVolume) || 0));
         const backgroundHasAudio = sourceVolume > 0 && await probeHasAudio(item.background);
         const ffmpegArgs = ['-y', '-i', item.background, '-i', audioOutput, '-map', '0:v:0', '-vf', filter];
