@@ -52,14 +52,16 @@ async function playAudioTrack(audio,track){
  let lastError;
  for(const url of urls){
   try{
-   audio.pause();audio.removeAttribute('src');audio.load();audio.src=url;audio.load();
+   audio.pause();audio.removeAttribute('src');
    await new Promise((resolve,reject)=>{
     let settled=false;
     const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);audio.removeEventListener('canplay',ready);audio.removeEventListener('error',failed);error?reject(error):resolve()};
     const ready=()=>finish();
     const failed=()=>finish(new Error('Audio source failed to load.'));
-    const timer=setTimeout(()=>finish(new Error('Audio source timed out.')),12000);
+    const timer=setTimeout(()=>finish(new Error('Audio source timed out.')),15000);
     audio.addEventListener('canplay',ready,{once:true});audio.addEventListener('error',failed,{once:true});
+    audio.src=url;audio.load();
+    if(audio.readyState>=3)ready();
    });
    await audio.play();
    return;
