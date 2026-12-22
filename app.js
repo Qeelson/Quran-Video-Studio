@@ -198,7 +198,7 @@ function startVisualPreview(){
  visualPreviewTimer=setInterval(showFrame,4000);
  $('#play-preview').textContent='■ Stop preview';
 }
-$('#play-preview').onclick=startVisualPreview;
+$('#play-preview').onclick=()=>startCanvasPreview();
 
 
 const DEFAULT_PREFERENCES={reciter:'',aspect:'landscape',style:'classic',position:'80',arabicSize:36,arabicWeight:400,englishSize:12,arabic:true,english:true};
