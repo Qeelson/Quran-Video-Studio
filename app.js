@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);const $$=s=>document.querySelectorAll(s);
-const mediaPanel=$('#media-panel-content');const mediaControls=$('.settings-panel .field-group');if(mediaPanel&&mediaControls)mediaPanel.append(mediaControls);
+const mediaPanel=$('#media-panel-content');const mediaControls=$('.settings-panel .field-group');if(mediaPanel&&mediaControls)mediaPanel.append(mediaControls);const workspace=$('.workspace-grid');const timeline=$('.preview-panel .timeline');if(workspace&&timeline)workspace.insertAdjacentElement('afterend',timeline);
 function show(view){['studio','projects','reciters'].forEach(v=>$('#'+v+'-view').classList.toggle('hidden',v!==view));$('#editor-view').classList.add('hidden');$('#page-title').textContent=view==='studio'?'Create a video':view==='projects'?'My projects':'Reciter library';$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===view))}
 $$('.nav').forEach(n=>n.addEventListener('click',()=>show(n.dataset.view)));
 $('#open-editor').onclick=()=>{$('#studio-view').classList.add('hidden');$('#editor-view').classList.remove('hidden');$('#page-title').textContent='Advanced editor'};
@@ -45,7 +45,7 @@ fileInput.addEventListener('change',async()=>{
  attachBackground(files[0]);
  $('#file-name').textContent=files.length+' video'+(files.length===1?'':'s')+' selected · clips rotate automatically';
  const list=$('#selected-video-list');list.replaceChildren();
- files.forEach((file,index)=>{const row=document.createElement('div');row.className='selected-video-item';const name=document.createElement('span');name.textContent=(index+1)+'. '+file.name;const size=document.createElement('small');size.textContent=Math.max(1,Math.round(file.size/1048576))+' MB';row.append(name,size);list.append(row)});
+ files.forEach((file,index)=>{const row=document.createElement('div');row.className='selected-video-item';const name=document.createElement('span');name.textContent=(index+1)+'. '+file.name;const size=document.createElement('small');size.textContent=Math.max(1,Math.round(file.size/1048576))+' MB';row.append(name,size);list.append(row)});const videoTrack=$('.video-track');if(videoTrack){videoTrack.replaceChildren();files.forEach((file,index)=>{const clip=document.createElement('span');clip.className='timeline-clip';clip.textContent=(index+1)+' · '+file.name;videoTrack.append(clip)})}
  try{for(const f of files){const record={id:'footage-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),kind:'footage',name:f.name,type:f.type,updatedAt:Date.now(),blob:f};await QuranLocalStore.put(record)}await refreshFootageLibrary();setStatus(files.length+' background video'+(files.length===1?'':'s')+' loaded. They will rotate through the ayahs in order.')}
  catch(e){setStatus('Videos loaded for this session, but some could not be saved to your device library.',true)}
 });
