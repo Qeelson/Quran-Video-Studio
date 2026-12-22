@@ -32,26 +32,25 @@ window.QuranLocalRenderer = {
    if(verse){
     const style=options.subtitleStyle||'classic',scale=canvas.width/720;
     const arabic=options.showArabic?verse.arabic:'',english=options.showEnglish?verse.english:'';
-    const arabicSize=Math.max(18,Math.round((options.arabicFontSize||38)*.78*scale));
-    const englishSize=Math.max(10,Math.round((options.englishFontSize||16)*.78*scale));
+    const arabicSize=Math.max(18,Math.round((options.arabicFontSize||36)*scale));
+    const englishSize=Math.max(10,Math.round((options.englishFontSize||12)*scale));
     const maxWidth=canvas.width*.86,gap=14*scale;
     const arabicFont='700 '+arabicSize+'px Amiri, serif',englishFont='500 '+englishSize+'px "DM Sans", sans-serif';
     const arabicLines=arabic?wrapText(arabic,arabicFont,maxWidth):[];
     const englishLines=english?wrapText(english,englishFont,maxWidth):[];
     const arabicLineHeight=arabicSize*1.55,englishLineHeight=englishSize*1.45;
-    const ornament=style!=='minimal',label=style!=='minimal';
-    const ornamentHeight=ornament?30*scale:0,labelHeight=label?24*scale:0;
+    const ornament=false,label=false;
+    const ornamentHeight=0,labelHeight=0;
     const contentHeight=ornamentHeight+(arabicLines.length?arabicLines.length*arabicLineHeight+gap:0)+(englishLines.length?englishLines.length*englishLineHeight+gap:0)+labelHeight;
-    const position=options.subtitlePosition||'Lower centre';
-    const centerY=position==='Upper centre'?canvas.height*.25:position==='Centre'?canvas.height*.52:canvas.height*.72;
+    const centerY=canvas.height*(Math.max(8,Math.min(92,Number(options.textPosition??72)))/100);
     let top=centerY-contentHeight/2;
     if(style==='minimal'){ctx.fillStyle='rgba(0,0,0,.24)';ctx.fillRect(canvas.width*.04,top-14*scale,canvas.width*.92,contentHeight+28*scale)}
     if(style==='cinematic'){const panel=ctx.createLinearGradient(0,top-22*scale,0,top+contentHeight+22*scale);panel.addColorStop(0,'rgba(0,0,0,.08)');panel.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=panel;ctx.fillRect(canvas.width*.04,top-22*scale,canvas.width*.92,contentHeight+44*scale)}
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=style==='cinematic'?18*scale:8*scale;
-    if(ornament){ctx.font=(24*scale)+'px serif';ctx.fillStyle='#c9a96b';ctx.fillText('۞',canvas.width/2,top+12*scale);top+=ornamentHeight}
+    
     if(arabicLines.length){ctx.direction='rtl';ctx.font=arabicFont;ctx.fillStyle=options.textColor||'#FFFFFF';arabicLines.forEach((line,i)=>ctx.fillText(line,canvas.width/2,top+arabicLineHeight*(i+.5),maxWidth));top+=arabicLines.length*arabicLineHeight+gap}
     if(englishLines.length){ctx.direction='ltr';ctx.font=englishFont;ctx.fillStyle=options.textColor||'#F1F0E8';englishLines.forEach((line,i)=>ctx.fillText(line,canvas.width/2,top+englishLineHeight*(i+.5),maxWidth));top+=englishLines.length*englishLineHeight+gap}
-    if(label){ctx.direction='ltr';ctx.font='600 '+Math.max(9,Math.round(10*scale))+'px "DM Sans", sans-serif';ctx.fillStyle='#d4c08f';ctx.shadowBlur=0;ctx.fillText('VERSE '+verse.number+' · '+(options.surahLabel||''),canvas.width/2,top+labelHeight/2,maxWidth)}
+    
     ctx.shadowBlur=0;
    }
    if(total>0)onProgress?.(Math.min(99,Math.max(0,Math.round(Math.max(0,elapsed)/total*100))));raf=requestAnimationFrame(draw);
