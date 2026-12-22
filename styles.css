@@ -231,3 +231,28 @@ input[type=color]{border:1px solid #e1e8df;border-radius:8px;background:#f8faf7}
 #reciter-search{background:#f8faf7;border:1px solid #dce6dc;color:#243a2b;border-radius:9px;padding:12px;width:100%}
 footer{color:#89958b}
 @media(max-width:760px){.sidebar{background:rgba(23,58,43,.97);border-top:1px solid rgba(255,255,255,.12);box-shadow:0 -8px 28px rgba(16,39,26,.14)}.nav.active{background:#e7eddf;color:#1b4a32}.panel{box-shadow:0 8px 24px rgba(27,48,33,.06)}.main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}.topbar h1{font-size:20px}.intro h2{font-size:21px}.settings-panel .field-group{padding-block:15px}.upload-zone{min-height:100px}}
+
+
+/* Desktop editing workspace: media bin, monitor, inspector and timeline */
+@media(min-width:1100px){
+ .main{max-width:none;padding:24px clamp(22px,2.4vw,42px) 30px}
+ #studio-view>.intro{margin:18px 0 16px}
+ .workspace-grid{display:grid;grid-template-columns:minmax(220px,.78fr) minmax(420px,1.55fr) minmax(260px,.9fr);grid-template-areas:"media preview settings";align-items:start;gap:16px}
+ .preview-panel{grid-area:preview;min-width:0}
+ .settings-panel{grid-area:settings;min-width:0;max-height:calc(100vh - 150px);overflow:auto;scrollbar-width:thin}
+ .media-panel{grid-area:media;min-width:0}
+ .video-canvas{max-height:calc(100vh - 390px);min-height:260px}
+ .timeline{background:#f5f8f4;border:1px solid #e4ebe2;border-radius:12px;padding:13px;margin-top:15px}
+ .timeline-head{margin-bottom:12px}
+ .track{margin-top:8px}
+ .selected-video-list{display:grid;gap:6px;margin-top:8px;max-height:150px;overflow:auto}
+ .selected-video-item{display:flex;justify-content:space-between;gap:8px;padding:8px 9px;background:#f1f5ef;border:1px solid #e1e9df;border-radius:8px;font-size:11px;color:#385541}
+ .selected-video-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .selected-video-item small{flex:none;color:#819084}
+}
+@media(min-width:761px) and (max-width:1099px){
+ .workspace-grid{grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:14px}
+ .selected-video-list{display:grid;gap:5px;margin-top:7px}
+ .selected-video-item{display:flex;justify-content:space-between;gap:8px;padding:7px;background:#f1f5ef;border-radius:7px;font-size:11px}
+}
+@media(max-width:760px){.selected-video-list{display:grid;gap:5px;margin-top:7px}.selected-video-item{display:flex;justify-content:space-between;gap:8px;padding:7px;background:#f1f5ef;border-radius:7px;font-size:10px}}
