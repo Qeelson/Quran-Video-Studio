@@ -15,6 +15,23 @@
     {id:'4',name:'Yasser Al Dosari'},
     {id:'5',name:'Hani Ar Rifai'}
   ];
+  const reciterAPI='https://alfurqan.online/api/v1';
+  let availableReciters=audioEditions.slice();
+  async function loadReciters(){
+    try{
+      const response=await fetch(reciterAPI+'/reciters',{cache:'force-cache'});
+      if(!response.ok)throw new Error('Reciter directory unavailable ('+response.status+')');
+      const payload=await response.json();
+      const list=Array.isArray(payload)?payload:(payload.reciters||[]);
+      if(!list.length)throw new Error('No reciters returned');
+      availableReciters=list.map(item=>({id:String(item.id),name:item.name,arabicName:item.arabicName||''})).filter(item=>item.id&&item.name);
+      return availableReciters;
+    }catch(error){
+      console.warn('Using the backup reciter directory.',error);
+      availableReciters=audioEditions.slice();
+      return availableReciters;
+    }
+  }
   async function get(path){
     const response=await fetch(API+path);
     if(!response.ok) throw new Error('Quran data request failed ('+response.status+')');
@@ -35,9 +52,18 @@
     }));
   }
   async function recitation(surahNumber,editionId){
-    const edition=audioEditions.find(item=>item.id===String(editionId));
-    if(!edition) throw new Error('Unknown reciter edition');
+    const edition=availableReciters.find(item=>item.id===String(editionId))||audioEditions.find(item=>item.id===String(editionId));
+    if(!edition) throw new Error('Unknown reciter edition. Reload the reciter list and try again.');
     const textData=await get('/surah/'+surahNumber);
+    if(!/^\\d+$/.test(String(editionId))){
+      const ayahs=(textData.ayahs||[]).map(ayah=>({
+        number:ayah.number,numberInSurah:ayah.numberInSurah,
+        audioUrl:reciterAPI+'/audio/'+encodeURIComponent(editionId)+'/'+ayah.number,
+        audioSecondary:[]
+      }));
+      if(!ayahs.length)throw new Error('No verses are available for this Surah.');
+      return {edition,surahNumber,ayahs};
+    }
     let chapterAudio=null;
     try{
       const response=await fetch('https://quranapi.pages.dev/api/'+surahNumber+'.json',{cache:'force-cache'});
@@ -58,5 +84,5 @@
     if(!ayahs.length) throw new Error('No verses are available for this Surah.');
     return {edition,surahNumber,ayahs};
   }
-  window.QuranData={surahs,verses,recitation,audioEditions,englishEdition:ENGLISH_EDITION};
+  window.QuranData={surahs,verses,recitation,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION};
 })();
