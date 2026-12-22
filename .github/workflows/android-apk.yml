@@ -37,7 +37,7 @@ jobs:
           mkdir -p www
           cp index.html app.js local-renderer.js local-store.js quran-data.js styles.css icon.svg manifest.webmanifest www/
       - name: Install Capacitor
-        run: npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
+        run: npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/filesystem@^7 @capacitor/share@^7
       - name: Add Android platform
         run: npx cap add android
       - name: Sync Android app
