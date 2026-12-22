@@ -342,8 +342,8 @@ async function startAutomaticRender(){
   options:{backgroundType,subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||36),arabicFontWeight:Number($('#arabic-weight')?.value||400),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position')?.value||72),englishFontSize:Number($('#english-size')?.value||12)},
   onProgress:p=>{updateExportProgress('Rendering video',10+(p*.9),'Rendering and synchronizing ayah subtitles…');setStatus('Rendering on your phone… '+p+'%')}
  });
- updateExportProgress('Rendering complete',100,'Your video is ready. Review it below before downloading.');
- const finished=$('#finished-video');if(finished){if(finished.dataset.url)URL.revokeObjectURL(finished.dataset.url);finished.dataset.url=URL.createObjectURL(result.blob);finished.src=finished.dataset.url;finished.style.display='block';finished.load()}
+ stopVisualPreview('Rendering complete. Your video is ready to download.');
+ updateExportProgress('Rendering complete',100,'Your video is ready. Download it below.');
  const id='export-'+Date.now();
  await QuranLocalStore.put({id,kind:'export',name:'Quran video '+new Date().toISOString().replace(/[:.]/g,'-')+'.webm',type:result.mimeType,updatedAt:Date.now(),blob:result.blob,duration:result.duration});await refreshFootageLibrary();
  let link=$('#render-download');if(!link){link=document.createElement('a');link.id='render-download';link.className='render-download';$('#auto-create').after(link)}
