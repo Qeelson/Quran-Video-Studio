@@ -6,12 +6,14 @@
 (() => {
   const API = 'https://api.alquran.cloud/v1';
   const ENGLISH_EDITION = 'en.sahih';
+  // Use the Quran Project's GitHub Pages audio mirror. The previous AlQuran Cloud
+  // CDN host has had intermittent routing/TLS failures, causing browser fetch() to fail.
   const audioEditions = [
-    {id:'ar.alafasy',name:'Mishary Rashid Alafasy'},
-    {id:'ar.abdurrahmaansudais',name:'Abdul Rahman Al-Sudais'},
-    {id:'ar.mahermuaiqly',name:'Maher Al-Muaiqly'},
-    {id:'ar.husary',name:'Mahmoud Khalil Al-Husary'},
-    {id:'ar.abdulbasitmurattal',name:'Abdul Basit Abdus Samad'}
+    {id:'1',name:'Mishary Rashid Alafasy'},
+    {id:'2',name:'Abu Bakr Al Shatri'},
+    {id:'3',name:'Nasser Al Qatami'},
+    {id:'4',name:'Yasser Al Dosari'},
+    {id:'5',name:'Hani Ar Rifai'}
   ];
   async function get(path){
     const response=await fetch(API+path);
@@ -33,16 +35,16 @@
     }));
   }
   async function recitation(surahNumber,editionId){
-    const edition=audioEditions.find(item=>item.id===editionId);
+    const edition=audioEditions.find(item=>item.id===String(editionId));
     if(!edition) throw new Error('Unknown reciter edition');
-    const data=await get('/surah/'+surahNumber+'/'+editionId);
-    const ayahs=(data.ayahs||[]).map(ayah=>({
+    const textData=await get('/surah/'+surahNumber);
+    const ayahs=(textData.ayahs||[]).map(ayah=>({
       number:ayah.number,
       numberInSurah:ayah.numberInSurah,
-      audioUrl:ayah.audio || null,
-      audioSecondary:Array.isArray(ayah.audioSecondary)?ayah.audioSecondary:[]
+      audioUrl:'https://the-quran-project.github.io/Quran-Audio/Data/'+edition.id+'/'+surahNumber+'_'+ayah.numberInSurah+'.mp3',
+      audioSecondary:[]
     }));
-    if(!ayahs.length || ayahs.some(ayah=>!ayah.audioUrl)) throw new Error('Audio URLs are not available for this reciter.');
+    if(!ayahs.length) throw new Error('No verses are available for this Surah.');
     return {edition,surahNumber,ayahs};
   }
   window.QuranData={surahs,verses,recitation,audioEditions,englishEdition:ENGLISH_EDITION};
