@@ -2,6 +2,18 @@ const $=s=>document.querySelector(s);const $$=s=>document.querySelectorAll(s);
 const mediaPanel=$('#media-panel-content');const mediaControls=$('.settings-panel .field-group');if(mediaPanel&&mediaControls)mediaPanel.append(mediaControls);
 function show(view){['studio','projects','reciters','settings'].forEach(v=>$('#'+v+'-view').classList.toggle('hidden',v!==view));$('#editor-view').classList.add('hidden');$('#page-title').textContent=view==='studio'?'Create a video':view==='projects'?'My projects':view==='reciters'?'Reciter library':'My defaults';$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===view))}
 $$('.nav').forEach(n=>n.addEventListener('click',()=>show(n.dataset.view)));
+// Android app only: the WebView cannot download blob links, so write the file natively, 1 MB at a time.
+async function saveToAndroidDownloads(blob,name,onProgress=()=>{}){
+ const plugin=window.Capacitor?.Plugins?.Downloads;
+ if(!plugin)throw new Error('This app build cannot save files. Install the latest version.');
+ const mimeType=(blob.type||'video/webm').split(';')[0],size=1048576;let uri,saved;
+ for(let start=0;start<blob.size;start+=size){
+  const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error('Could not read the video'));reader.readAsDataURL(blob.slice(start,start+size))});
+  saved=await plugin.saveVideo({name,mimeType,uri,data:dataUrl.slice(dataUrl.lastIndexOf(',')+1),done:start+size>=blob.size});
+  uri=saved.uri;onProgress(Math.round(Math.min(blob.size,start+size)/blob.size*100));
+ }
+ if(Number(saved?.bytes)!==blob.size)throw new Error('Android could not verify the complete video in Downloads.');
+}
 function refreshGeneratedVideoLibrary(records){
  const host=$('#generated-video-library');if(!host)return;
  const exports=records.filter(x=>x.kind==='export'&&x.blob&&x.blob.size>0).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
@@ -14,8 +26,7 @@ function refreshGeneratedVideoLibrary(records){
   const player=document.createElement('video');player.controls=true;player.playsInline=true;player.preload='metadata';player.style.cssText='width:100%;max-height:320px;background:#000;border-radius:10px';const url=URL.createObjectURL(item.blob);player.src=url;
   const download=document.createElement('button');download.type='button';download.className='secondary';download.textContent='Download to device';
   download.onclick=async()=>{download.disabled=true;download.textContent='Saving…';try{
-   const native=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.Downloads;
-   if(native){const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error('Could not read saved video'));reader.readAsDataURL(item.blob)});const saved=await native.saveVideo({name:item.name||'quran-video.webm',mimeType:item.type||item.blob.type||'video/webm',data:String(dataUrl).split(',')[1]});if(!saved?.uri||Number(saved.bytes)<=0)throw new Error('Android did not verify the saved file.');setStatus('Verified in Downloads/Quran Studio.')}
+   if(window.Capacitor?.isNativePlatform?.()){await saveToAndroidDownloads(item.blob,item.name||'quran-video.webm');setStatus('Verified in Downloads/Quran Studio.')}
    else{const a=document.createElement('a');a.href=url;a.download=item.name||'quran-video.webm';document.body.append(a);a.click();a.remove();setStatus('Download started. Check your device Downloads folder.')}
    download.textContent='Saved to device';
   }catch(error){download.textContent='Try download again';setStatus('Could not save video: '+(error.message||error),true)}finally{download.disabled=false}};
@@ -336,7 +347,7 @@ async function startAutomaticRender(){
  if(window.lastQuranExportUrl)URL.revokeObjectURL(window.lastQuranExportUrl);
  window.lastQuranExportUrl=URL.createObjectURL(result.blob);
  link.href=window.lastQuranExportUrl;link.download=result.filename;link.textContent='⬇ Download video ('+Math.round(result.blob.size/1048576)+' MB)';link.style.display='inline-flex';link.style.cursor='pointer';link.setAttribute('role','button');link.setAttribute('aria-label','Download generated Quran video');
- link.onclick=async event=>{event.preventDefault();try{const wrap=$('#download-progress-wrap');wrap.style.display='block';const progress=$('#download-progress'),percent=$('#download-percent'),stage=$('#download-stage');const update=(p,label)=>{progress.value=Math.max(0,Math.min(100,p));percent.textContent=Math.round(p)+'%';stage.textContent=label};update(1,'Preparing video file…');const native=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.Plugins?.Downloads;if(native){const reader=new FileReader();const dataUrl=await new Promise((resolve,reject)=>{reader.onprogress=e=>{if(e.lengthComputable)update(5+e.loaded/e.total*55,'Preparing video data…')};reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error('Could not read rendered video'));reader.readAsDataURL(result.blob)});update(65,'Saving to phone Downloads…');const saved=await native.saveVideo({name:result.filename,mimeType:result.blob.type||'video/webm',data:String(dataUrl).split(',')[1]});if(!saved?.uri||Number(saved.bytes)!==result.blob.size)throw new Error('Android could not verify the complete video in Downloads.');update(100,'Verified in Downloads');setStatus('Video verified in Downloads/Quran Studio.')}else{update(40,'Starting browser download…');const url=window.lastQuranExportUrl||URL.createObjectURL(result.blob);const saver=document.createElement('a');saver.href=url;saver.download=result.filename;saver.rel='noopener';document.body.appendChild(saver);saver.click();saver.remove();update(100,'Download requested');setStatus('Download requested. Check your Downloads folder.')}}catch(error){$('#download-stage').textContent='Download failed';setStatus('Download failed: '+(error.message||error),true)}}
+ link.onclick=async event=>{event.preventDefault();try{const wrap=$('#download-progress-wrap');wrap.style.display='block';const progress=$('#download-progress'),percent=$('#download-percent'),stage=$('#download-stage');const update=(p,label)=>{progress.value=Math.max(0,Math.min(100,p));percent.textContent=Math.round(p)+'%';stage.textContent=label};update(1,'Preparing video file…');if(window.Capacitor?.isNativePlatform?.()){await saveToAndroidDownloads(result.blob,result.filename,p=>update(p,'Saving to phone Downloads…'));update(100,'Verified in Downloads');setStatus('Video verified in Downloads/Quran Studio.')}else{update(40,'Starting browser download…');const url=window.lastQuranExportUrl||URL.createObjectURL(result.blob);const saver=document.createElement('a');saver.href=url;saver.download=result.filename;saver.rel='noopener';document.body.appendChild(saver);saver.click();saver.remove();update(100,'Download requested');setStatus('Download requested. Check your Downloads folder.')}}catch(error){$('#download-stage').textContent='Download failed';setStatus('Download failed: '+(error.message||error),true)}}
  setStatus('Your video is ready. Tap Download video to save it to your device. Format: WebM.');
 }
 $('#auto-create').onclick=async()=>{const b=$('#auto-create');b.disabled=true;b.textContent='Preparing render…';try{await startAutomaticRender()}catch(e){setStatus(e.message,true)}finally{b.disabled=false;b.textContent='✦ Generate video automatically'}};
