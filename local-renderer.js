@@ -6,7 +6,7 @@ window.QuranLocalRenderer = {
   if(backgroundImages.length>20)throw new Error('Select no more than 20 background images.');
   if(!audioTracks?.length)throw new Error('No recitation audio is available for this selection.');
   if(!('MediaRecorder'in window)||!HTMLCanvasElement.prototype.captureStream)throw new Error('This browser does not support on-device video recording. Try the latest Chrome on Android.');
-  if(document.fonts?.load)await document.fonts.load('400 42px "Amoshref Thulth"');
+  if(document.fonts?.load)await Promise.race([document.fonts.load('400 42px "Amoshref Thulth"'),new Promise(done=>setTimeout(done,5000))]).catch(error=>console.warn('Surah name font unavailable; using a fallback font.',error));
   const videos=footageFiles.map(()=>{const element=document.createElement('video');element.muted=true;element.playsInline=true;element.loop=true;return element});
   const videoUrls=footageFiles.map(file=>URL.createObjectURL(file));
   await Promise.all(videos.map((video,index)=>new Promise((resolve,reject)=>{
