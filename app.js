@@ -201,24 +201,24 @@ function startVisualPreview(){
 $('#play-preview').onclick=()=>startCanvasPreview();
 
 
-const DEFAULT_PREFERENCES={reciter:'',aspect:'landscape',style:'classic',position:'80',arabicSize:36,arabicWeight:400,englishSize:12,arabic:true,english:true};
+const DEFAULT_PREFERENCES={reciter:'',aspect:'landscape',style:'classic',position:'80',surahBannerPosition:'top',arabicSize:36,arabicWeight:400,englishSize:12,arabic:true,english:true};
 function readPreferences(){try{return {...DEFAULT_PREFERENCES,...JSON.parse(localStorage.getItem('quranStudioPreferences')||'{}')}}catch(error){return {...DEFAULT_PREFERENCES}}}
-function setPreferenceForm(p){$('#pref-reciter').value=p.reciter;$('#pref-aspect').value=p.aspect;$('#pref-style').value=p.style;$('#pref-position').value=String(p.position);$('#pref-arabic-size').value=p.arabicSize;$('#pref-arabic-weight').value=String(p.arabicWeight);$('#pref-english-size').value=p.englishSize;$('#pref-arabic').checked=p.arabic;$('#pref-english').checked=p.english}
+function setPreferenceForm(p){$('#pref-reciter').value=p.reciter;$('#pref-aspect').value=p.aspect;$('#pref-style').value=p.style;$('#pref-position').value=String(p.position);$('#pref-surah-banner-position').value=p.surahBannerPosition||'top';$('#pref-arabic-size').value=p.arabicSize;$('#pref-arabic-weight').value=String(p.arabicWeight);$('#pref-english-size').value=p.englishSize;$('#pref-arabic').checked=p.arabic;$('#pref-english').checked=p.english}
 function applyPreferences(p){
  if(p.reciter&&Array.from(reciterSelect.options).some(o=>o.value===p.reciter))reciterSelect.value=p.reciter;
  $('#aspect-ratio').value=p.aspect;$('#aspect-ratio').dispatchEvent(new Event('change'));
  
  const style=$('.style-choice[data-style="'+p.style+'"]');if(style)style.click();
- $('#text-position').value=String(p.position);applyTextPosition();
+ $('#text-position').value=String(p.position);applyTextPosition();applySurahBannerPosition(p.surahBannerPosition||'top');
  $('#arabic-size').value=p.arabicSize;$('#arabic-size').dispatchEvent(new Event('input'));
  $('#arabic-weight').value=p.arabicWeight;$('#arabic-weight').dispatchEvent(new Event('input'));
  $('#english-size').value=p.englishSize;$('#english-size').dispatchEvent(new Event('input'));
  $('#arabic-toggle').checked=p.arabic;$('#arabic-toggle').dispatchEvent(new Event('change'));
  $('#english-toggle').checked=p.english;$('#english-toggle').dispatchEvent(new Event('change'));
 }
-function currentPreferences(){return {reciter:reciterSelect.value,aspect:$('#aspect-ratio').value,style:$('.style-choice.selected')?.dataset.style||'classic',position:$('#text-position').value,arabicSize:Number($('#arabic-size').value),arabicWeight:Number($('#arabic-weight').value),englishSize:Number($('#english-size').value),arabic:$('#arabic-toggle').checked,english:$('#english-toggle').checked}}
+function currentPreferences(){return {reciter:reciterSelect.value,aspect:$('#aspect-ratio').value,style:$('.style-choice.selected')?.dataset.style||'classic',position:$('#text-position').value,surahBannerPosition:$('#pref-surah-banner-position').value||'top',arabicSize:Number($('#arabic-size').value),arabicWeight:Number($('#arabic-weight').value),englishSize:Number($('#english-size').value),arabic:$('#arabic-toggle').checked,english:$('#english-toggle').checked}}
 function initPreferences(){const p=readPreferences();setPreferenceForm(p);applyPreferences(p)}
-$('#save-preferences').addEventListener('click',()=>{const p={reciter:$('#pref-reciter').value,aspect:$('#pref-aspect').value,style:$('#pref-style').value,position:$('#pref-position').value,arabicSize:Math.max(24,Math.min(64,Number($('#pref-arabic-size').value)||36)),arabicWeight:Number($('#pref-arabic-weight').value),englishSize:Math.max(10,Math.min(28,Number($('#pref-english-size').value)||12)),arabic:$('#pref-arabic').checked,english:$('#pref-english').checked};try{localStorage.setItem('quranStudioPreferences',JSON.stringify(p));setPreferenceForm(p);applyPreferences(p);$('#preferences-status').textContent='Your defaults have been saved on this device.'}catch(error){$('#preferences-status').textContent='Could not save preferences in this browser.'}});
+$('#save-preferences').addEventListener('click',()=>{const p={reciter:$('#pref-reciter').value,aspect:$('#pref-aspect').value,style:$('#pref-style').value,position:$('#pref-position').value,surahBannerPosition:$('#pref-surah-banner-position').value||'top',arabicSize:Math.max(24,Math.min(64,Number($('#pref-arabic-size').value)||36)),arabicWeight:Number($('#pref-arabic-weight').value),englishSize:Math.max(10,Math.min(28,Number($('#pref-english-size').value)||12)),arabic:$('#pref-arabic').checked,english:$('#pref-english').checked};try{localStorage.setItem('quranStudioPreferences',JSON.stringify(p));setPreferenceForm(p);applyPreferences(p);$('#preferences-status').textContent='Your defaults have been saved on this device.'}catch(error){$('#preferences-status').textContent='Could not save preferences in this browser.'}});
 $('#reset-preferences').addEventListener('click',()=>{try{localStorage.removeItem('quranStudioPreferences')}catch(error){}setPreferenceForm(DEFAULT_PREFERENCES);applyPreferences(DEFAULT_PREFERENCES);$('#preferences-status').textContent='App defaults restored. Save my defaults if you want to keep these choices.'});
 
 const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
@@ -308,8 +308,12 @@ function renderTimingRows(){
 $('#load-editor-verses').onclick=()=>{if(!currentVerses.length){setStatus('Load Quran verses before editing timings.',true);return}buildVerseTimings()};
 $('#reset-timings').onclick=()=>{try{localStorage.removeItem(timingStorageKey())}catch(error){}buildVerseTimings()};
 
-function renderVerse(index){const v=currentVerses[index];if(!v)return;$('.arabic-preview').textContent=v.arabic;$('.translation-preview').textContent=v.english;$('.surah-preview').textContent=''}
-surahSelect.addEventListener('change',loadVerses);function updateVersePreview(){const range=getVerseSelection();const index=currentVerses.findIndex(v=>v.numberInSurah===range.start);renderVerse(Math.max(0,index))}$('#verse-start').addEventListener('change',()=>{if(Number($('#verse-end').value)!==0&&Number($('#verse-end').value)<Number($('#verse-start').value))$('#verse-end').value=$('#verse-start').value;updateVersePreview()});$('#verse-end').addEventListener('change',updateVersePreview);
+let surahCatalog=[];let activeSurahArabicName='الْفَاتِحَة';
+async function loadSurahCatalog(){try{surahCatalog=await QuranData.surahs();updateSurahBanner()}catch(error){console.warn('Surah names could not be loaded.',error)}}
+function updateSurahBanner(){const item=surahCatalog.find(s=>Number(s.number)===Number(surahSelect.value));activeSurahArabicName=item?.name||activeSurahArabicName||'الْفَاتِحَة';const label=$('#surah-banner-name');if(label)label.textContent='سورة '+activeSurahArabicName}
+function applySurahBannerPosition(position){const banner=$('#surah-banner');if(!banner)return;banner.dataset.position=position==='bottom'?'bottom':'top'}
+function renderVerse(index){const v=currentVerses[index];if(!v)return;$('.arabic-preview').textContent=v.arabic;$('.translation-preview').textContent=v.english;$('.surah-preview').textContent='';updateSurahBanner()}
+surahSelect.addEventListener('change',()=>{updateSurahBanner();loadVerses()});function updateVersePreview(){const range=getVerseSelection();const index=currentVerses.findIndex(v=>v.numberInSurah===range.start);renderVerse(Math.max(0,index))}$('#verse-start').addEventListener('change',()=>{if(Number($('#verse-end').value)!==0&&Number($('#verse-end').value)<Number($('#verse-start').value))$('#verse-end').value=$('#verse-start').value;updateVersePreview()});$('#verse-end').addEventListener('change',updateVersePreview);
 let recitationTracks=[],recitationIndex=0,recitationBusy=false;
 function audioStatus(message,error=false){const el=$('#audio-status');if(el){el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}}
 function stopRecitation(){stopContinuousPlayback();previewTracks=[];recitationTracks=[];recitationIndex=0;recitationBusy=false;audioStatus('Playback stopped.')}
@@ -322,7 +326,7 @@ reciterSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];p
 function updateReciterList(){const list=$('.reciter-list');const query=($('#reciter-search')?.value||'').trim().toLowerCase();const matches=QuranData.availableReciters.filter(r=>(r.name+' '+(r.arabicName||'')).toLowerCase().includes(query));list.innerHTML=matches.map(r=>'<div><span>'+r.name+(r.arabicName?'<small>'+r.arabicName+'</small>':'')+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('')||'<p class="hint">No matching reciter found.</p>';list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;reciterSelect.dispatchEvent(new Event('change'));show('studio')})}$('#reciter-search')?.addEventListener('input',updateReciterList);
 
 
-(async()=>{await QuranData.loadReciters();fillReciters();const prefReciter=$('#pref-reciter');if(prefReciter)prefReciter.innerHTML='<option value="">Ask me each time</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');initPreferences();updateReciterList()})();loadSurahs();
+(async()=>{await QuranData.loadReciters();fillReciters();const prefReciter=$('#pref-reciter');if(prefReciter)prefReciter.innerHTML='<option value="">Ask me each time</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');initPreferences();loadSurahCatalog();updateReciterList()})();loadSurahs();
 
 function ensureExportPanel(){
  let panel=$('#export-panel');if(panel)return panel;
@@ -343,7 +347,7 @@ async function startAutomaticRender(){
  updateExportProgress('Rendering video',10,'Preparing video frames and audio. Keep the app open.');setStatus('Rendering on this device. Keep Quran Studio open while it works…');
  const result=await QuranLocalRenderer.render({
   videoFile:backgroundType==='image'?null:activeBackgroundFile,videoFiles:backgroundType==='image'?[]:activeBackgroundFiles,backgroundImages:backgroundType==='video'?[]:activeBackgroundImages,audioTracks:selectedAudio,verses,
-  options:{backgroundType,subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||36),arabicFontWeight:Number($('#arabic-weight')?.value||400),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position')?.value||72),englishFontSize:Number($('#english-size')?.value||12)},
+  options:{backgroundType,subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||36),arabicFontWeight:Number($('#arabic-weight')?.value||400),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position')?.value||72),surahArabicName:activeSurahArabicName,surahBannerPosition:readPreferences().surahBannerPosition||'top',englishFontSize:Number($('#english-size')?.value||12)},
   onProgress:p=>{updateExportProgress('Rendering video',10+(p*.9),'Rendering and synchronizing ayah subtitles…');setStatus('Rendering on your phone… '+p+'%')}
  });
  stopVisualPreview('Rendering complete. Your video is ready to download.');
