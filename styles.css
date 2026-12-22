@@ -340,3 +340,11 @@ footer{color:#89958b}
 
 /* Export workflow: persistent, readable progress and finished render preview. */
 .export-panel{margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);display:grid;gap:10px}.export-progress-head{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}.export-progress-head strong{color:var(--gold);font-variant-numeric:tabular-nums}.export-panel progress{appearance:none;-webkit-appearance:none;width:100%;height:11px;border:0;border-radius:20px;overflow:hidden;background:#344238}.export-panel progress::-webkit-progress-bar{background:#344238;border-radius:20px}.export-panel progress::-webkit-progress-value{background:var(--gold);border-radius:20px}.export-panel progress::-moz-progress-bar{background:var(--gold);border-radius:20px}.export-panel p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}.export-panel video{display:block;max-width:100%;object-fit:contain;margin:4px auto 0}.render-download{margin-top:10px;align-items:center;justify-content:center;min-height:46px;padding:12px 18px;border-radius:8px;background:var(--gold);color:#172018;text-decoration:none;font-weight:700}
+
+
+/* Decorative Arabic Surah title banner inspired by the supplied reference. */
+.surah-banner{position:absolute;z-index:3;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:clamp(42px,9%,72px);padding:8px clamp(12px,3.5%,42px);color:#fff;background:linear-gradient(90deg,rgba(7,10,8,.82),rgba(15,17,14,.52) 52%,rgba(7,10,8,.82));border-block:1px solid rgba(218,198,151,.24);box-shadow:0 4px 16px rgba(0,0,0,.2);pointer-events:none}
+.surah-banner[data-position="top"]{top:0}.surah-banner[data-position="bottom"]{bottom:0}
+.surah-banner-name,.surah-banner-mark{font-family:'Amiri',serif;font-weight:700;line-height:1.2;text-shadow:0 2px 8px #000;white-space:nowrap}
+.surah-banner-name{font-size:clamp(17px,2.4vw,31px)}.surah-banner-mark{font-size:clamp(13px,1.7vw,23px);opacity:.96}
+@media(max-width:600px){.surah-banner{min-height:42px;padding-inline:10px}.surah-banner-name{font-size:clamp(15px,4vw,21px)}.surah-banner-mark{font-size:clamp(11px,3vw,16px)}}
