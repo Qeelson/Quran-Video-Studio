@@ -251,8 +251,9 @@ async function startAutomaticRender(){
  let link=$('#render-download');if(!link){link=document.createElement('a');link.id='render-download';link.className='render-download';$('#auto-create').after(link)}
  if(window.lastQuranExportUrl)URL.revokeObjectURL(window.lastQuranExportUrl);
  window.lastQuranExportUrl=URL.createObjectURL(result.blob);
- link.href=window.lastQuranExportUrl;link.download=result.filename;link.textContent='Download your Quran video ('+Math.round(result.blob.size/1048576)+' MB)';
- setStatus('Your video is ready. It was rendered on this device and saved locally. Format: WebM.');
+ link.href=window.lastQuranExportUrl;link.download=result.filename;link.textContent='⬇ Download video ('+Math.round(result.blob.size/1048576)+' MB)';link.style.display='inline-flex';link.style.cursor='pointer';link.setAttribute('role','button');link.setAttribute('aria-label','Download generated Quran video');
+ link.onclick=event=>{event.preventDefault();try{const downloadUrl=window.lastQuranExportUrl;if(!downloadUrl)throw new Error('The video download is no longer available. Generate the video again.');const saver=document.createElement('a');saver.href=downloadUrl;saver.download=result.filename;saver.rel='noopener';saver.style.display='none';document.body.appendChild(saver);saver.click();saver.remove();setStatus('Download started. Check your phone Downloads folder. If nothing happens, tap Download video again.')}catch(error){setStatus('Download failed: '+error.message,true)}};
+ setStatus('Your video is ready. Tap Download video to save it to your device. Format: WebM.');
 }
 $('#auto-create').onclick=async()=>{const b=$('#auto-create');b.disabled=true;b.textContent='Preparing render…';try{await startAutomaticRender()}catch(e){setStatus(e.message,true)}finally{b.disabled=false;b.textContent='✦ Generate video automatically'}};
 $('#export-top').onclick=()=>$('#auto-create').click();
