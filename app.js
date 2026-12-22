@@ -105,10 +105,9 @@ function showPreviewImageAt(index){
 }
 async function startContinuousPlayback(tracks,mode){
  stopContinuousPlayback();const generation=continuousGeneration;continuousMode=mode;
- const previewSequence=mode==='preview'?getPreviewBackgroundSequence():[];
+ const previewSequence=mode==='preview'?getPreviewBackgroundSequence():[];const imageItems=previewSequence.filter(item=>item.kind==='image');
  if(mode==='preview'){
   activePreviewImageUrls.forEach(url=>URL.revokeObjectURL(url));activePreviewImageUrls=[];
-  const imageItems=previewSequence.filter(item=>item.kind==='image');
   const totalPrep=Math.max(1,tracks.length+imageItems.length);let prepared=0;
   $('#preview-state').textContent='Preparing preview 1%';
   for(const item of imageItems){
