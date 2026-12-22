@@ -8,8 +8,9 @@ const fileInput=$('#video-file');
 let activeBackgroundFile=null,activeBackgroundId=null,activeBackgroundUrl=null,activeBackgroundImages=[],activeBackgroundFiles=[],activePreviewImageUrls=[],activePreviewImageIndex=0;
 function updateBackgroundMode(){
  const type=$('#background-type')?.value||'video';
- document.querySelectorAll('.upload-zone[for="video-file"],.footage-library,#selected-video-list,#file-name').forEach(el=>el.style.display=type==='video'?'':'none');
- document.querySelectorAll('.image-upload-zone,#image-count').forEach(el=>el.style.display=type==='image'?'':'none');
+ const showVideo=type==='video'||type==='mixed',showImages=type==='image'||type==='mixed';
+ document.querySelectorAll('.upload-zone[for="video-file"],.footage-library:not(.image-library),#selected-video-list,#file-name').forEach(el=>el.style.display=showVideo?'':'none');
+ document.querySelectorAll('.image-upload-zone,.image-library,#image-count').forEach(el=>el.style.display=showImages?'':'none');
  const video=$('#uploaded-video'),image=$('#image-preview-layer');
  if(video)video.style.display=type==='video'&&activeBackgroundFile?'':'none';
  if(image)image.style.display=type==='image'&&activeBackgroundImages.length?'':'none';
@@ -18,23 +19,11 @@ function updateBackgroundMode(){
 $('#background-type').addEventListener('change',updateBackgroundMode);
 function attachBackground(file,id=null){$('#background-type').value='video';activeBackgroundImages=[];const oldImage=$('#image-preview-layer');if(oldImage){if(oldImage.dataset.url)URL.revokeObjectURL(oldImage.dataset.url);oldImage.remove()}updateBackgroundMode();activeBackgroundFile=file;activeBackgroundId=id;$('#file-name').textContent=file.name;const url=URL.createObjectURL(file);if(activeBackgroundUrl)URL.revokeObjectURL(activeBackgroundUrl);activeBackgroundUrl=url;let video=$('#uploaded-video');if(!video){video=document.createElement('video');video.id='uploaded-video';video.muted=true;video.loop=true;video.playsInline=true;video.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';$('#canvas').prepend(video)}video.src=url;video.play().catch(()=>{});$('.canvas-empty').style.display='none'}
 async function refreshFootageLibrary(){
- const host=$('#footage-list');if(!host)return;
- const items=(await QuranLocalStore.all()).filter(x=>x.kind==='footage'&&x.blob).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
- host.replaceChildren();
- if(!items.length){const empty=document.createElement('p');empty.className='hint';empty.textContent='No saved footage yet. Upload a video once and reuse it anytime.';host.append(empty);return}
- items.forEach(item=>{
-  const row=document.createElement('div');row.className='footage-item';
-  const info=document.createElement('div');info.className='footage-info';
-  const name=document.createElement('b');name.textContent=item.name;
-  const size=document.createElement('small');size.textContent=item.blob.size?Math.max(1,Math.round(item.blob.size/1048576))+' MB · Saved on this device':'Saved locally';
-  info.append(name,size);
-  const actions=document.createElement('div');actions.className='footage-actions';
-  const use=document.createElement('button');use.type='button';use.className='secondary';use.textContent='Use';use.onclick=()=>{const f=new File([item.blob],item.name,{type:item.type||item.blob.type||'video/mp4'});attachBackground(f,item.id);setStatus('Reusing saved footage. No new upload needed.')};
-  const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Delete';remove.onclick=async()=>{if(!confirm('Delete '+item.name+' from this device?'))return;await QuranLocalStore.remove(item.id);if(activeBackgroundId===item.id){activeBackgroundFile=null;activeBackgroundId=null;$('#file-name').textContent='No video selected';const v=$('#uploaded-video');if(v)v.removeAttribute('src')}await refreshFootageLibrary()};
-  actions.append(use,remove);row.append(info,actions);host.append(row);
- });
+ const all=await QuranLocalStore.all(),host=$('#footage-list'),imageHost=$('#image-library-list');
+ const render=(target,items,kind)=>{if(!target)return;target.replaceChildren();if(!items.length){const p=document.createElement('p');p.className='hint';p.textContent='Nothing saved here yet. Upload files to build your library.';target.append(p);return}items.forEach(item=>{const row=document.createElement('label');row.className='footage-item';const check=document.createElement('input');check.type='checkbox';check.className=kind==='footage'?'saved-video-check':'saved-image-check';check.value=item.id;const info=document.createElement('span');info.className='footage-info';const name=document.createElement('b');name.textContent=item.name;const size=document.createElement('small');size.textContent=item.blob.size?Math.max(1,Math.round(item.blob.size/1048576))+' MB':'Saved locally';info.append(name,size);row.append(check,info);target.append(row)})};
+ render(host,all.filter(x=>x.kind==='footage'&&x.blob).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),'footage');
+ render(imageHost,all.filter(x=>x.kind==='background-image'&&x.blob).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),'image');
 }
-
 $('#image-files').addEventListener('change',async e=>{
  const files=Array.from(e.target.files||[]).filter(f=>['image/jpeg','image/png','image/webp'].includes(f.type));
  if(files.length>20)setStatus('You can select up to 20 images. The first 20 will be used.',true);
@@ -61,6 +50,8 @@ fileInput.addEventListener('change',async()=>{
  catch(e){setStatus('Videos loaded for this session, but some could not be saved to your device library.',true)}
 });
 (async()=>{try{let items=(await QuranLocalStore.all()).filter(x=>x.kind==='footage'&&x.blob).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));if(!items.length){const legacy=await QuranLocalStore.get('active-background');if(legacy?.blob){const migrated={id:'footage-migrated-'+Date.now(),kind:'footage',name:legacy.name,type:legacy.type,updatedAt:legacy.updatedAt||Date.now(),blob:legacy.blob};await QuranLocalStore.put(migrated);await QuranLocalStore.remove('active-background');items=[migrated]}}if(items.length){const saved=items[0];attachBackground(new File([saved.blob],saved.name,{type:saved.type||'video/mp4'}),saved.id)}await refreshFootageLibrary()}catch(e){console.warn('Could not restore local footage library',e)}})();
+$('#use-saved-videos').onclick=async()=>{const ids=Array.from(document.querySelectorAll('.saved-video-check:checked')).map(x=>x.value);if(!ids.length)return setStatus('Select one or more saved videos first.',true);const all=await QuranLocalStore.all();activeBackgroundFiles=all.filter(x=>ids.includes(x.id)&&x.blob).map(x=>new File([x.blob],x.name,{type:x.type||x.blob.type||'video/mp4'}));activeBackgroundFile=activeBackgroundFiles[0]||null;$('#background-type').value=$('#background-type').value==='image'?'mixed':'video';$('#file-name').textContent=activeBackgroundFiles.length+' saved video(s) selected';updateBackgroundMode();setStatus('Saved videos selected for this project.')};
+$('#use-saved-images').onclick=async()=>{const ids=Array.from(document.querySelectorAll('.saved-image-check:checked')).map(x=>x.value);if(!ids.length)return setStatus('Select one or more saved images first.',true);const all=await QuranLocalStore.all();activeBackgroundImages=all.filter(x=>ids.includes(x.id)&&x.blob).map(x=>new File([x.blob],x.name,{type:x.type||x.blob.type||'image/jpeg'})).slice(0,20);$('#background-type').value=$('#background-type').value==='video'?'mixed':'image';$('#image-count').textContent=activeBackgroundImages.length+' saved image(s) selected';activePreviewImageUrls.forEach(URL.revokeObjectURL);activePreviewImageUrls=activeBackgroundImages.map(f=>URL.createObjectURL(f));activePreviewImageIndex=0;let layer=$('#image-preview-layer');if(!layer){layer=document.createElement('img');layer.id='image-preview-layer';layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';$('#canvas').prepend(layer)}layer.src=activePreviewImageUrls[0];updateBackgroundMode();setStatus('Saved images selected for this project.')};
 $('#aspect-ratio').addEventListener('change',e=>{$('#canvas').dataset.ratio=e.target.value;$('#aspect-label').textContent=(e.target.value==='portrait'?'9:16':'16:9')+' · Preview'});
 $('#source-volume').addEventListener('input',e=>{const v=Number(e.target.value);$('#mute-state').textContent=v+'%'+(v===0?' · Muted':'');const video=$('#uploaded-video');if(video)video.volume=v/100});
 $$('.style-choice').forEach(b=>b.onclick=()=>{$$('.style-choice').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');$('#canvas').dataset.style=b.dataset.style});
@@ -118,7 +109,7 @@ async function toggleContinuous(mode){
   return;
  }
  if(mode==='preview'){
-  const imageMode=$('#background-type').value==='image'&&activeBackgroundImages.length>0;const video=$('#uploaded-video');if(!imageMode&&!activeBackgroundFile)return setStatus('Choose a background video or image before previewing.',true);
+  const hasVideo=activeBackgroundFiles.length>0||!!activeBackgroundFile,hasImages=activeBackgroundImages.length>0;if(!hasVideo&&!hasImages)return setStatus('Choose or reuse background media before previewing.',true);
   if(!reciterSelect.value)return setStatus('Choose a reciter before previewing.',true);
  }else if(!reciterSelect.value)return audioStatus('Choose a reciter first.',true);
  const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value),range=getVerseSelection();
@@ -129,13 +120,13 @@ async function toggleContinuous(mode){
 async function startCanvasPreview(){try{await toggleContinuous('preview')}catch(error){stopContinuousPlayback();setStatus(error.message,true)}}
 $('#play-preview').onclick=startCanvasPreview;
 
-const DEFAULT_PREFERENCES={reciter:'',aspect:'landscape',background:'video',style:'classic',position:'80',arabicSize:36,arabicWeight:400,englishSize:12,arabic:true,english:true};
+const DEFAULT_PREFERENCES={reciter:'',aspect:'landscape',style:'classic',position:'80',arabicSize:36,arabicWeight:400,englishSize:12,arabic:true,english:true};
 function readPreferences(){try{return {...DEFAULT_PREFERENCES,...JSON.parse(localStorage.getItem('quranStudioPreferences')||'{}')}}catch(error){return {...DEFAULT_PREFERENCES}}}
-function setPreferenceForm(p){$('#pref-reciter').value=p.reciter;$('#pref-aspect').value=p.aspect;$('#pref-background').value=p.background;$('#pref-style').value=p.style;$('#pref-position').value=String(p.position);$('#pref-arabic-size').value=p.arabicSize;$('#pref-arabic-weight').value=String(p.arabicWeight);$('#pref-english-size').value=p.englishSize;$('#pref-arabic').checked=p.arabic;$('#pref-english').checked=p.english}
+function setPreferenceForm(p){$('#pref-reciter').value=p.reciter;$('#pref-aspect').value=p.aspect;$('#pref-style').value=p.style;$('#pref-position').value=String(p.position);$('#pref-arabic-size').value=p.arabicSize;$('#pref-arabic-weight').value=String(p.arabicWeight);$('#pref-english-size').value=p.englishSize;$('#pref-arabic').checked=p.arabic;$('#pref-english').checked=p.english}
 function applyPreferences(p){
  if(p.reciter&&Array.from(reciterSelect.options).some(o=>o.value===p.reciter))reciterSelect.value=p.reciter;
  $('#aspect-ratio').value=p.aspect;$('#aspect-ratio').dispatchEvent(new Event('change'));
- $('#background-type').value=p.background;$('#background-type').dispatchEvent(new Event('change'));
+ 
  const style=$('.style-choice[data-style="'+p.style+'"]');if(style)style.click();
  $('#text-position').value=String(p.position);applyTextPosition();
  $('#arabic-size').value=p.arabicSize;$('#arabic-size').dispatchEvent(new Event('input'));
@@ -144,7 +135,7 @@ function applyPreferences(p){
  $('#arabic-toggle').checked=p.arabic;$('#arabic-toggle').dispatchEvent(new Event('change'));
  $('#english-toggle').checked=p.english;$('#english-toggle').dispatchEvent(new Event('change'));
 }
-function currentPreferences(){return {reciter:reciterSelect.value,aspect:$('#aspect-ratio').value,background:$('#background-type').value,style:$('.style-choice.selected')?.dataset.style||'classic',position:$('#text-position').value,arabicSize:Number($('#arabic-size').value),arabicWeight:Number($('#arabic-weight').value),englishSize:Number($('#english-size').value),arabic:$('#arabic-toggle').checked,english:$('#english-toggle').checked}}
+function currentPreferences(){return {reciter:reciterSelect.value,aspect:$('#aspect-ratio').value,style:$('.style-choice.selected')?.dataset.style||'classic',position:$('#text-position').value,arabicSize:Number($('#arabic-size').value),arabicWeight:Number($('#arabic-weight').value),englishSize:Number($('#english-size').value),arabic:$('#arabic-toggle').checked,english:$('#english-toggle').checked}}
 function initPreferences(){const p=readPreferences();setPreferenceForm(p);applyPreferences(p)}
 $('#save-preferences').addEventListener('click',()=>{const p={reciter:$('#pref-reciter').value,aspect:$('#pref-aspect').value,background:$('#pref-background').value,style:$('#pref-style').value,position:$('#pref-position').value,arabicSize:Math.max(24,Math.min(64,Number($('#pref-arabic-size').value)||36)),arabicWeight:Number($('#pref-arabic-weight').value),englishSize:Math.max(10,Math.min(28,Number($('#pref-english-size').value)||12)),arabic:$('#pref-arabic').checked,english:$('#pref-english').checked};try{localStorage.setItem('quranStudioPreferences',JSON.stringify(p));setPreferenceForm(p);applyPreferences(p);$('#preferences-status').textContent='Your defaults have been saved on this device.'}catch(error){$('#preferences-status').textContent='Could not save preferences in this browser.'}});
 $('#reset-preferences').addEventListener('click',()=>{try{localStorage.removeItem('quranStudioPreferences')}catch(error){}setPreferenceForm(DEFAULT_PREFERENCES);applyPreferences(DEFAULT_PREFERENCES);$('#preferences-status').textContent='App defaults restored. Save my defaults if you want to keep these choices.'});
@@ -253,7 +244,7 @@ function updateReciterList(){const list=$('.reciter-list');const query=($('#reci
 (async()=>{await QuranData.loadReciters();fillReciters();const prefReciter=$('#pref-reciter');if(prefReciter)prefReciter.innerHTML='<option value="">Ask me each time</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');initPreferences();updateReciterList()})();loadSurahs();
 
 async function startAutomaticRender(){
- const backgroundType=$('#background-type').value;if(backgroundType==='video'&&!activeBackgroundFile)throw new Error('Choose a background video first.');if(backgroundType==='image'&&!activeBackgroundImages.length)throw new Error('Choose at least one background image first.');
+ const backgroundType=$('#background-type').value;if((backgroundType==='video'||backgroundType==='mixed')&&!activeBackgroundFiles.length&&!activeBackgroundFile)throw new Error('Choose or reuse at least one background video.');if((backgroundType==='image'||backgroundType==='mixed')&&!activeBackgroundImages.length)throw new Error('Choose or reuse at least one background image.');
  if(!reciterSelect.value)throw new Error('Choose a reciter first.');
  if(!currentVerses.length)throw new Error('Wait for the selected Surah to load.');
  setStatus('Loading recitation tracks…');
@@ -263,7 +254,7 @@ async function startAutomaticRender(){
  const verses=selectedVerses.map(v=>({number:v.numberInSurah,arabic:v.arabic,english:v.english}));
  setStatus('Rendering on this device. Keep Quran Studio open while it works…');
  const result=await QuranLocalRenderer.render({
-  videoFile:backgroundType==='video'?activeBackgroundFile:null,videoFiles:backgroundType==='video'?activeBackgroundFiles:[],backgroundImages:backgroundType==='image'?activeBackgroundImages:[],audioTracks:selectedAudio,verses,
+  videoFile:activeBackgroundFile,videoFiles:activeBackgroundFiles,backgroundImages:activeBackgroundImages,audioTracks:selectedAudio,verses,
   options:{backgroundType,subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||36),arabicFontWeight:Number($('#arabic-weight')?.value||400),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position')?.value||72),englishFontSize:Number($('#english-size')?.value||12)},
   onProgress:p=>setStatus('Rendering on your phone… '+p+'%')
  });
