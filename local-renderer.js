@@ -1,11 +1,17 @@
 /* On-device renderer: records a canvas composition and recitation audio locally. */
 window.QuranLocalRenderer = {
- async render({videoFile,audioTracks,verses,options,onProgress}){
-  if(!videoFile)throw new Error('Choose a saved background video first.');
+ async render({videoFile,backgroundImages=[],audioTracks,verses,options,onProgress}){
+  if(!videoFile&&!backgroundImages.length)throw new Error('Choose a background video or at least one image.');
+  if(backgroundImages.length>20)throw new Error('Select no more than 20 background images.');
   if(!audioTracks?.length)throw new Error('No recitation audio is available for this selection.');
   if(!('MediaRecorder'in window)||!HTMLCanvasElement.prototype.captureStream)throw new Error('This browser does not support on-device video recording. Try the latest Chrome on Android.');
-  const video=document.createElement('video');video.muted=true;video.playsInline=true;video.loop=true;video.src=URL.createObjectURL(videoFile);
-  await new Promise((resolve,reject)=>{let settled=false;const timer=setTimeout(()=>finish(new Error('Background video took too long to load. Try an MP4 encoded with H.264.')),20000);const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);video.removeEventListener('loadedmetadata',ready);video.removeEventListener('error',failed);error?reject(error):resolve()};const ready=()=>{if(!video.videoWidth||!video.videoHeight)return finish(new Error('The selected video has no readable video frames. Convert it to MP4 (H.264).'));finish()};const failed=()=>finish(new Error('Browser cannot decode this footage ('+(videoFile.type||'unknown format')+'). Convert it to MP4 (H.264) and try again.'));video.addEventListener('loadedmetadata',ready,{once:true});video.addEventListener('error',failed,{once:true});video.load()});
+  const video=document.createElement('video');video.muted=true;video.playsInline=true;video.loop=true;
+  if(videoFile){
+   video.src=URL.createObjectURL(videoFile);
+   await new Promise((resolve,reject)=>{let settled=false;const timer=setTimeout(()=>finish(new Error('Background video took too long to load. Try an MP4 encoded with H.264.')),20000);const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);video.removeEventListener('loadedmetadata',ready);video.removeEventListener('error',failed);error?reject(error):resolve()};const ready=()=>{if(!video.videoWidth||!video.videoHeight)return finish(new Error('The selected video has no readable video frames. Convert it to MP4 (H.264).'));finish()};const failed=()=>finish(new Error('Browser cannot decode this footage ('+(videoFile.type||'unknown format')+'). Convert it to MP4 (H.264) and try again.'));video.addEventListener('loadedmetadata',ready,{once:true});video.addEventListener('error',failed,{once:true});video.load()});
+  }
+  const imageUrls=backgroundImages.map(file=>URL.createObjectURL(file));
+  const images=await Promise.all(imageUrls.map((url,index)=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Could not load background image '+(index+1)+'. Use JPG, PNG or WebP.'));img.src=url})));
   const canvas=document.createElement('canvas');const portrait=options.aspectRatio==='portrait';canvas.width=portrait?720:1280;canvas.height=portrait?1280:720;
   const ctx=canvas.getContext('2d');const stream=canvas.captureStream(30);
   const audioContext=new AudioContext();const destination=audioContext.createMediaStreamDestination();
@@ -25,7 +31,7 @@ window.QuranLocalRenderer = {
    if(line)lines.push(line);return lines;
   };
   const draw=()=>{
-   if(video.readyState>=2){const scale=Math.max(canvas.width/video.videoWidth,canvas.height/video.videoHeight);const w=video.videoWidth*scale,h=video.videoHeight*scale;ctx.drawImage(video,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
+   const imageIndex=images.length?Math.min(images.length-1,Math.floor(current*images.length/Math.max(1,verses.length))):0;const background=images.length?images[imageIndex]:video;if(background&&(images.length||video.readyState>=2)){const bw=images.length?background.naturalWidth:video.videoWidth,bh=images.length?background.naturalHeight:video.videoHeight;const scale=Math.max(canvas.width/bw,canvas.height/bh);const w=bw*scale,h=bh*scale;ctx.drawImage(background,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
    const shade=ctx.createLinearGradient(0,canvas.height*.35,0,canvas.height);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.55)');ctx.fillStyle=shade;ctx.fillRect(0,0,canvas.width,canvas.height);
    const elapsed=audioContext.currentTime-audioStart;let offset=0;current=0;while(current<durations.length-1&&elapsed>=offset+durations[current]){offset+=durations[current];current++}
    const index=Math.min(current,verses.length-1),verse=verses[index];
@@ -57,7 +63,7 @@ window.QuranLocalRenderer = {
   };
   const stop=()=>new Promise(resolve=>{recorder.onstop=resolve;recorder.stop()});
   try{
-   try{await video.play()}catch(error){throw new Error('Your background footage cannot be played by this browser. Please convert it to MP4 (H.264) and select it again.')}await audioContext.resume();draw();recorder.start(1000);
+   try{if(videoFile)await video.play()}catch(error){throw new Error('Your background footage cannot be played by this browser. Please convert it to MP4 (H.264) and select it again.')}await audioContext.resume();draw();recorder.start(1000);
    await new Promise((resolve,reject)=>{
     audioStart=audioContext.currentTime+0.12;let cursor=audioStart;
     decodedTracks.forEach((item,index)=>{const source=audioContext.createBufferSource();source.buffer=item.buffer;source.connect(destination);scheduledSources.push(source);if(index===decodedTracks.length-1)source.onended=resolve;source.start(cursor);cursor+=item.buffer.duration});
@@ -68,6 +74,6 @@ window.QuranLocalRenderer = {
    const result={blob,filename:'quran-video.webm',mimeType:mime,duration:total};
    return result;
   }catch(error){failed=error;cancelAnimationFrame(raf);if(recorder.state!=='inactive')await stop();throw failed}
-  finally{cancelAnimationFrame(raf);video.pause();URL.revokeObjectURL(video.src);scheduledSources.forEach(source=>{try{source.stop()}catch(error){}});stream.getTracks().forEach(t=>t.stop());destination.stream.getTracks().forEach(t=>t.stop());await audioContext.close()}
+  finally{cancelAnimationFrame(raf);video.pause();if(video.src)URL.revokeObjectURL(video.src);imageUrls.forEach(URL.revokeObjectURL);scheduledSources.forEach(source=>{try{source.stop()}catch(error){}});stream.getTracks().forEach(t=>t.stop());destination.stream.getTracks().forEach(t=>t.stop());await audioContext.close()}
  }
 };
