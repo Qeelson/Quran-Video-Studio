@@ -24,7 +24,7 @@
     availableReciters=bundledReciters.slice();
     for(const host of ['https://alfurqan.online/api/v1','https://api.alfurqan.online/api/v1']){
       try{
-        const response=await fetch(host+'/reciters',{cache:'no-store'});
+        const response=await fetch(host+'/reciters',{cache:'no-store',signal:AbortSignal.timeout?.(8000)});
         if(!response.ok)continue;
         const payload=await response.json();
         const list=Array.isArray(payload)?payload:(payload.reciters||payload.data?.reciters||[]);

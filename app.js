@@ -315,7 +315,8 @@ reciterSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];p
 function updateReciterList(){const list=$('.reciter-list');const query=($('#reciter-search')?.value||'').trim().toLowerCase();const matches=QuranData.availableReciters.filter(r=>(r.name+' '+(r.arabicName||'')).toLowerCase().includes(query));list.innerHTML=matches.map(r=>'<div><span>'+r.name+(r.arabicName?'<small>'+r.arabicName+'</small>':'')+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('')||'<p class="hint">No matching reciter found.</p>';list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;reciterSelect.dispatchEvent(new Event('change'));show('studio')})}$('#reciter-search')?.addEventListener('input',updateReciterList);
 
 
-(async()=>{await QuranData.loadReciters();fillReciters();const prefReciter=$('#pref-reciter');if(prefReciter)prefReciter.innerHTML='<option value="">Ask me each time</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');initPreferences();loadSurahCatalog();updateReciterList()})();loadSurahs();
+fillReciters();
+(async()=>{await QuranData.loadReciters();const chosen=reciterSelect.value;fillReciters();const prefReciter=$('#pref-reciter');if(prefReciter)prefReciter.innerHTML='<option value="">Ask me each time</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');initPreferences();if(chosen&&Array.from(reciterSelect.options).some(o=>o.value===chosen))reciterSelect.value=chosen;loadSurahCatalog();updateReciterList()})();loadSurahs();
 
 function ensureExportPanel(){
  let panel=$('#export-panel');if(panel)return panel;
