@@ -149,7 +149,6 @@ function initPreferences(){const p=readPreferences();setPreferenceForm(p);applyP
 $('#save-preferences').addEventListener('click',()=>{const p={reciter:$('#pref-reciter').value,aspect:$('#pref-aspect').value,background:$('#pref-background').value,style:$('#pref-style').value,position:$('#pref-position').value,arabicSize:Math.max(24,Math.min(64,Number($('#pref-arabic-size').value)||36)),arabicWeight:Number($('#pref-arabic-weight').value),englishSize:Math.max(10,Math.min(28,Number($('#pref-english-size').value)||12)),arabic:$('#pref-arabic').checked,english:$('#pref-english').checked};try{localStorage.setItem('quranStudioPreferences',JSON.stringify(p));setPreferenceForm(p);applyPreferences(p);$('#preferences-status').textContent='Your defaults have been saved on this device.'}catch(error){$('#preferences-status').textContent='Could not save preferences in this browser.'}});
 $('#reset-preferences').addEventListener('click',()=>{try{localStorage.removeItem('quranStudioPreferences')}catch(error){}setPreferenceForm(DEFAULT_PREFERENCES);applyPreferences(DEFAULT_PREFERENCES);$('#preferences-status').textContent='App defaults restored. Save my defaults if you want to keep these choices.'});
 
-initPreferences();
 const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
 function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}
 function fillReciters(){reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+(r.arabicName?' · '+r.arabicName:'')+'</option>').join('')}
@@ -251,7 +250,7 @@ reciterSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];p
 function updateReciterList(){const list=$('.reciter-list');const query=($('#reciter-search')?.value||'').trim().toLowerCase();const matches=QuranData.availableReciters.filter(r=>(r.name+' '+(r.arabicName||'')).toLowerCase().includes(query));list.innerHTML=matches.map(r=>'<div><span>'+r.name+(r.arabicName?'<small>'+r.arabicName+'</small>':'')+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('')||'<p class="hint">No matching reciter found.</p>';list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;reciterSelect.dispatchEvent(new Event('change'));show('studio')})}$('#reciter-search')?.addEventListener('input',updateReciterList);
 
 
-(async()=>{await QuranData.loadReciters();fillReciters();updateReciterList()})();loadSurahs();
+(async()=>{await QuranData.loadReciters();fillReciters();const prefReciter=$('#pref-reciter');if(prefReciter)prefReciter.innerHTML='<option value="">Ask me each time</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');initPreferences();updateReciterList()})();loadSurahs();
 
 async function startAutomaticRender(){
  const backgroundType=$('#background-type').value;if(backgroundType==='video'&&!activeBackgroundFile)throw new Error('Choose a background video first.');if(backgroundType==='image'&&!activeBackgroundImages.length)throw new Error('Choose at least one background image first.');
