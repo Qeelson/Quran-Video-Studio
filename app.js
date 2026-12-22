@@ -31,7 +31,7 @@ $$('.style-choice').forEach(b=>b.onclick=()=>{$$('.style-choice').forEach(x=>x.c
 $('#arabic-toggle').onchange=e=>$('.arabic-preview').style.display=e.target.checked?'block':'none';$('#english-toggle').onchange=e=>$('.translation-preview').style.display=e.target.checked?'block':'none';
 $('#arabic-size').oninput=e=>{$('.arabic-preview').style.fontSize=e.target.value+'px';$('#arabic-size-out').textContent=e.target.value+' px'};$('#english-size').oninput=e=>{$('.translation-preview').style.fontSize=e.target.value+'px';$('#english-size-out').textContent=e.target.value+' px'};
 $('#text-color').oninput=e=>{$('.arabic-preview').style.color=e.target.value;$('.translation-preview').style.color=e.target.value};
-function applySubtitlePosition(){const value=$('#subtitle-position').value;$('.canvas-content').style.alignSelf=value==='Upper centre'?'flex-start':value==='Lower centre'?'flex-end':'center'}$('#subtitle-position').onchange=applySubtitlePosition;applySubtitlePosition();
+function applyTextPosition(){const value=Number($('#text-position')?.value||72);const content=$('.canvas-content');if(content)content.style.top=value+'%';const output=$('#position-out');if(output)output.textContent=value+'%'}$('#text-position').addEventListener('input',applyTextPosition);applyTextPosition();
 let continuousContext=null,continuousSources=[],continuousBuffers=[],continuousGeneration=0,continuousPaused=false,continuousMode='preview',continuousStart=0,continuousDuration=0,continuousTimer=null;
 let previewTracks=[],previewIndex=0,previewPlaying=false;
 function clock(seconds){const n=Math.max(0,Math.floor(seconds||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
@@ -179,7 +179,7 @@ function renderTimingRows(){
 $('#load-editor-verses').onclick=()=>{if(!currentVerses.length){setStatus('Load Quran verses before editing timings.',true);return}buildVerseTimings()};
 $('#reset-timings').onclick=()=>{try{localStorage.removeItem(timingStorageKey())}catch(error){}buildVerseTimings()};
 
-function renderVerse(index){const v=currentVerses[index];if(!v)return;$('.arabic-preview').textContent=v.arabic;$('.translation-preview').textContent=v.english;$('.surah-preview').textContent='VERSE '+v.numberInSurah+' · '+surahSelect.options[surahSelect.selectedIndex].text}
+function renderVerse(index){const v=currentVerses[index];if(!v)return;$('.arabic-preview').textContent=v.arabic;$('.translation-preview').textContent=v.english;$('.surah-preview').textContent=''}
 surahSelect.addEventListener('change',loadVerses);function updateVersePreview(){const range=getVerseSelection();const index=currentVerses.findIndex(v=>v.numberInSurah===range.start);renderVerse(Math.max(0,index))}$('#verse-start').addEventListener('change',()=>{if(Number($('#verse-end').value)!==0&&Number($('#verse-end').value)<Number($('#verse-start').value))$('#verse-end').value=$('#verse-start').value;updateVersePreview()});$('#verse-end').addEventListener('change',updateVersePreview);
 let recitationTracks=[],recitationIndex=0,recitationBusy=false;
 function audioStatus(message,error=false){const el=$('#audio-status');if(el){el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}}
@@ -208,7 +208,7 @@ async function startAutomaticRender(){
  setStatus('Rendering on this device. Keep Quran Studio open while it works…');
  const result=await QuranLocalRenderer.render({
   videoFile:activeBackgroundFile,audioTracks:selectedAudio,verses,
-  options:{subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||38),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,subtitlePosition:$('#subtitle-position')?.value||'Lower centre',englishFontSize:Number($('#english-size')?.value||16),surahLabel:surahSelect.options[surahSelect.selectedIndex]?.text||''},
+  options:{subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||38),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position')?.value||72),englishFontSize:Number($('#english-size')?.value||12)},
   onProgress:p=>setStatus('Rendering on your phone… '+p+'%')
  });
  const id='export-'+Date.now();
