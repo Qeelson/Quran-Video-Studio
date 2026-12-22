@@ -35,7 +35,7 @@ window.QuranLocalRenderer = {
     const arabicSize=Math.max(18,Math.round((options.arabicFontSize||36)*scale));
     const englishSize=Math.max(10,Math.round((options.englishFontSize||12)*scale));
     const maxWidth=canvas.width*.86,gap=14*scale;
-    const arabicFont='700 '+arabicSize+'px Amiri, serif',englishFont='500 '+englishSize+'px "DM Sans", sans-serif';
+    const arabicFont=String(options.arabicFontWeight||400)+' '+arabicSize+'px Amiri, serif',englishFont='500 '+englishSize+'px "DM Sans", sans-serif';
     const arabicLines=arabic?wrapText(arabic,arabicFont,maxWidth):[];
     const englishLines=english?wrapText(english,englishFont,maxWidth):[];
     const arabicLineHeight=arabicSize*1.55,englishLineHeight=englishSize*1.45;
