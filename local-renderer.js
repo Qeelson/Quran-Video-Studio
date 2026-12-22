@@ -73,26 +73,33 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
    if(verse){
     const style=options.subtitleStyle||'classic',scale=Math.min(canvas.width,canvas.height)/360;
     const arabic=options.showArabic?verse.arabic:'',english=options.showEnglish?verse.english:'';
-    const maxWidth=canvas.width*.86,gap=14*scale,maxHeight=canvas.height-bannerHeight*2;
+    const classic=style==='classic',minimal=style==='minimal',cinematic=style==='cinematic';
+    const maxWidth=canvas.width*(minimal?.8:.86),gap=(minimal?8:14)*scale,maxHeight=canvas.height-bannerHeight*2,ornament=classic?26*scale:0;
+    const custom=options.textColor&&options.textColor.toLowerCase()!=='#ffffff'?options.textColor:null;
     let fit=1,arabicFont,englishFont,arabicLines,englishLines,arabicLineHeight,englishLineHeight,contentHeight;
     // Very long verses shrink until they fit on screen.
     do{
-     const arabicSize=Math.max(14,Math.round((options.arabicFontSize||36)*scale*fit)),englishSize=Math.max(10,Math.round((options.englishFontSize||12)*scale*fit));
-     arabicFont=String(options.arabicFontWeight||400)+' '+arabicSize+'px Amiri, serif';englishFont='500 '+englishSize+'px "DM Sans", sans-serif';
+     const arabicSize=Math.max(14,Math.round((options.arabicFontSize||36)*scale*fit*(minimal?.82:1))),englishSize=Math.max(10,Math.round((options.englishFontSize||12)*scale*fit));
+     arabicFont=String(options.arabicFontWeight||400)+' '+arabicSize+'px Amiri, serif';englishFont=(cinematic?'italic 500 ':minimal?'400 ':'500 ')+englishSize+'px "DM Sans", sans-serif';
      arabicLines=arabic?wrapText(arabic,arabicFont,maxWidth):[];englishLines=english?wrapText(english,englishFont,maxWidth):[];
      arabicLineHeight=arabicSize*1.55;englishLineHeight=englishSize*1.45;
-     contentHeight=(arabicLines.length?arabicLines.length*arabicLineHeight+gap:0)+(englishLines.length?englishLines.length*englishLineHeight+gap:0);
+     contentHeight=(arabicLines.length?arabicLines.length*arabicLineHeight+gap:0)+(englishLines.length?englishLines.length*englishLineHeight+gap:0)+ornament*2;
      fit*=.92;
     }while(contentHeight>maxHeight&&fit>.3);
     const centerY=canvas.height*(Math.max(8,Math.min(92,Number(options.textPosition??72)))/100);
     let top=Math.max(bannerHeight,Math.min(centerY-contentHeight/2,canvas.height-contentHeight-8*scale));
-    if(style==='minimal'){ctx.fillStyle='rgba(0,0,0,.24)';ctx.fillRect(canvas.width*.04,top-14*scale,canvas.width*.92,contentHeight+28*scale)}
-    if(style==='cinematic'){const panel=ctx.createLinearGradient(0,top-22*scale,0,top+contentHeight+22*scale);panel.addColorStop(0,'rgba(0,0,0,.08)');panel.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=panel;ctx.fillRect(canvas.width*.04,top-22*scale,canvas.width*.92,contentHeight+44*scale)}
-    ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=style==='cinematic'?18*scale:8*scale;
-    
-    if(arabicLines.length){ctx.direction='rtl';ctx.font=arabicFont;ctx.fillStyle=options.textColor||'#FFFFFF';arabicLines.forEach((line,i)=>ctx.fillText(line,canvas.width/2,top+arabicLineHeight*(i+.5),maxWidth));top+=arabicLines.length*arabicLineHeight+gap}
-    if(englishLines.length){ctx.direction='ltr';ctx.font=englishFont;ctx.fillStyle=options.textColor||'#F1F0E8';englishLines.forEach((line,i)=>ctx.fillText(line,canvas.width/2,top+englishLineHeight*(i+.5),maxWidth));top+=englishLines.length*englishLineHeight+gap}
-    
+    const middle=canvas.width/2;
+    // A gold rule with a small diamond in the middle.
+    const rule=y=>{const half=canvas.width*.27,gold=ctx.createLinearGradient(middle-half,0,middle+half,0);gold.addColorStop(0,'rgba(217,183,106,0)');gold.addColorStop(.5,'#e6c675');gold.addColorStop(1,'rgba(217,183,106,0)');ctx.save();ctx.shadowBlur=4*scale;ctx.fillStyle=gold;ctx.fillRect(middle-half,y,half-9*scale,1.3*scale);ctx.fillRect(middle+9*scale,y,half-9*scale,1.3*scale);ctx.translate(middle,y+.65*scale);ctx.rotate(Math.PI/4);ctx.fillStyle='#e6c675';ctx.fillRect(-3.2*scale,-3.2*scale,6.4*scale,6.4*scale);ctx.restore()};
+    if(classic){const shade=ctx.createRadialGradient(middle,top+contentHeight/2,0,middle,top+contentHeight/2,Math.max(canvas.width*.7,contentHeight));shade.addColorStop(0,'rgba(0,0,0,.45)');shade.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=shade;ctx.fillRect(0,0,canvas.width,canvas.height)}
+    if(cinematic){const from=Math.max(0,top-90*scale),fade=ctx.createLinearGradient(0,from,0,canvas.height);fade.addColorStop(0,'rgba(0,0,0,0)');fade.addColorStop(.4,'rgba(0,0,0,.62)');fade.addColorStop(1,'rgba(0,0,0,.92)');ctx.fillStyle=fade;ctx.fillRect(0,from,canvas.width,canvas.height-from)}
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.shadowColor=cinematic?'rgba(255,190,90,.75)':'rgba(0,0,0,.85)';ctx.shadowBlur=(cinematic?16:minimal?3:8)*scale;
+    if(classic){rule(top+ornament*.35);top+=ornament}
+    if(arabicLines.length){ctx.direction='rtl';ctx.font=arabicFont;ctx.fillStyle=custom||(cinematic?'#ffe9bd':'#ffffff');arabicLines.forEach((line,i)=>ctx.fillText(line,middle,top+arabicLineHeight*(i+.5),maxWidth));top+=arabicLines.length*arabicLineHeight+gap}
+    ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=(minimal?3:6)*scale;
+    if(englishLines.length){ctx.direction='ltr';ctx.font=englishFont;ctx.fillStyle=custom||(classic?'#f3e3bb':'#f4f2ea');if(minimal)ctx.globalAlpha=.85;englishLines.forEach((line,i)=>ctx.fillText(line,middle,top+englishLineHeight*(i+.5),maxWidth));ctx.globalAlpha=1;top+=englishLines.length*englishLineHeight+gap}
+    if(classic)rule(top+ornament*.3);
     ctx.shadowBlur=0;
    }
  ctx.restore();
