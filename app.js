@@ -29,7 +29,7 @@ $('#aspect-ratio').addEventListener('change',e=>{$('#canvas').dataset.ratio=e.ta
 $('#source-volume').addEventListener('input',e=>{const v=Number(e.target.value);$('#mute-state').textContent=v+'%'+(v===0?' · Muted':'');const video=$('#uploaded-video');if(video)video.volume=v/100});
 $$('.style-choice').forEach(b=>b.onclick=()=>{$$('.style-choice').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');$('#canvas').dataset.style=b.dataset.style});
 $('#arabic-toggle').onchange=e=>$('.arabic-preview').style.display=e.target.checked?'block':'none';$('#english-toggle').onchange=e=>$('.translation-preview').style.display=e.target.checked?'block':'none';
-$('#arabic-size').oninput=e=>{$('.arabic-preview').style.fontSize=e.target.value+'px';$('#arabic-size-out').textContent=e.target.value+' px'};$('#english-size').oninput=e=>{$('.translation-preview').style.fontSize=e.target.value+'px';$('#english-size-out').textContent=e.target.value+' px'};
+$('#arabic-size').oninput=e=>{$('.arabic-preview').style.fontSize=e.target.value+'px';$('#arabic-size-out').textContent=e.target.value+' px'};const arabicWeightLabels={400:'400 · Regular',500:'500 · Medium',600:'600 · Semi-bold',700:'700 · Bold'};$('#arabic-weight').oninput=e=>{const weight=Number(e.target.value);$('.arabic-preview').style.fontWeight=weight;$('#arabic-weight-out').textContent=arabicWeightLabels[weight]||String(weight)};$('#english-size').oninput=e=>{$('.translation-preview').style.fontSize=e.target.value+'px';$('#english-size-out').textContent=e.target.value+' px'};
 $('#text-color').oninput=e=>{$('.arabic-preview').style.color=e.target.value;$('.translation-preview').style.color=e.target.value};
 function applyTextPosition(){const value=Number($('#text-position')?.value||72);const content=$('.canvas-content');if(content)content.style.top=value+'%';const output=$('#position-out');if(output)output.textContent=value+'%'}$('#text-position').addEventListener('input',applyTextPosition);applyTextPosition();
 let continuousContext=null,continuousSources=[],continuousBuffers=[],continuousGeneration=0,continuousPaused=false,continuousMode='preview',continuousStart=0,continuousDuration=0,continuousTimer=null;
@@ -208,7 +208,7 @@ async function startAutomaticRender(){
  setStatus('Rendering on this device. Keep Quran Studio open while it works…');
  const result=await QuranLocalRenderer.render({
   videoFile:activeBackgroundFile,audioTracks:selectedAudio,verses,
-  options:{subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||38),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position')?.value||72),englishFontSize:Number($('#english-size')?.value||12)},
+  options:{subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||36),arabicFontWeight:Number($('#arabic-weight')?.value||400),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position')?.value||72),englishFontSize:Number($('#english-size')?.value||12)},
   onProgress:p=>setStatus('Rendering on your phone… '+p+'%')
  });
  const id='export-'+Date.now();
