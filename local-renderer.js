@@ -36,9 +36,9 @@ window.QuranLocalRenderer = {
    if(line)lines.push(line);return lines;
   };
   const draw=()=>{
+   const elapsed=Math.max(0,audioContext.currentTime-audioStart);let offset=0;current=0;while(current<durations.length-1&&elapsed>=offset+durations[current]){offset+=durations[current];current++}
    const imageIndex=images.length?Math.min(images.length-1,Math.floor(current*images.length/Math.max(1,verses.length))):0;const videoIndex=videos.length?Math.min(videos.length-1,Math.floor(current*videos.length/Math.max(1,verses.length))):0;const background=images.length?images[imageIndex]:videos[videoIndex];if(background&&(images.length||background.readyState>=2)){const bw=images.length?background.naturalWidth:background.videoWidth,bh=images.length?background.naturalHeight:background.videoHeight;const scale=Math.max(canvas.width/bw,canvas.height/bh);const w=bw*scale,h=bh*scale;ctx.drawImage(background,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
    const shade=ctx.createLinearGradient(0,canvas.height*.35,0,canvas.height);shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.55)');ctx.fillStyle=shade;ctx.fillRect(0,0,canvas.width,canvas.height);
-   const elapsed=audioContext.currentTime-audioStart;let offset=0;current=0;while(current<durations.length-1&&elapsed>=offset+durations[current]){offset+=durations[current];current++}
    const index=Math.min(current,verses.length-1),verse=verses[index];
    if(verse){
     const style=options.subtitleStyle||'classic',scale=canvas.width/720;
@@ -67,18 +67,24 @@ window.QuranLocalRenderer = {
    if(total>0)onProgress?.(Math.min(99,Math.max(0,Math.round(Math.max(0,elapsed)/total*100))));raf=requestAnimationFrame(draw);
   };
   const stop=()=>new Promise(resolve=>{recorder.onstop=resolve;recorder.stop()});
+  let wakeLock=null;
   try{
-   try{await Promise.all(videos.map(video=>video.play()))}catch(error){throw new Error('One of your background videos cannot be played by this browser. Convert it to MP4 (H.264) and select it again.')}await audioContext.resume();draw();recorder.start(1000);
+   try{await Promise.all(videos.map(video=>video.play()))}catch(error){throw new Error('One of your background videos cannot be played by this browser. Convert it to MP4 (H.264) and select it again.')}
+   await audioContext.resume();
+   if(navigator.wakeLock?.request){try{wakeLock=await navigator.wakeLock.request('screen')}catch(error){console.warn('Screen wake lock unavailable',error)}}
+   audioStart=audioContext.currentTime+0.15;
+   draw();recorder.start(1000);
    await new Promise((resolve,reject)=>{
-    audioStart=audioContext.currentTime+0.12;let cursor=audioStart;
+    let cursor=audioStart;
     decodedTracks.forEach((item,index)=>{const source=audioContext.createBufferSource();source.buffer=item.buffer;source.connect(destination);scheduledSources.push(source);if(index===decodedTracks.length-1)source.onended=resolve;source.start(cursor);cursor+=item.buffer.duration});
     if(!scheduledSources.length)reject(new Error('No audio tracks were prepared.'));
    });
+   await new Promise(resolve=>setTimeout(resolve,300));
    cancelAnimationFrame(raf);await stop();
    if(failed)throw failed;const blob=new Blob(chunks,{type:mime});if(!blob.size)throw new Error('The browser produced an empty video. Try a shorter verse range or use Chrome.');
    const result={blob,filename:'quran-video.webm',mimeType:mime,duration:total};
    return result;
   }catch(error){failed=error;cancelAnimationFrame(raf);if(recorder.state!=='inactive')await stop();throw failed}
-  finally{cancelAnimationFrame(raf);videos.forEach(video=>video.pause());videoUrls.forEach(URL.revokeObjectURL);imageUrls.forEach(URL.revokeObjectURL);scheduledSources.forEach(source=>{try{source.stop()}catch(error){}});stream.getTracks().forEach(t=>t.stop());destination.stream.getTracks().forEach(t=>t.stop());await audioContext.close()}
+  finally{cancelAnimationFrame(raf);if(wakeLock){try{await wakeLock.release()}catch(error){}}videos.forEach(video=>video.pause());videoUrls.forEach(URL.revokeObjectURL);imageUrls.forEach(URL.revokeObjectURL);scheduledSources.forEach(source=>{try{source.stop()}catch(error){}});stream.getTracks().forEach(t=>t.stop());destination.stream.getTracks().forEach(t=>t.stop());await audioContext.close()}
  }
 };
