@@ -6,7 +6,17 @@ $('#open-editor').onclick=()=>{$('#studio-view').classList.add('hidden');$('#edi
 $('#back-studio').onclick=()=>show('studio');$('#new-project').onclick=()=>show('studio');
 const fileInput=$('#video-file');
 let activeBackgroundFile=null,activeBackgroundId=null,activeBackgroundUrl=null,activeBackgroundImages=[],activeBackgroundFiles=[];
-function attachBackground(file,id=null){activeBackgroundFile=file;activeBackgroundId=id;$('#file-name').textContent=file.name;const url=URL.createObjectURL(file);if(activeBackgroundUrl)URL.revokeObjectURL(activeBackgroundUrl);activeBackgroundUrl=url;let video=$('#uploaded-video');if(!video){video=document.createElement('video');video.id='uploaded-video';video.muted=true;video.loop=true;video.playsInline=true;video.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';$('#canvas').prepend(video)}video.src=url;video.play().catch(()=>{});$('.canvas-empty').style.display='none'}
+function updateBackgroundMode(){
+ const type=$('#background-type')?.value||'video';
+ document.querySelectorAll('.upload-zone[for="video-file"],.footage-library,#selected-video-list,#file-name').forEach(el=>el.style.display=type==='video'?'':'none');
+ document.querySelectorAll('.image-upload-zone,#image-count').forEach(el=>el.style.display=type==='image'?'':'none');
+ const video=$('#uploaded-video'),image=$('#image-preview-layer');
+ if(video)video.style.display=type==='video'&&activeBackgroundFile?'':'none';
+ if(image)image.style.display=type==='image'&&activeBackgroundImages.length?'':'none';
+ const empty=$('.canvas-empty');if(empty)empty.style.display=(type==='video'&&!activeBackgroundFile)||(type==='image'&&!activeBackgroundImages.length)?'':'none';
+}
+$('#background-type').addEventListener('change',updateBackgroundMode);
+function attachBackground(file,id=null){$('#background-type').value='video';activeBackgroundImages=[];const oldImage=$('#image-preview-layer');if(oldImage){if(oldImage.dataset.url)URL.revokeObjectURL(oldImage.dataset.url);oldImage.remove()}updateBackgroundMode();activeBackgroundFile=file;activeBackgroundId=id;$('#file-name').textContent=file.name;const url=URL.createObjectURL(file);if(activeBackgroundUrl)URL.revokeObjectURL(activeBackgroundUrl);activeBackgroundUrl=url;let video=$('#uploaded-video');if(!video){video=document.createElement('video');video.id='uploaded-video';video.muted=true;video.loop=true;video.playsInline=true;video.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';$('#canvas').prepend(video)}video.src=url;video.play().catch(()=>{});$('.canvas-empty').style.display='none'}
 async function refreshFootageLibrary(){
  const host=$('#footage-list');if(!host)return;
  const items=(await QuranLocalStore.all()).filter(x=>x.kind==='footage'&&x.blob).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
@@ -30,11 +40,12 @@ $('#image-files').addEventListener('change',async e=>{
  if(files.length>20)setStatus('You can select up to 20 images. The first 20 will be used.',true);
  activeBackgroundImages=files.slice(0,20);
  $('#image-count').textContent=activeBackgroundImages.length+' image'+(activeBackgroundImages.length===1?'':'s')+' selected · repeats automatically for every ayah';
- const old=$('#image-preview-layer');if(old)old.remove();
+ $('#background-type').value='image';const video=$('#uploaded-video');if(video){video.pause();video.style.display='none'}
+ const old=$('#image-preview-layer');if(old){if(old.dataset.url)URL.revokeObjectURL(old.dataset.url);old.remove()}
  if(activeBackgroundImages.length){
-  const layer=document.createElement('img');layer.id='image-preview-layer';layer.alt='Selected background image';layer.src=URL.createObjectURL(activeBackgroundImages[0]);layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';$('#canvas').prepend(layer);$('.canvas-empty').style.display='none';
+  const layer=document.createElement('img');layer.id='image-preview-layer';layer.alt='Selected background image';layer.dataset.url=URL.createObjectURL(activeBackgroundImages[0]);layer.src=layer.dataset.url;layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';$('#canvas').prepend(layer);$('.canvas-empty').style.display='none';
   try{for(const file of activeBackgroundImages)await QuranLocalStore.put({id:'background-image-'+file.name+'-'+file.size,kind:'background-image',name:file.name,type:file.type,updatedAt:Date.now(),blob:file})}catch(error){console.warn('Could not save image library',error)}
- }else $('#image-count').textContent='No background images selected';
+ }else $('#image-count').textContent='No background images selected';updateBackgroundMode();
 });
 fileInput.addEventListener('change',async()=>{
  const files=Array.from(fileInput.files||[]).filter(f=>f.type.startsWith('video/')||/\\.(mp4|mov|webm|m4v)$/i.test(f.name));
@@ -216,13 +227,12 @@ surahSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];pre
 reciterSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];previewIndex=0});
 
 function updateReciterList(){const list=$('.reciter-list');const query=($('#reciter-search')?.value||'').trim().toLowerCase();const matches=QuranData.availableReciters.filter(r=>(r.name+' '+(r.arabicName||'')).toLowerCase().includes(query));list.innerHTML=matches.map(r=>'<div><span>'+r.name+(r.arabicName?'<small>'+r.arabicName+'</small>':'')+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('')||'<p class="hint">No matching reciter found.</p>';list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;reciterSelect.dispatchEvent(new Event('change'));show('studio')})}$('#reciter-search')?.addEventListener('input',updateReciterList);
-$('#auto-create').onclick=()=>{if(!fileInput.files[0])return setStatus('Upload background footage first.',true);if(!reciterSelect.value)return setStatus('Choose a reciter first.',true);setStatus('Your video setup is ready. You can preview the selected recitation. MP4 rendering still needs a verified timing source and FFmpeg worker.',true)};
-$('#export-top').onclick=()=>setStatus('Export will be enabled after the rendering service is connected.',true);
+
 
 (async()=>{await QuranData.loadReciters();fillReciters();updateReciterList()})();loadSurahs();
 
 async function startAutomaticRender(){
- if(!activeBackgroundFile&&!activeBackgroundImages.length)throw new Error('Choose a background video or upload at least one background image.');
+ const backgroundType=$('#background-type').value;if(backgroundType==='video'&&!activeBackgroundFile)throw new Error('Choose a background video first.');if(backgroundType==='image'&&!activeBackgroundImages.length)throw new Error('Choose at least one background image first.');
  if(!reciterSelect.value)throw new Error('Choose a reciter first.');
  if(!currentVerses.length)throw new Error('Wait for the selected Surah to load.');
  setStatus('Loading recitation tracks…');
@@ -232,8 +242,8 @@ async function startAutomaticRender(){
  const verses=selectedVerses.map(v=>({number:v.numberInSurah,arabic:v.arabic,english:v.english}));
  setStatus('Rendering on this device. Keep Quran Studio open while it works…');
  const result=await QuranLocalRenderer.render({
-  videoFile:activeBackgroundFile,videoFiles:activeBackgroundFiles,backgroundImages:activeBackgroundImages,audioTracks:selectedAudio,verses,
-  options:{subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||36),arabicFontWeight:Number($('#arabic-weight')?.value||400),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position')?.value||72),englishFontSize:Number($('#english-size')?.value||12)},
+  videoFile:backgroundType==='video'?activeBackgroundFile:null,videoFiles:backgroundType==='video'?activeBackgroundFiles:[],backgroundImages:backgroundType==='image'?activeBackgroundImages:[],audioTracks:selectedAudio,verses,
+  options:{backgroundType,subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||36),arabicFontWeight:Number($('#arabic-weight')?.value||400),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position')?.value||72),englishFontSize:Number($('#english-size')?.value||12)},
   onProgress:p=>setStatus('Rendering on your phone… '+p+'%')
  });
  const id='export-'+Date.now();
