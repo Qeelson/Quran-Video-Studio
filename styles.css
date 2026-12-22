@@ -349,3 +349,10 @@ footer{color:#89958b}
 .surah-banner-name,.surah-banner-mark{font-family:'Amoshref Thulth',serif;font-weight:400;line-height:1.2;text-shadow:0 2px 5px rgba(0,0,0,.8);white-space:nowrap}
 .surah-banner{container-type:inline-size}.surah-banner-name{font-size:min(calc(var(--surah-scale,1)*4.7cqw),8cqw)}
 @media(max-width:600px){.surah-banner{padding-inline:10px}}
+
+/* Preview keeps the exact shape of the exported video; its text is drawn on #overlay-preview. */
+#overlay-preview{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+.video-canvas .surah-banner,.video-canvas .canvas-content{visibility:hidden}
+.video-canvas .canvas-empty{z-index:5}
+.video-canvas{aspect-ratio:16/9!important;width:100%!important;height:auto!important;max-width:100%!important;max-height:none!important;min-height:0!important;flex:none!important;margin-inline:auto}
+.video-canvas[data-ratio="portrait"]{aspect-ratio:9/16!important;width:min(100%,45vh)!important}

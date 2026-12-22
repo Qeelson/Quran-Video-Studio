@@ -340,7 +340,7 @@ async function startAutomaticRender(){
  updateExportProgress('Rendering video',10,'Preparing video frames and audio. Keep the app open.');setStatus('Rendering on this device. Keep Quran Studio open while it works…');
  const result=await QuranLocalRenderer.render({
   videoFile:backgroundType==='image'?null:activeBackgroundFile,videoFiles:backgroundType==='image'?[]:activeBackgroundFiles,backgroundImages:backgroundType==='video'?[]:activeBackgroundImages,audioTracks:selectedAudio,verses,
-  options:{backgroundType,subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||36),arabicFontWeight:Number($('#arabic-weight')?.value||400),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position')?.value||72),surahTitle:surahTitle(activeSurahArabicName),reciterName:reciterBannerName(),surahBannerPosition:readPreferences().surahBannerPosition||'top',surahBannerFontSize:Number(readPreferences().surahBannerFontSize||42),englishFontSize:Number($('#english-size')?.value||12)},
+  options:overlayOptions(),
   onProgress:p=>{updateExportProgress('Rendering video',10+(p*.9),'Rendering and synchronizing ayah subtitles…');setStatus('Rendering on your phone… '+p+'%')}
  });
  stopVisualPreview('Rendering complete. Your video is ready to download.');
@@ -356,3 +356,18 @@ async function startAutomaticRender(){
 }
 $('#auto-create').onclick=async()=>{const b=$('#auto-create');b.disabled=true;b.textContent='Preparing render…';try{await startAutomaticRender()}catch(e){setStatus(e.message,true)}finally{b.disabled=false;b.textContent='✦ Generate video automatically'}};
 $('#export-top').onclick=()=>$('#auto-create').click();
+
+// Everything that affects how text looks, shared by the preview and the export.
+function overlayOptions(){const p=readPreferences();return {subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size').value||36),arabicFontWeight:Number($('#arabic-weight').value||400),englishFontSize:Number($('#english-size').value||12),textColor:$('#text-color').value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position').value||72),surahTitle:surahTitle(activeSurahArabicName),reciterName:reciterBannerName(),surahBannerPosition:p.surahBannerPosition||'top',surahBannerFontSize:Number(p.surahBannerFontSize||42)}}
+function drawPreview(){const canvas=$('#overlay-preview'),options=overlayOptions(),portrait=options.aspectRatio==='portrait';canvas.width=portrait?720:1280;canvas.height=portrait?1280:720;window.QuranLocalRenderer.drawText(canvas.getContext('2d'),canvas,{arabic:$('.arabic-preview').textContent,english:$('.translation-preview').textContent},options)}
+let previewQueued=false;
+function queuePreview(){if(previewQueued)return;previewQueued=true;requestAnimationFrame(()=>{previewQueued=false;drawPreview()})}
+// Keep the preview on screen while editing text settings or defaults.
+function placePreview(){const canvas=$('#canvas'),view=['#editor-view','#settings-view'].map($).find(v=>!v.classList.contains('hidden'));if(view){if(canvas.parentElement!==view)view.querySelector('.intro').after(canvas)}else{const transport=$('.preview-panel .transport');if(canvas.nextElementSibling!==transport)transport.before(canvas)}}
+['input','change','click'].forEach(type=>document.addEventListener(type,()=>setTimeout(()=>{placePreview();queuePreview()},0)));
+// Defaults apply as soon as they are changed.
+$('#settings-view').addEventListener('change',()=>$('#save-preferences').click());
+new MutationObserver(queuePreview).observe($('#canvas'),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-style','data-ratio','data-position','style']});
+document.fonts?.addEventListener?.('loadingdone',queuePreview);
+['400 40px "Amiri"','500 24px "DM Sans"','400 42px "Amoshref Thulth"'].forEach(font=>document.fonts?.load(font,'سورة A').then(queuePreview).catch(()=>{}));
+queuePreview();
