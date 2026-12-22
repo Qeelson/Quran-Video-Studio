@@ -16,21 +16,26 @@
     {id:'5',name:'Hani Ar Rifai'}
   ];
   const reciterAPI='https://alfurqan.online/api/v1';
-  let availableReciters=audioEditions.slice();
+  const bundledReciters=[{"id":"abdul-basit-murattal","name":"Abdul Basit Abdul Samad (Murattal)","arabicName":"عبد الباسط عبد الصمد (مرتل)"},{"id":"abdul-basit-mujawwad","name":"Abdul Basit Abdul Samad (Mujawwad)","arabicName":"عبد الباسط عبد الصمد (مجود)"},{"id":"husary","name":"Mahmoud Khalil Al-Hussary","arabicName":"محمود خليل الحصري"},{"id":"husary-mujawwad","name":"Mahmoud Khalil Al-Hussary (Mujawwad)","arabicName":"محمود خليل الحصري (مجود)"},{"id":"minshawy-murattal","name":"Mohamed Siddiq Al-Minshawi (Murattal)","arabicName":"محمد صديق المنشاوي (مرتل)"},{"id":"minshawy-mujawwad","name":"Mohamed Siddiq Al-Minshawi (Mujawwad)","arabicName":"محمد صديق المنشاوي (مجود)"},{"id":"ghamadi","name":"Saad Al-Ghamdi","arabicName":"سعد الغامدي"},{"id":"maher-almuaiqly","name":"Maher Al-Muaiqly","arabicName":"ماهر المعيقلي"},{"id":"muhammad-ayyoub","name":"Muhammad Ayyub","arabicName":"محمد أيوب"},{"id":"abu-bakr-shatri","name":"Abu Bakr Al-Shatri","arabicName":"أبو بكر الشاطري"},{"id":"hani-rifai","name":"Hani Ar-Rifai","arabicName":"هاني الرفاعي"},{"id":"ahmed-al-ajamy","name":"Ahmed ibn Ali al-Ajamy","arabicName":"أحمد بن علي العجمي"},{"id":"nasser-alqatami","name":"Nasser Al-Qatami","arabicName":"ناصر القطامي"},{"id":"mohammad-tablaway","name":"Mohammad al-Tablaway","arabicName":"محمد الطبلاوي"},{"id":"salaah-bukhatir","name":"Salaah AbdulRahman Bukhatir","arabicName":"صلاح عبد الرحمن بخاطر"},{"id":"muhsin-al-qasim","name":"Muhsin Al-Qasim","arabicName":"محسن القاسم"},{"id":"abdullaah-al-juhaynee","name":"Abdullaah Awwaad Al-Juhaynee","arabicName":"عبد الله عواد الجهني"},{"id":"salah-al-budair","name":"Salah Al-Budair","arabicName":"صلاح البدير"},{"id":"abdullah-matroud","name":"Abdullah Matroud","arabicName":"عبد الله مطرود"},{"id":"ahmed-neana","name":"Ahmed Neana","arabicName":"أحمد نعينع"},{"id":"muhammad-abdulkareem","name":"Muhammad Abdul Kareem","arabicName":"محمد عبد الكريم"},{"id":"khalefa-al-tunaiji","name":"Khalefa Al-Tunaiji","arabicName":"خليفة الطنيجي"},{"id":"mahmoud-al-banna","name":"Mahmoud Ali Al-Banna","arabicName":"محمود علي البنا"},{"id":"khaalid-al-qahtaanee","name":"Khaalid Abdullaah Al-Qahtaanee","arabicName":"خالد عبد الله القحطاني"},{"id":"yasser-ad-dussary","name":"Yasser Ad-Dussary","arabicName":"ياسر الدوسري"},{"id":"ali-hajjaj-alsuesy","name":"Ali Hajjaj Al-Suesy","arabicName":"علي حجاج السويسي"},{"id":"sahl-yassin","name":"Sahl Yassin","arabicName":"سهل ياسين"},{"id":"aziz-alili","name":"Aziz Alili","arabicName":"عزيز عليلي"},{"id":"yaser-salamah","name":"Yaser Salamah","arabicName":"ياسر سلامة"},{"id":"akram-alalaqimy","name":"Akram Al-Alaqimy","arabicName":"أكرم العلاقمي"},{"id":"ali-jaber","name":"Ali Jaber","arabicName":"علي جابر"},{"id":"fares-abbad","name":"Fares Abbad","arabicName":"فارس عباد"},{"id":"ayman-sowaid","name":"Ayman Sowaid","arabicName":"أيمن سويد"},{"id":"ibrahim-akhdar","name":"Ibrahim Al-Akhdar","arabicName":"إبراهيم الأخضر"},{"id":"parhizgar","name":"Shahriar Parhizgar","arabicName":"شهریار پرهیزگار"},{"id":"saood-ash-shuraym","name":"Saud Al-Shuraim","arabicName":"سعود الشريم"},{"id":"abdullah-basfar","name":"Abdullah Basfar","arabicName":"عبد الله بصفر"},{"id":"hudhaify","name":"Ali Al-Hudhaify","arabicName":"علي الحذيفي"},{"id":"muhammad-jibreel","name":"Muhammad Jibreel","arabicName":"محمد جبريل"},{"id":"karim-mansoori","name":"Karim Mansoori","arabicName":"كريم منصوري"},{"id":"mustafa-ismail","name":"Mustafa Ismail","arabicName":"مصطفى إسماعيل"},{"id":"warsh-abdul-basit","name":"Abdul Basit (Warsh)","arabicName":"عبد الباسط (ورش)"},{"id":"warsh-ibrahim-aldosary","name":"Ibrahim Al-Dosary (Warsh)","arabicName":"إبراهيم الدوسري (ورش)"},{"id":"warsh-yassin-al-jazaery","name":"Yassin Al-Jazaery (Warsh)","arabicName":"ياسين الجزائري (ورش)"}];
+  let availableReciters=bundledReciters.slice();
   async function loadReciters(){
-    try{
-      const response=await fetch(reciterAPI+'/reciters',{cache:'force-cache'});
-      if(!response.ok)throw new Error('Reciter directory unavailable ('+response.status+')');
-      const payload=await response.json();
-      const list=Array.isArray(payload)?payload:(payload.reciters||[]);
-      if(!list.length)throw new Error('No reciters returned');
-      availableReciters=list.map(item=>({id:String(item.id),name:item.name,arabicName:item.arabicName||''})).filter(item=>item.id&&item.name);
-      return availableReciters;
-    }catch(error){
-      console.warn('Using the backup reciter directory.',error);
-      availableReciters=audioEditions.slice();
-      return availableReciters;
+    // Always start with the complete bundled catalogue, so a blocked directory
+    // request never silently reduces the library to the old five reciters.
+    availableReciters=bundledReciters.slice();
+    for(const host of ['https://alfurqan.online/api/v1','https://api.alfurqan.online/api/v1']){
+      try{
+        const response=await fetch(host+'/reciters',{cache:'no-store'});
+        if(!response.ok)continue;
+        const payload=await response.json();
+        const list=Array.isArray(payload)?payload:(payload.reciters||payload.data?.reciters||[]);
+        if(list.length>=40){
+          const live=list.map(item=>({id:String(item.id),name:item.name,arabicName:item.arabicName||''})).filter(item=>item.id&&item.name);
+          if(live.length)availableReciters=live;
+          break;
+        }
+      }catch(error){console.warn('Could not refresh live reciter catalogue from '+host,error)}
     }
+    return availableReciters;
   }
   async function get(path){
     const response=await fetch(API+path);
