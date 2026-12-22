@@ -94,7 +94,7 @@ async function startCanvasPreview(){try{await toggleContinuous('preview')}catch(
 $('#play-preview').onclick=startCanvasPreview;
 const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
 function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}
-function fillReciters(){reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.audioEditions.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')}
+function fillReciters(){reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+(r.arabicName?' · '+r.arabicName:'')+'</option>').join('')}
 async function loadSurahs(){try{const list=await QuranData.surahs();surahSelect.innerHTML=list.map(s=>'<option value="'+s.number+'">'+s.number+' · '+s.englishName+'</option>').join('');await loadVerses();setStatus('Quran text and English translation are connected.')}catch(e){setStatus('Could not load Quran data. Check your connection and try again.',true)}}
 async function loadVerses(){const start=$('#verse-start'),end=$('#verse-end'),status=$('#verse-range-status');start.disabled=true;end.disabled=true;if(status)status.textContent='Loading verses…';try{currentVerses=await QuranData.verses(Number(surahSelect.value));if(!currentVerses.length)throw new Error('No verses returned for this Surah.');const opts=currentVerses.map(v=>'<option value="'+v.numberInSurah+'">Verse '+v.numberInSurah+'</option>').join('');start.innerHTML=opts;end.innerHTML='<option value="0">End of Surah ('+currentVerses.length+')</option>'+opts;start.value='1';end.value='0';start.disabled=false;end.disabled=false;if(status)status.textContent=currentVerses.length+' verses available. Choose the starting and ending verse.';renderVerse(0);buildVerseTimings()}catch(e){if(status)status.textContent='Could not load verses. Check your internet connection and change Surah to retry.';setStatus('Unable to load this Surah: '+e.message,true)}}
 function getVerseSelection(){const start=Math.max(1,Number($('#verse-start').value||1)),last=Number($('#verse-end').value||0);return {start,end:last===0?currentVerses.length:Math.max(start,Math.min(currentVerses.length,last))}}
@@ -190,11 +190,11 @@ $('#stop-recitation').onclick=stopRecitation;
 surahSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];previewIndex=0});
 reciterSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];previewIndex=0});
 
-function updateReciterList(){const list=$('.reciter-list');list.innerHTML=QuranData.audioEditions.map(r=>'<div><span>'+r.name+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('');list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;show('studio')})}
+function updateReciterList(){const list=$('.reciter-list');list.innerHTML=QuranData.availableReciters.map(r=>'<div><span>'+r.name+(r.arabicName?'<small>'+r.arabicName+'</small>':'')+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('');list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;reciterSelect.dispatchEvent(new Event('change'));show('studio')})}
 $('#auto-create').onclick=()=>{if(!fileInput.files[0])return setStatus('Upload background footage first.',true);if(!reciterSelect.value)return setStatus('Choose a reciter first.',true);setStatus('Your video setup is ready. You can preview the selected recitation. MP4 rendering still needs a verified timing source and FFmpeg worker.',true)};
 $('#export-top').onclick=()=>setStatus('Export will be enabled after the rendering service is connected.',true);
 
-fillReciters();updateReciterList();loadSurahs();
+(async()=>{await QuranData.loadReciters();fillReciters();updateReciterList()})();loadSurahs();
 
 async function startAutomaticRender(){
  if(!activeBackgroundFile)throw new Error('Choose a background video or select one from Saved footage.');
