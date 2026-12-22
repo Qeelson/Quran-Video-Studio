@@ -186,20 +186,16 @@ function startVisualPreview(){
  stopContinuousPlayback();
  activePreviewImageUrls.forEach(url=>URL.revokeObjectURL(url));activePreviewImageUrls=[];
  visualPreviewRunning=true;let tick=0;
- const totalFrames=Math.max(verses.length,sequence.length);
  const showFrame=()=>{
   const verse=verses[tick%verses.length],verseIndex=currentVerses.findIndex(v=>v.numberInSurah===verse.numberInSurah);
   if(verseIndex>=0)renderVerse(verseIndex);
   setPreviewBackground(tick,sequence);
-  $('#preview-clock').textContent=clock(tick*4)+' / '+clock(totalFrames*4);
+  $('#preview-clock').textContent=clock(tick*4)+' · Looping';
   $('#preview-state').textContent='Visual preview · Ayah '+verse.numberInSurah+' of '+range.end+' · Background '+((tick%sequence.length)+1)+' of '+sequence.length;
   tick++;
  };
  showFrame();
- visualPreviewTimer=setInterval(()=>{
-  if(tick>=totalFrames){stopVisualPreview('Preview complete. Adjust settings and preview again.');return}
-  showFrame();
- },4000);
+ visualPreviewTimer=setInterval(showFrame,4000);
  $('#play-preview').textContent='■ Stop preview';
 }
 $('#play-preview').onclick=startVisualPreview;
