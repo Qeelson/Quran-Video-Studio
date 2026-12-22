@@ -29,7 +29,7 @@ $('#image-files').addEventListener('change',async e=>{
  if(files.length>20)setStatus('You can select up to 20 images. The first 20 will be used.',true);
  activeBackgroundImages=files.slice(0,20);
  $('#image-count').textContent=activeBackgroundImages.length+' image'+(activeBackgroundImages.length===1?'':'s')+' selected · repeats automatically for every ayah';
- $('#background-type').value='image';const video=$('#uploaded-video');if(video){video.pause();video.style.display='none'}
+ $('#background-type').value=activeBackgroundFiles.length?'mixed':'image';const video=$('#uploaded-video');if(video){video.pause();video.style.display='none'}
  const old=$('#image-preview-layer');if(old){if(old.dataset.url)URL.revokeObjectURL(old.dataset.url);old.remove()}
  if(activeBackgroundImages.length){
   activePreviewImageUrls.forEach(url=>URL.revokeObjectURL(url));activePreviewImageUrls=activeBackgroundImages.map(file=>URL.createObjectURL(file));activePreviewImageIndex=0;const layer=document.createElement('img');layer.id='image-preview-layer';layer.alt='Selected background image';layer.src=activePreviewImageUrls[0];layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';$('#canvas').prepend(layer);$('.canvas-empty').style.display='none';
@@ -42,7 +42,7 @@ fileInput.addEventListener('change',async()=>{
  activeBackgroundFiles=files;
  activeBackgroundFile=files[0];
  activeBackgroundId=null;
- attachBackground(files[0]);
+ attachBackground(files[0]);if(activeBackgroundImages.length&&$('#background-type').value==='image')$('#background-type').value='mixed';updateBackgroundMode();
  $('#file-name').textContent=files.length+' video'+(files.length===1?'':'s')+' selected · clips rotate automatically';
  const list=$('#selected-video-list');list.replaceChildren();
  files.forEach((file,index)=>{const row=document.createElement('div');row.className='selected-video-item';const name=document.createElement('span');name.textContent=(index+1)+'. '+file.name;const size=document.createElement('small');size.textContent=Math.max(1,Math.round(file.size/1048576))+' MB';row.append(name,size);list.append(row)});const videoTrack=$('.video-track');if(videoTrack){videoTrack.replaceChildren();files.forEach((file,index)=>{const clip=document.createElement('span');clip.className='timeline-clip';clip.textContent=(index+1)+' · '+file.name;videoTrack.append(clip)})}
