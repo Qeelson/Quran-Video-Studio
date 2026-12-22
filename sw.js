@@ -1,4 +1,4 @@
-const CACHE = 'quran-video-studio-shell-v38';
+const CACHE = 'quran-video-studio-shell-v40';
 const CORE = ['./', './index.html', './styles.css', './app.js', './quran-data.js', './local-store.js', './local-renderer.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
