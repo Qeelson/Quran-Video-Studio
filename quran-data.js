@@ -29,7 +29,7 @@
         const payload=await response.json();
         const list=Array.isArray(payload)?payload:(payload.reciters||payload.data?.reciters||[]);
         if(list.length>=40){
-          const live=list.map(item=>({id:String(item.id),name:item.name,arabicName:item.arabicName||''})).filter(item=>item.id&&item.name);
+          const live=list.map(item=>({id:String(item.id),name:item.name,arabicName:item.arabicName||bundledReciters.find(r=>r.id===String(item.id))?.arabicName||''})).filter(item=>item.id&&item.name);
           if(live.length)availableReciters=live;
           break;
         }

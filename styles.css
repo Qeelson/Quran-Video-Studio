@@ -347,5 +347,5 @@ footer{color:#89958b}
 .surah-banner{position:absolute;z-index:3;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:0;padding:8px clamp(12px,3.5%,42px);color:#fff;background:transparent;border:0;box-shadow:none;pointer-events:none}
 .surah-banner[data-position="top"]{top:0}.surah-banner[data-position="bottom"]{bottom:0}
 .surah-banner-name,.surah-banner-mark{font-family:'Amoshref Thulth',serif;font-weight:400;line-height:1.2;text-shadow:0 2px 5px rgba(0,0,0,.8);white-space:nowrap}
-.surah-banner-name{font-size:clamp(18px,var(--surah-name-size,42px),100px)}.surah-banner-mark{font-size:clamp(13px,1.7vw,23px);opacity:.96}
-@media(max-width:600px){.surah-banner{padding-inline:10px}.surah-banner-name{font-size:min(var(--surah-name-size,42px),7vw)}.surah-banner-mark{font-size:clamp(11px,3vw,16px)}}
+.surah-banner{container-type:inline-size}.surah-banner-name{font-size:min(calc(var(--surah-scale,1)*4.7cqw),8cqw)}
+@media(max-width:600px){.surah-banner{padding-inline:10px}}
