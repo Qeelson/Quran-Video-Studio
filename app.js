@@ -16,7 +16,10 @@ function updateBackgroundMode(){
  if(image)image.style.display=(type==='image'||type==='mixed')&&activeBackgroundImages.length?'':'none';
  const empty=$('.canvas-empty');if(empty)empty.style.display=(!activeBackgroundFile&&!activeBackgroundImages.length)?'':'none';
 }
-$('#background-type').addEventListener('change',updateBackgroundMode);updateBackgroundMode();
+$('#background-type').addEventListener('change',updateBackgroundMode);
+document.querySelectorAll('[data-background-mode]').forEach(button=>button.addEventListener('click',()=>{const mode=button.dataset.backgroundMode;$('#background-type').value=mode;$('#background-type').dispatchEvent(new Event('change'));}));
+function syncBackgroundModeButtons(){document.querySelectorAll('[data-background-mode]').forEach(button=>{const active=button.dataset.backgroundMode===$('#background-type').value;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});}
+$('#background-type').addEventListener('change',syncBackgroundModeButtons);syncBackgroundModeButtons();updateBackgroundMode();
 function attachBackground(file,id=null){activeBackgroundFile=file;activeBackgroundId=id;$('#file-name').textContent=file.name;const url=URL.createObjectURL(file);if(activeBackgroundUrl)URL.revokeObjectURL(activeBackgroundUrl);activeBackgroundUrl=url;let video=$('#uploaded-video');if(!video){video=document.createElement('video');video.id='uploaded-video';video.muted=true;video.loop=true;video.playsInline=true;video.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';$('#canvas').prepend(video)}video.src=url;video.play().catch(()=>{});$('.canvas-empty').style.display='none'}
 async function refreshFootageLibrary(){
  const all=await QuranLocalStore.all(),host=$('#footage-list'),imageHost=$('#image-library-list');
