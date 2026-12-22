@@ -1,7 +1,8 @@
 /* On-device renderer: records a canvas composition and recitation audio locally. */
 window.QuranLocalRenderer = {
  async render({videoFile,videoFiles=[],backgroundImages=[],audioTracks,verses,options,onProgress}){
-  const footageFiles=videoFiles.length?videoFiles:(videoFile?[videoFile]:[]);\n  if(!footageFiles.length&&!backgroundImages.length)throw new Error('Choose one or more background videos or at least one image.');
+  const footageFiles=videoFiles.length?videoFiles:(videoFile?[videoFile]:[]);
+  if(!footageFiles.length&&!backgroundImages.length)throw new Error('Choose one or more background videos or at least one image.');
   if(backgroundImages.length>20)throw new Error('Select no more than 20 background images.');
   if(!audioTracks?.length)throw new Error('No recitation audio is available for this selection.');
   if(!('MediaRecorder'in window)||!HTMLCanvasElement.prototype.captureStream)throw new Error('This browser does not support on-device video recording. Try the latest Chrome on Android.');
