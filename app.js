@@ -369,5 +369,5 @@ function placePreview(){const canvas=$('#canvas'),view=['#editor-view','#setting
 $('#settings-view').addEventListener('change',()=>$('#save-preferences').click());
 new MutationObserver(queuePreview).observe($('#canvas'),{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-style','data-ratio','data-position','style']});
 document.fonts?.addEventListener?.('loadingdone',queuePreview);
-['400 40px "Amiri"','500 24px "DM Sans"','400 42px "Amoshref Thulth"'].forEach(font=>document.fonts?.load(font,'سورة A').then(queuePreview).catch(()=>{}));
+['400 40px "Amiri"','500 24px "DM Sans"'].forEach(font=>document.fonts?.load(font,'سورة A').then(queuePreview).catch(()=>{}));
 queuePreview();
