@@ -38,12 +38,23 @@
     const edition=audioEditions.find(item=>item.id===String(editionId));
     if(!edition) throw new Error('Unknown reciter edition');
     const textData=await get('/surah/'+surahNumber);
-    const ayahs=(textData.ayahs||[]).map(ayah=>({
-      number:ayah.number,
-      numberInSurah:ayah.numberInSurah,
-      audioUrl:'https://the-quran-project.github.io/Quran-Audio/Data/'+edition.id+'/'+surahNumber+'_'+ayah.numberInSurah+'.mp3',
-      audioSecondary:[]
-    }));
+    let chapterAudio=null;
+    try{
+      const response=await fetch('https://quranapi.pages.dev/api/'+surahNumber+'.json',{cache:'force-cache'});
+      if(response.ok) chapterAudio=await response.json();
+    }catch(error){
+      console.warn('Alternate recitation index unavailable; using the primary audio mirror.',error);
+    }
+    const alternate=(chapterAudio?.verseAudio?.[edition.id]?.audios)||[];
+    const ayahs=(textData.ayahs||[]).map(ayah=>{
+      const item=alternate.find(audio=>audio.url&&(
+        audio.url.endsWith('/'+surahNumber+'_'+ayah.numberInSurah+'.mp3') ||
+        audio.originalUrl?.endsWith('/'+String(surahNumber).padStart(3,'0')+String(ayah.numberInSurah).padStart(3,'0')+'.mp3')
+      ));
+      const primary=item?.url||'https://the-quran-project.github.io/Quran-Audio/Data/'+edition.id+'/'+surahNumber+'_'+ayah.numberInSurah+'.mp3';
+      const secondary=[item?.originalUrl].filter(url=>typeof url==='string'&&url&&url!==primary);
+      return {number:ayah.number,numberInSurah:ayah.numberInSurah,audioUrl:primary,audioSecondary:secondary};
+    });
     if(!ayahs.length) throw new Error('No verses are available for this Surah.');
     return {edition,surahNumber,ayahs};
   }
