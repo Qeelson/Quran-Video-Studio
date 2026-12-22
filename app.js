@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s);const $$=s=>document.querySelectorAll(s);
-const mediaPanel=$('#media-panel-content');const mediaControls=$('.settings-panel .field-group');if(mediaPanel&&mediaControls)mediaPanel.append(mediaControls);const workspace=$('.workspace-grid');const timeline=$('.preview-panel .timeline');if(workspace&&timeline)workspace.insertAdjacentElement('afterend',timeline);
+const mediaPanel=$('#media-panel-content');const mediaControls=$('.settings-panel .field-group');if(mediaPanel&&mediaControls)mediaPanel.append(mediaControls);
 function show(view){['studio','projects','reciters'].forEach(v=>$('#'+v+'-view').classList.toggle('hidden',v!==view));$('#editor-view').classList.add('hidden');$('#page-title').textContent=view==='studio'?'Create a video':view==='projects'?'My projects':'Reciter library';$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===view))}
 $$('.nav').forEach(n=>n.addEventListener('click',()=>show(n.dataset.view)));
 $('#open-editor').onclick=()=>{$('#studio-view').classList.add('hidden');$('#editor-view').classList.remove('hidden');$('#page-title').textContent='Advanced editor'};
