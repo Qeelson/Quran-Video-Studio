@@ -1,6 +1,6 @@
 {
   "appId": "com.qeelson.quranvideostudio",
-  "appName": "Quran Video Studio",
+  "appName": "Quran Studio",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
