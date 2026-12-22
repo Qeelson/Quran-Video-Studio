@@ -104,7 +104,23 @@ function showPreviewImageAt(index){
  image.style.display='block';const video=$('#uploaded-video');if(video)video.style.display='none';activePreviewImageIndex=next;
 }
 async function startContinuousPlayback(tracks,mode){
- stopContinuousPlayback();const generation=continuousGeneration;continuousMode=mode;continuousContext=new (window.AudioContext||window.webkitAudioContext)();
+ stopContinuousPlayback();const generation=continuousGeneration;continuousMode=mode;
+ const previewSequence=mode==='preview'?getPreviewBackgroundSequence():[];
+ if(mode==='preview'){
+  activePreviewImageUrls.forEach(url=>URL.revokeObjectURL(url));activePreviewImageUrls=[];
+  const imageItems=previewSequence.filter(item=>item.kind==='image');
+  const totalPrep=Math.max(1,tracks.length+imageItems.length);let prepared=0;
+  $('#preview-state').textContent='Preparing preview 1%';
+  for(const item of imageItems){
+   if(generation!==continuousGeneration)return;
+   const url=URL.createObjectURL(item.file);activePreviewImageUrls[item.index]=url;
+   const probe=new Image();probe.src=url;
+   try{if(probe.decode)await probe.decode();else await new Promise((resolve,reject)=>{probe.onload=resolve;probe.onerror=reject})}
+   catch(error){URL.revokeObjectURL(url);activePreviewImageUrls[item.index]=null;throw new Error('Could not prepare background image '+(item.index+1)+': '+(error.message||'image decode failed'))}
+   prepared++;$('#preview-state').textContent='Preparing preview '+Math.max(1,Math.round(prepared/totalPrep*100))+'%';
+  }
+ }
+ continuousContext=new (window.AudioContext||window.webkitAudioContext)();
  await continuousContext.resume();
  const buffers=[];
  for(let i=0;i<tracks.length;i++){
@@ -113,7 +129,7 @@ async function startContinuousPlayback(tracks,mode){
   if(generation!==continuousGeneration)return;
   if(!decoded)throw new Error('Could not load verse '+tracks[i].numberInSurah+' for gapless playback: '+(lastError?.message||'audio source unavailable'));
   buffers.push(decoded);
-  if(mode==='preview')$('#preview-state').textContent='Preparing continuous audio '+Math.round((i+1)/tracks.length*100)+'%';
+  if(mode==='preview')$('#preview-state').textContent='Preparing preview '+Math.max(1,Math.round((imageItems.length+i+1)/Math.max(1,imageItems.length+tracks.length)*100))+'%';
   else audioStatus('Preparing continuous recitation '+Math.round((i+1)/tracks.length*100)+'%…');
  }
  if(generation!==continuousGeneration)return;
@@ -127,8 +143,8 @@ async function startContinuousPlayback(tracks,mode){
   cursor+=buffer.duration;
  });
  continuousPaused=false;previewPlaying=mode==='preview';if(mode==='preview')$('#play-preview').textContent='Ⅱ Pause preview';else $('#play-recitation').textContent='Ⅱ Pause recitation';
- const previewSequence=mode==='preview'?getPreviewBackgroundSequence():[];if(mode==='preview'&&previewSequence.length)setPreviewBackground(0,previewSequence);
- let cumulative=[];let sum=0;buffers.forEach(b=>{cumulative.push(sum);sum+=b.duration});let lastPreviewMediaStep=-1;
+ if(mode==='preview'&&previewSequence.length)setPreviewBackground(0,previewSequence);
+ let cumulative=[];let sum=0;buffers.forEach(b=>{cumulative.push(sum);sum+=b.duration});let lastPreviewMediaStep=0;
  clearInterval(continuousTimer);continuousTimer=setInterval(()=>{
   if(generation!==continuousGeneration||!continuousContext)return;
   const elapsed=Math.max(0,continuousContext.currentTime-continuousStart);let index=cumulative.findIndex((v,i)=>elapsed>=v&&elapsed<v+buffers[i].duration);if(index<0)index=buffers.length-1;
