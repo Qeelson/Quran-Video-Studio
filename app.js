@@ -31,7 +31,7 @@ $$('.style-choice').forEach(b=>b.onclick=()=>{$$('.style-choice').forEach(x=>x.c
 $('#arabic-toggle').onchange=e=>$('.arabic-preview').style.display=e.target.checked?'block':'none';$('#english-toggle').onchange=e=>$('.translation-preview').style.display=e.target.checked?'block':'none';
 $('#arabic-size').oninput=e=>{$('.arabic-preview').style.fontSize=e.target.value+'px';$('#arabic-size-out').textContent=e.target.value+' px'};$('#english-size').oninput=e=>{$('.translation-preview').style.fontSize=e.target.value+'px';$('#english-size-out').textContent=e.target.value+' px'};
 $('#text-color').oninput=e=>{$('.arabic-preview').style.color=e.target.value;$('.translation-preview').style.color=e.target.value};
-$('#subtitle-position').onchange=e=>{$('.canvas-content').style.alignSelf=e.target.value==='Upper centre'?'flex-start':e.target.value==='Lower centre'?'flex-end':'center'};
+function applySubtitlePosition(){const value=$('#subtitle-position').value;$('.canvas-content').style.alignSelf=value==='Upper centre'?'flex-start':value==='Lower centre'?'flex-end':'center'}$('#subtitle-position').onchange=applySubtitlePosition;applySubtitlePosition();
 let continuousContext=null,continuousSources=[],continuousBuffers=[],continuousGeneration=0,continuousPaused=false,continuousMode='preview',continuousStart=0,continuousDuration=0,continuousTimer=null;
 let previewTracks=[],previewIndex=0,previewPlaying=false;
 function clock(seconds){const n=Math.max(0,Math.floor(seconds||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
@@ -208,7 +208,7 @@ async function startAutomaticRender(){
  setStatus('Rendering on this device. Keep Quran Studio open while it works…');
  const result=await QuranLocalRenderer.render({
   videoFile:activeBackgroundFile,audioTracks:selectedAudio,verses,
-  options:{subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||38),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,subtitlePosition:$('#subtitle-position')?.value||'Lower centre',englishFontSize:Number($('#english-size')?.value||16)},
+  options:{subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size')?.value||38),textColor:$('#text-color')?.value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,subtitlePosition:$('#subtitle-position')?.value||'Lower centre',englishFontSize:Number($('#english-size')?.value||16),surahLabel:surahSelect.options[surahSelect.selectedIndex]?.text||''},
   onProgress:p=>setStatus('Rendering on your phone… '+p+'%')
  });
  const id='export-'+Date.now();
