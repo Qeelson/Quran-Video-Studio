@@ -144,7 +144,58 @@ async function toggleContinuous(mode){
  await startContinuousPlayback(tracks,mode);
 }
 async function startCanvasPreview(){try{await toggleContinuous('preview')}catch(error){stopContinuousPlayback();setStatus(error.message,true)}}
-$('#play-preview').onclick=startCanvasPreview;
+
+let visualPreviewTimer=null,visualPreviewIndex=0,visualPreviewRunning=false,visualPreviewUrls=[];
+function stopVisualPreview(message='Preview stopped'){
+ if(visualPreviewTimer)clearInterval(visualPreviewTimer);
+ visualPreviewTimer=null;visualPreviewRunning=false;
+ $('#play-preview').textContent='▶ Preview before rendering';
+ $('#preview-state').textContent=message;
+ const video=$('#uploaded-video');if(video)video.pause();
+}
+function setPreviewBackground(index){
+ const type=$('#background-type').value;
+ const videos=type==='image'?[]:(activeBackgroundFiles.length?activeBackgroundFiles:(activeBackgroundFile?[activeBackgroundFile]:[]));
+ const images=type==='video'?[]:activeBackgroundImages;
+ const sequence=[...videos.map(file=>({kind:'video',file})),...images.map((file,i)=>({kind:'image',file,index:i}))];
+ if(!sequence.length)return;
+ const selected=sequence[index%sequence.length],video=$('#uploaded-video'),image=$('#image-preview-layer');
+ if(selected.kind==='image'){
+  if(video)video.style.display='none';
+  if(image){if(!activePreviewImageUrls[selected.index])activePreviewImageUrls[selected.index]=URL.createObjectURL(selected.file);image.src=activePreviewImageUrls[selected.index];image.style.display=''}
+ }else{
+  if(image)image.style.display='none';
+  if(video){const key=selected.file.name+'-'+selected.file.size;if(video.dataset.previewKey!==key){if(activeBackgroundUrl)URL.revokeObjectURL(activeBackgroundUrl);activeBackgroundUrl=URL.createObjectURL(selected.file);video.src=activeBackgroundUrl;video.dataset.previewKey=key;video.load()}video.style.display='';video.currentTime=0;video.play().catch(()=>{})}
+ }
+}
+function startVisualPreview(){
+ if(visualPreviewRunning){stopVisualPreview('Preview stopped. Make changes and preview again.');return}
+ const type=$('#background-type').value;
+ const videos=type==='image'?[]:(activeBackgroundFiles.length?activeBackgroundFiles:(activeBackgroundFile?[activeBackgroundFile]:[]));
+ const images=type==='video'?[]:activeBackgroundImages;
+ if(!videos.length&&!images.length){setStatus('Choose or reuse background media before previewing.',true);return}
+ if(!currentVerses.length){setStatus('Wait for the selected Surah to load before previewing.',true);return}
+ const range=getVerseSelection(),verses=currentVerses.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);
+ if(!verses.length){setStatus('Select at least one ayah to preview.',true);return}
+ stopContinuousPlayback();
+ visualPreviewRunning=true;visualPreviewIndex=0;let tick=0;
+ const showFrame=()=>{
+  const verse=verses[tick%verses.length],verseIndex=currentVerses.findIndex(v=>v.numberInSurah===verse.numberInSurah);
+  if(verseIndex>=0)renderVerse(verseIndex);
+  setPreviewBackground(tick);
+  $('#preview-clock').textContent=clock(tick*4)+' / '+clock(verses.length*4);
+  $('#preview-state').textContent='Visual preview · Ayah '+verse.numberInSurah+' of '+range.end;
+  tick++;
+ };
+ showFrame();
+ visualPreviewTimer=setInterval(()=>{
+  if(tick>=verses.length){stopVisualPreview('Preview complete. Adjust settings and preview again.');return}
+  showFrame();
+ },4000);
+ $('#play-preview').textContent='■ Stop preview';
+}
+$('#play-preview').onclick=startVisualPreview;
+
 
 const DEFAULT_PREFERENCES={reciter:'',aspect:'landscape',style:'classic',position:'80',arabicSize:36,arabicWeight:400,englishSize:12,arabic:true,english:true};
 function readPreferences(){try{return {...DEFAULT_PREFERENCES,...JSON.parse(localStorage.getItem('quranStudioPreferences')||'{}')}}catch(error){return {...DEFAULT_PREFERENCES}}}
@@ -272,7 +323,7 @@ function updateReciterList(){const list=$('.reciter-list');const query=($('#reci
 function ensureExportPanel(){
  let panel=$('#export-panel');if(panel)return panel;
  panel=document.createElement('section');panel.id='export-panel';panel.className='export-panel';panel.setAttribute('aria-live','polite');
- panel.innerHTML='<div class="export-progress-head"><b id="export-stage">Preparing your video…</b><strong id="export-percent">0%</strong></div><progress id="export-progress" max="100" value="0"></progress><p id="export-detail">Your video will appear here when rendering is complete.</p><video id="finished-video" controls playsinline preload="metadata" style="display:none;width:100%;max-height:65vh;border-radius:12px;background:#000"></video><div id="download-progress-wrap" style="display:none"><div class="export-progress-head"><b id="download-stage">Preparing download…</b><strong id="download-percent">0%</strong></div><progress id="download-progress" max="100" value="0"></progress></div>';
+ panel.innerHTML='<div class="export-progress-head"><b id="export-stage">Preparing your video…</b><strong id="export-percent">0%</strong></div><progress id="export-progress" max="100" value="0"></progress><p id="export-detail">Your video will appear here when rendering is complete.</p><div id="download-progress-wrap" style="display:none"><div class="export-progress-head"><b id="download-stage">Preparing download…</b><strong id="download-percent">0%</strong></div><progress id="download-progress" max="100" value="0"></progress></div>';
  $('#auto-create').insertAdjacentElement('afterend',panel);return panel;
 }
 function updateExportProgress(stage,percent,detail){ensureExportPanel();$('#export-stage').textContent=stage;$('#export-percent').textContent=Math.round(percent)+'%';$('#export-progress').value=Math.max(0,Math.min(100,percent));$('#export-detail').textContent=detail||''}
@@ -280,7 +331,7 @@ async function startAutomaticRender(){
  const backgroundType=$('#background-type').value;if((backgroundType==='video'||backgroundType==='mixed')&&!activeBackgroundFiles.length&&!activeBackgroundFile)throw new Error('Choose or reuse at least one background video.');if((backgroundType==='image'||backgroundType==='mixed')&&!activeBackgroundImages.length)throw new Error('Choose or reuse at least one background image.');
  if(!reciterSelect.value)throw new Error('Choose a reciter first.');
  if(!currentVerses.length)throw new Error('Wait for the selected Surah to load.');
- ensureExportPanel();$('#finished-video').style.display='none';updateExportProgress('Preparing recitation',2,'Loading the selected ayah audio.');setStatus('Loading recitation tracks…');
+ ensureExportPanel();stopVisualPreview('Preparing render…');updateExportProgress('Preparing recitation',2,'Loading the selected ayah audio.');setStatus('Loading recitation tracks…');
  const recitation=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);
  const range=getVerseSelection();const selectedVerses=currentVerses.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);const selectedAudio=recitation.ayahs.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);
  if(!selectedAudio.length)throw new Error('No recitation audio found for this selection.');
