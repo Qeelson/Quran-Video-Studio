@@ -91,7 +91,7 @@ function clock(seconds){const n=Math.max(0,Math.floor(seconds||0));return String
 function stopContinuousPlayback(){
  continuousGeneration++;continuousSources.forEach(source=>{try{source.stop()}catch(error){}});continuousSources=[];continuousBuffers=[];continuousPaused=false;previewPlaying=false;clearInterval(continuousTimer);continuousTimer=null;
  if(continuousContext&&continuousContext.state!=='closed')continuousContext.close().catch(()=>{});continuousContext=null;
- const video=$('#uploaded-video');if(video)video.pause();
+ if(window.QuranPreviewEngine)QuranPreviewEngine.stop();const video=$('#uploaded-video');if(video)video.pause();
  $('#play-preview').textContent='▶ Preview with recitation';$('#play-recitation').textContent='▶ Play recitation';$('#preview-state').textContent='Preview stopped';
 }
 function stopCanvasPreview(){stopContinuousPlayback()}
@@ -107,17 +107,9 @@ async function startContinuousPlayback(tracks,mode){
  stopContinuousPlayback();const generation=continuousGeneration;continuousMode=mode;
  const previewSequence=mode==='preview'?getPreviewBackgroundSequence():[];const imageItems=previewSequence.filter(item=>item.kind==='image');
  if(mode==='preview'){
-  activePreviewImageUrls.forEach(url=>URL.revokeObjectURL(url));activePreviewImageUrls=[];
-  const totalPrep=Math.max(1,tracks.length+imageItems.length);let prepared=0;
   $('#preview-state').textContent='Preparing preview 1%';
-  for(const item of imageItems){
-   if(generation!==continuousGeneration)return;
-   const url=URL.createObjectURL(item.file);activePreviewImageUrls[item.index]=url;
-   const probe=new Image();probe.src=url;
-   try{if(probe.decode)await probe.decode();else await new Promise((resolve,reject)=>{probe.onload=resolve;probe.onerror=reject})}
-   catch(error){URL.revokeObjectURL(url);activePreviewImageUrls[item.index]=null;throw new Error('Could not prepare background image '+(item.index+1)+': '+(error.message||'image decode failed'))}
-   prepared++;$('#preview-state').textContent='Preparing preview '+Math.max(1,Math.round(prepared/totalPrep*100))+'%';
-  }
+  await QuranPreviewEngine.prepare(previewSequence,percent=>{$('#preview-state').textContent='Preparing preview '+Math.max(1,Math.round(percent*.45))+'% · Preparing backgrounds'});
+  if(generation!==continuousGeneration)return;
  }
  continuousContext=new (window.AudioContext||window.webkitAudioContext)();
  await continuousContext.resume();
@@ -134,7 +126,7 @@ async function startContinuousPlayback(tracks,mode){
  if(generation!==continuousGeneration)return;
  continuousBuffers=buffers;continuousDuration=buffers.reduce((sum,b)=>sum+b.duration,0);
  const video=$('#uploaded-video');if(mode==='preview'&&video)video.play().catch(()=>{});
- continuousStart=continuousContext.currentTime+0.12;let cursor=continuousStart;let offset=0;let lastPreviewAyahIndex=-1;if(mode==='preview'&&activeBackgroundImages.length)showPreviewImageAt(0);
+ continuousStart=continuousContext.currentTime+0.12;let cursor=continuousStart;let offset=0;let lastPreviewAyahIndex=-1;
  buffers.forEach((buffer,index)=>{
   const source=continuousContext.createBufferSource();source.buffer=buffer;source.connect(continuousContext.destination);
   source.start(cursor);continuousSources.push(source);
@@ -142,13 +134,13 @@ async function startContinuousPlayback(tracks,mode){
   cursor+=buffer.duration;
  });
  continuousPaused=false;previewPlaying=mode==='preview';if(mode==='preview')$('#play-preview').textContent='Ⅱ Pause preview';else $('#play-recitation').textContent='Ⅱ Pause recitation';
- if(mode==='preview'&&previewSequence.length)setPreviewBackground(0,previewSequence);
+ if(mode==='preview'&&previewSequence.length){QuranPreviewEngine.show(0,previewSequence);$('#preview-state').textContent='Preview ready · Playing';}
  let cumulative=[];let sum=0;buffers.forEach(b=>{cumulative.push(sum);sum+=b.duration});let lastPreviewMediaStep=0;
  clearInterval(continuousTimer);continuousTimer=setInterval(()=>{
   if(generation!==continuousGeneration||!continuousContext)return;
   const elapsed=Math.max(0,continuousContext.currentTime-continuousStart);let index=cumulative.findIndex((v,i)=>elapsed>=v&&elapsed<v+buffers[i].duration);if(index<0)index=buffers.length-1;
   const track=tracks[index],verseIndex=currentVerses.findIndex(v=>v.numberInSurah===track.numberInSurah);if(verseIndex>=0)renderVerse(verseIndex);
-  if(mode==='preview'){$('#preview-state').textContent='Verse '+track.numberInSurah+' / '+currentVerses.length;$('#preview-clock').textContent=clock(elapsed)+' / '+clock(continuousDuration);if(previewSequence.length&&index!==lastPreviewMediaStep){lastPreviewMediaStep=index;setPreviewBackground(index,previewSequence)}}
+  if(mode==='preview'){$('#preview-state').textContent='Verse '+track.numberInSurah+' / '+currentVerses.length;$('#preview-clock').textContent=clock(elapsed)+' / '+clock(continuousDuration);if(previewSequence.length&&index!==lastPreviewMediaStep){lastPreviewMediaStep=index;QuranPreviewEngine.show(index,previewSequence);$('#preview-state').textContent='Playing ayah '+track.numberInSurah+' · Background '+((index%previewSequence.length)+1)+' of '+previewSequence.length}}
   else audioStatus('Playing verse '+track.numberInSurah+' of '+currentVerses.length+'…');
  },100);
 }
@@ -183,47 +175,9 @@ function getPreviewBackgroundSequence(){
  const images=type==='video'?[]:activeBackgroundImages;
  return [...videos.map(file=>({kind:'video',file})),...images.map((file,index)=>({kind:'image',file,index}))];
 }
-function setPreviewBackground(index,sequence){
- const selected=sequence[index%sequence.length],canvas=$('#canvas');
- let video=$('#uploaded-video'),image=$('#image-preview-layer');
- if(selected.kind==='image'){
-  if(video){video.pause();video.style.display='none'}
-  if(!image){image=document.createElement('img');image.id='image-preview-layer';image.alt='Selected background image';image.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';canvas.prepend(image)}
-  if(!activePreviewImageUrls[selected.index])activePreviewImageUrls[selected.index]=URL.createObjectURL(selected.file);
-  image.src=activePreviewImageUrls[selected.index];image.style.display='block';
- }else{
-  if(image)image.style.display='none';
-  if(!video){video=document.createElement('video');video.id='uploaded-video';video.muted=true;video.loop=true;video.playsInline=true;video.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';canvas.prepend(video)}
-  const key=selected.file.name+'-'+selected.file.size;
-  if(video.dataset.previewKey!==key){if(activeBackgroundUrl)URL.revokeObjectURL(activeBackgroundUrl);activeBackgroundUrl=URL.createObjectURL(selected.file);video.src=activeBackgroundUrl;video.dataset.previewKey=key;video.load();video.dataset.previewKey=key}
-  video.style.display='block';video.currentTime=0;video.play().catch(error=>{$('#preview-state').textContent='Video preview could not play. Try an MP4 or WebM file.'});
- }
- const empty=$('.canvas-empty');if(empty)empty.style.display='none';
-}
-function startVisualPreview(){
- if(visualPreviewRunning){stopVisualPreview('Preview stopped. Make changes and preview again.');return}
- const sequence=getPreviewBackgroundSequence();
- if(!sequence.length){setStatus('Choose or reuse background media before previewing.',true);return}
- if(!currentVerses.length){setStatus('Wait for the selected Surah to load before previewing.',true);return}
- const range=getVerseSelection(),verses=currentVerses.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);
- if(!verses.length){setStatus('Select at least one ayah to preview.',true);return}
- stopContinuousPlayback();
- activePreviewImageUrls.forEach(url=>URL.revokeObjectURL(url));activePreviewImageUrls=[];
- visualPreviewRunning=true;let tick=0;
- const showFrame=()=>{
-  const verse=verses[tick%verses.length],verseIndex=currentVerses.findIndex(v=>v.numberInSurah===verse.numberInSurah);
-  if(verseIndex>=0)renderVerse(verseIndex);
-  setPreviewBackground(tick,sequence);
-  $('#preview-clock').textContent=clock(tick*4)+' · Looping';
-  $('#preview-state').textContent='Visual preview · Ayah '+verse.numberInSurah+' of '+range.end+' · Background '+((tick%sequence.length)+1)+' of '+sequence.length;
-  tick++;
- };
- showFrame();
- visualPreviewTimer=setInterval(showFrame,4000);
- $('#play-preview').textContent='■ Stop preview';
-}
+function setPreviewBackground(index,sequence){if(window.QuranPreviewEngine)QuranPreviewEngine.show(index,sequence)}
+function startVisualPreview(){return startCanvasPreview()}
 $('#play-preview').onclick=()=>startCanvasPreview();
-
 
 const DEFAULT_PREFERENCES={reciter:'',aspect:'landscape',style:'classic',position:'80',surahBannerPosition:'top',surahBannerFontSize:42,arabicSize:36,arabicWeight:400,englishSize:12,arabic:true,english:true};
 function readPreferences(){try{return {...DEFAULT_PREFERENCES,...JSON.parse(localStorage.getItem('quranStudioPreferences')||'{}')}}catch(error){return {...DEFAULT_PREFERENCES}}}
