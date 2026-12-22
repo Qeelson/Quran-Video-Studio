@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);const $$=s=>document.querySelectorAll(s);
 const mediaPanel=$('#media-panel-content');const mediaControls=$('.settings-panel .field-group');if(mediaPanel&&mediaControls)mediaPanel.append(mediaControls);
-function show(view){['studio','projects','reciters'].forEach(v=>$('#'+v+'-view').classList.toggle('hidden',v!==view));$('#editor-view').classList.add('hidden');$('#page-title').textContent=view==='studio'?'Create a video':view==='projects'?'My projects':'Reciter library';$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===view))}
+function show(view){['studio','projects','reciters','settings'].forEach(v=>$('#'+v+'-view').classList.toggle('hidden',v!==view));$('#editor-view').classList.add('hidden');$('#page-title').textContent=view==='studio'?'Create a video':view==='projects'?'My projects':view==='reciters'?'Reciter library':'My defaults';$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===view))}
 $$('.nav').forEach(n=>n.addEventListener('click',()=>show(n.dataset.view)));
 $('#open-editor').onclick=()=>{$('#studio-view').classList.add('hidden');$('#editor-view').classList.remove('hidden');$('#page-title').textContent='Advanced editor'};
 $('#back-studio').onclick=()=>show('studio');$('#new-project').onclick=()=>show('studio');
@@ -128,6 +128,28 @@ async function toggleContinuous(mode){
 }
 async function startCanvasPreview(){try{await toggleContinuous('preview')}catch(error){stopContinuousPlayback();setStatus(error.message,true)}}
 $('#play-preview').onclick=startCanvasPreview;
+
+const DEFAULT_PREFERENCES={reciter:'',aspect:'landscape',background:'video',style:'classic',position:'80',arabicSize:36,arabicWeight:400,englishSize:12,arabic:true,english:true};
+function readPreferences(){try{return {...DEFAULT_PREFERENCES,...JSON.parse(localStorage.getItem('quranStudioPreferences')||'{}')}}catch(error){return {...DEFAULT_PREFERENCES}}}
+function setPreferenceForm(p){$('#pref-reciter').value=p.reciter;$('#pref-aspect').value=p.aspect;$('#pref-background').value=p.background;$('#pref-style').value=p.style;$('#pref-position').value=String(p.position);$('#pref-arabic-size').value=p.arabicSize;$('#pref-arabic-weight').value=String(p.arabicWeight);$('#pref-english-size').value=p.englishSize;$('#pref-arabic').checked=p.arabic;$('#pref-english').checked=p.english}
+function applyPreferences(p){
+ if(p.reciter&&Array.from(reciterSelect.options).some(o=>o.value===p.reciter))reciterSelect.value=p.reciter;
+ $('#aspect-ratio').value=p.aspect;$('#aspect-ratio').dispatchEvent(new Event('change'));
+ $('#background-type').value=p.background;$('#background-type').dispatchEvent(new Event('change'));
+ const style=$('.style-choice[data-style="'+p.style+'"]');if(style)style.click();
+ $('#text-position').value=String(p.position);applyTextPosition();
+ $('#arabic-size').value=p.arabicSize;$('#arabic-size').dispatchEvent(new Event('input'));
+ $('#arabic-weight').value=p.arabicWeight;$('#arabic-weight').dispatchEvent(new Event('input'));
+ $('#english-size').value=p.englishSize;$('#english-size').dispatchEvent(new Event('input'));
+ $('#arabic-toggle').checked=p.arabic;$('#arabic-toggle').dispatchEvent(new Event('change'));
+ $('#english-toggle').checked=p.english;$('#english-toggle').dispatchEvent(new Event('change'));
+}
+function currentPreferences(){return {reciter:reciterSelect.value,aspect:$('#aspect-ratio').value,background:$('#background-type').value,style:$('.style-choice.selected')?.dataset.style||'classic',position:$('#text-position').value,arabicSize:Number($('#arabic-size').value),arabicWeight:Number($('#arabic-weight').value),englishSize:Number($('#english-size').value),arabic:$('#arabic-toggle').checked,english:$('#english-toggle').checked}}
+function initPreferences(){const p=readPreferences();setPreferenceForm(p);applyPreferences(p)}
+$('#save-preferences').addEventListener('click',()=>{const p={reciter:$('#pref-reciter').value,aspect:$('#pref-aspect').value,background:$('#pref-background').value,style:$('#pref-style').value,position:$('#pref-position').value,arabicSize:Math.max(24,Math.min(64,Number($('#pref-arabic-size').value)||36)),arabicWeight:Number($('#pref-arabic-weight').value),englishSize:Math.max(10,Math.min(28,Number($('#pref-english-size').value)||12)),arabic:$('#pref-arabic').checked,english:$('#pref-english').checked};try{localStorage.setItem('quranStudioPreferences',JSON.stringify(p));setPreferenceForm(p);applyPreferences(p);$('#preferences-status').textContent='Your defaults have been saved on this device.'}catch(error){$('#preferences-status').textContent='Could not save preferences in this browser.'}});
+$('#reset-preferences').addEventListener('click',()=>{try{localStorage.removeItem('quranStudioPreferences')}catch(error){}setPreferenceForm(DEFAULT_PREFERENCES);applyPreferences(DEFAULT_PREFERENCES);$('#preferences-status').textContent='App defaults restored. Save my defaults if you want to keep these choices.'});
+
+initPreferences();
 const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
 function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}
 function fillReciters(){reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+(r.arabicName?' · '+r.arabicName:'')+'</option>').join('')}
