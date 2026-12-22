@@ -5,7 +5,7 @@ $$('.nav').forEach(n=>n.addEventListener('click',()=>show(n.dataset.view)));
 $('#open-editor').onclick=()=>{$('#studio-view').classList.add('hidden');$('#editor-view').classList.remove('hidden');$('#page-title').textContent='Advanced editor'};
 $('#back-studio').onclick=()=>show('studio');$('#new-project').onclick=()=>show('studio');
 const fileInput=$('#video-file');
-let activeBackgroundFile=null,activeBackgroundId=null,activeBackgroundUrl=null,activeBackgroundImages=[],activeBackgroundFiles=[];
+let activeBackgroundFile=null,activeBackgroundId=null,activeBackgroundUrl=null,activeBackgroundImages=[],activeBackgroundFiles=[],activePreviewImageUrls=[],activePreviewImageIndex=0;
 function updateBackgroundMode(){
  const type=$('#background-type')?.value||'video';
  document.querySelectorAll('.upload-zone[for="video-file"],.footage-library,#selected-video-list,#file-name').forEach(el=>el.style.display=type==='video'?'':'none');
