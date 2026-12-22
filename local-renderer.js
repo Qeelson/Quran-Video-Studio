@@ -7,7 +7,7 @@ window.QuranLocalRenderer = {
   if(!audioTracks?.length)throw new Error('No recitation audio is available for this selection.');
   if(!('MediaRecorder'in window)||!HTMLCanvasElement.prototype.captureStream)throw new Error('This browser does not support on-device video recording. Try the latest Chrome on Android.');
   if(document.fonts?.load)await Promise.all(['400 40px "Amiri"','500 24px "DM Sans"'].map(font=>document.fonts.load(font,'سورة A').catch(()=>{})));
-  if(document.fonts?.load)await Promise.race([document.fonts.load('400 42px "Amiri"','سورة'),new Promise(done=>setTimeout(done,5000))]).catch(error=>console.warn('Surah name font unavailable; using a fallback font.',error));
+  if(document.fonts?.load)await Promise.race([document.fonts.load('400 42px "Amoshref Thulth"','سورة'),new Promise(done=>setTimeout(done,5000))]).catch(error=>console.warn('Surah name font unavailable; using a fallback font.',error));
   const videos=footageFiles.map(()=>{const element=document.createElement('video');element.muted=true;element.playsInline=true;element.loop=true;return element});
   const videoUrls=footageFiles.map(file=>URL.createObjectURL(file));
   await Promise.all(videos.map((video,index)=>new Promise((resolve,reject)=>{
@@ -68,7 +68,7 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
   if(line)lines.push(line);return lines;
  };
  ctx.save();
-   const titleSize=Math.max(14,Math.round((options.surahBannerFontSize||42)*(canvas.width/720)*.8)),bannerHeight=Math.round(titleSize*1.9);const bannerY=options.surahBannerPosition==='bottom'?canvas.height-bannerHeight:0;ctx.save();ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=8*canvas.width/720;ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.direction='rtl';ctx.textAlign='left';ctx.font='400 '+titleSize+'px Amiri, serif';ctx.fillText(options.surahTitle||'',canvas.width*.045,bannerY+bannerHeight/2,canvas.width*.43);ctx.textAlign='right';ctx.fillText(options.reciterName||'',canvas.width*.955,bannerY+bannerHeight/2,canvas.width*.43);ctx.restore();
+   const titleSize=Math.max(14,Math.round((options.surahBannerFontSize||42)*(canvas.width/720))),bannerHeight=Math.round(titleSize*1.9);const bannerY=options.surahBannerPosition==='bottom'?canvas.height-bannerHeight:0;ctx.save();ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=8*canvas.width/720;ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.direction='rtl';ctx.textAlign='left';ctx.font='400 '+titleSize+'px "Amoshref Thulth", Amiri, serif';ctx.fillText(options.surahTitle||'',canvas.width*.045,bannerY+bannerHeight/2,canvas.width*.43);ctx.textAlign='right';ctx.fillText(options.reciterName||'',canvas.width*.955,bannerY+bannerHeight/2,canvas.width*.43);ctx.restore();
    
    if(verse){
     const style=options.subtitleStyle||'classic',scale=Math.min(canvas.width,canvas.height)/360;

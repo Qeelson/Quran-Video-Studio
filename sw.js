@@ -1,5 +1,5 @@
-const CACHE = 'quran-studio-shell-v57';
-const CORE = ['./', './index.html', './styles.css', './app.js', './preview-engine.js', './quran-data.js', './local-store.js', './local-renderer.js', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'quran-studio-shell-v58';
+const CORE = ['./', './index.html', './styles.css', './fonts/amoshref-thulth.ttf', './app.js', './preview-engine.js', './quran-data.js', './local-store.js', './local-renderer.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
 });
