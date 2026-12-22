@@ -25,7 +25,7 @@ async function refreshFootageLibrary(){
 }
 
 $('#image-files').addEventListener('change',async e=>{
- const files=Array.from(e.target.files||[]).filter(f=>/^image\\/(jpeg|png|webp)$/.test(f.type));
+ const files=Array.from(e.target.files||[]).filter(f=>['image/jpeg','image/png','image/webp'].includes(f.type));
  if(files.length>20)setStatus('You can select up to 20 images. The first 20 will be used.',true);
  activeBackgroundImages=files.slice(0,20);
  $('#image-count').textContent=activeBackgroundImages.length+' image'+(activeBackgroundImages.length===1?'':'s')+' selected · repeats automatically for every ayah';
