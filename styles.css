@@ -326,3 +326,14 @@ footer{color:#89958b}
 .footage-item{display:flex;align-items:center;gap:10px;cursor:pointer}.footage-item>input[type=checkbox]{width:17px;height:17px;flex:none;accent-color:#28704a}.footage-item .footage-info{flex:1;min-width:0}.image-library{margin-top:12px}#use-saved-videos,#use-saved-images{width:100%;margin-top:8px;min-height:38px}
 
 .background-mode-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 8px}.background-mode-button{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;padding:12px 10px;border:1px solid var(--line);border-radius:9px;background:#18231c;color:var(--text);text-align:left;cursor:pointer}.background-mode-button>span{font-size:19px;color:#d7b66c}.background-mode-button b{font-size:12px}.background-mode-button small{font-size:10px;color:var(--muted)}.background-mode-button.active{border-color:#d7b66c;background:#263328;box-shadow:inset 0 0 0 1px #d7b66c}.background-mode-button:focus-visible{outline:2px solid #d7b66c;outline-offset:2px}@media(max-width:480px){.background-mode-picker{gap:5px}.background-mode-button{padding:10px 6px}.background-mode-button b{font-size:10px}.background-mode-button small{font-size:9px}}
+
+/* High-contrast defaults controls on the light preferences surface (Android/iOS WebView included). */
+.preferences-panel .preferences-grid select,
+.preferences-panel .preferences-grid input[type="number"]{background:#202d24!important;color:#f4f7f1!important;border:1px solid #647466!important;min-height:48px;opacity:1!important;-webkit-text-fill-color:#f4f7f1!important;color-scheme:dark}
+.preferences-panel .preferences-grid select option{background:#202d24!important;color:#f4f7f1!important}
+.preferences-panel .preferences-grid select:focus,
+.preferences-panel .preferences-grid input[type="number"]:focus{outline:2px solid #c9a66b;outline-offset:2px}
+.preferences-panel .preferences-checks{color:#34513d!important}
+.preferences-panel .preferences-checks label{color:#34513d!important}
+.preferences-panel .preferences-checks input{accent-color:#28704a}
+@media(max-width:760px){.video-canvas[data-ratio="portrait"]{width:min(100%,420px);max-width:100%;aspect-ratio:9/16;max-height:72vh}.video-canvas[data-ratio="landscape"]{aspect-ratio:16/9;width:100%;max-height:55vh}.video-canvas{border-radius:10px}.preferences-panel{padding:16px}.preferences-grid .field-group{min-width:0}}
