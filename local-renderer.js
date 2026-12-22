@@ -39,7 +39,7 @@ window.QuranLocalRenderer = {
     const arabicLines=arabic?wrapText(arabic,arabicFont,maxWidth):[];
     const englishLines=english?wrapText(english,englishFont,maxWidth):[];
     const arabicLineHeight=arabicSize*1.55,englishLineHeight=englishSize*1.45;
-    const ornament=style==='classic',label=style!=='minimal';
+    const ornament=style!=='minimal',label=style!=='minimal';
     const ornamentHeight=ornament?30*scale:0,labelHeight=label?24*scale:0;
     const contentHeight=ornamentHeight+(arabicLines.length?arabicLines.length*arabicLineHeight+gap:0)+(englishLines.length?englishLines.length*englishLineHeight+gap:0)+labelHeight;
     const position=options.subtitlePosition||'Lower centre';
@@ -51,7 +51,7 @@ window.QuranLocalRenderer = {
     if(ornament){ctx.font=(24*scale)+'px serif';ctx.fillStyle='#c9a96b';ctx.fillText('۞',canvas.width/2,top+12*scale);top+=ornamentHeight}
     if(arabicLines.length){ctx.direction='rtl';ctx.font=arabicFont;ctx.fillStyle=options.textColor||'#FFFFFF';arabicLines.forEach((line,i)=>ctx.fillText(line,canvas.width/2,top+arabicLineHeight*(i+.5),maxWidth));top+=arabicLines.length*arabicLineHeight+gap}
     if(englishLines.length){ctx.direction='ltr';ctx.font=englishFont;ctx.fillStyle=options.textColor||'#F1F0E8';englishLines.forEach((line,i)=>ctx.fillText(line,canvas.width/2,top+englishLineHeight*(i+.5),maxWidth));top+=englishLines.length*englishLineHeight+gap}
-    if(label){ctx.direction='ltr';ctx.font='600 '+Math.max(9,Math.round(10*scale))+'px "DM Sans", sans-serif';ctx.fillStyle='#d4c08f';ctx.shadowBlur=0;ctx.fillText((options.surahLabel||'')+' · VERSE '+verse.number,canvas.width/2,top+labelHeight/2,maxWidth)}
+    if(label){ctx.direction='ltr';ctx.font='600 '+Math.max(9,Math.round(10*scale))+'px "DM Sans", sans-serif';ctx.fillStyle='#d4c08f';ctx.shadowBlur=0;ctx.fillText('VERSE '+verse.number+' · '+(options.surahLabel||''),canvas.width/2,top+labelHeight/2,maxWidth)}
     ctx.shadowBlur=0;
    }
    if(total>0)onProgress?.(Math.min(99,Math.max(0,Math.round(Math.max(0,elapsed)/total*100))));raf=requestAnimationFrame(draw);
