@@ -93,8 +93,6 @@ async function toggleContinuous(mode){
 async function startCanvasPreview(){try{await toggleContinuous('preview')}catch(error){stopContinuousPlayback();setStatus(error.message,true)}}
 $('#play-preview').onclick=startCanvasPreview;
 const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
-
-const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
 function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}
 function fillReciters(){reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.audioEditions.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('')}
 async function loadSurahs(){try{const list=await QuranData.surahs();surahSelect.innerHTML=list.map(s=>'<option value="'+s.number+'">'+s.number+' · '+s.englishName+'</option>').join('');await loadVerses();setStatus('Quran text and English translation are connected.')}catch(e){setStatus('Could not load Quran data. Check your connection and try again.',true)}}
