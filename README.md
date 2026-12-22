@@ -1,4 +1,4 @@
-# Quran Video Studio
+# Quran Studio
 
 A web workspace for creating Quran recitation videos with Arabic text, English translation, a reciter library, automatic generation and a detailed manual editor.
 
