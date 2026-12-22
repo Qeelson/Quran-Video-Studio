@@ -67,7 +67,7 @@ jobs:
                   put(MediaStore.Downloads.DISPLAY_NAME, name)
                   put(MediaStore.Downloads.MIME_TYPE, mime)
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Quran Video Studio")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Quran Studio")
                     put(MediaStore.Downloads.IS_PENDING, 1)
                   }
                 }
@@ -106,14 +106,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-build-${{ github.run_number }}
-          name: Quran Video Studio Android build ${{ github.run_number }}
+          name: Quran Studio Android build ${{ github.run_number }}
           files: android/app/build/outputs/apk/debug/app-debug.apk
           make_latest: true
           prerelease: true
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: Quran-Video-Studio-Android-APK
+          name: Quran-Studio-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
