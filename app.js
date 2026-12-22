@@ -153,43 +153,51 @@ function stopVisualPreview(message='Preview stopped'){
  $('#preview-state').textContent=message;
  const video=$('#uploaded-video');if(video)video.pause();
 }
-function setPreviewBackground(index){
+function getPreviewBackgroundSequence(){
  const type=$('#background-type').value;
  const videos=type==='image'?[]:(activeBackgroundFiles.length?activeBackgroundFiles:(activeBackgroundFile?[activeBackgroundFile]:[]));
  const images=type==='video'?[]:activeBackgroundImages;
- const sequence=[...videos.map(file=>({kind:'video',file})),...images.map((file,i)=>({kind:'image',file,index:i}))];
- if(!sequence.length)return;
- const selected=sequence[index%sequence.length],video=$('#uploaded-video'),image=$('#image-preview-layer');
+ return [...videos.map(file=>({kind:'video',file})),...images.map((file,index)=>({kind:'image',file,index}))];
+}
+function setPreviewBackground(index,sequence){
+ const selected=sequence[index%sequence.length],canvas=$('#canvas');
+ let video=$('#uploaded-video'),image=$('#image-preview-layer');
  if(selected.kind==='image'){
-  if(video)video.style.display='none';
-  if(image){if(!activePreviewImageUrls[selected.index])activePreviewImageUrls[selected.index]=URL.createObjectURL(selected.file);image.src=activePreviewImageUrls[selected.index];image.style.display=''}
+  if(video){video.pause();video.style.display='none'}
+  if(!image){image=document.createElement('img');image.id='image-preview-layer';image.alt='Selected background image';image.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';canvas.prepend(image)}
+  if(!activePreviewImageUrls[selected.index])activePreviewImageUrls[selected.index]=URL.createObjectURL(selected.file);
+  image.src=activePreviewImageUrls[selected.index];image.style.display='block';
  }else{
   if(image)image.style.display='none';
-  if(video){const key=selected.file.name+'-'+selected.file.size;if(video.dataset.previewKey!==key){if(activeBackgroundUrl)URL.revokeObjectURL(activeBackgroundUrl);activeBackgroundUrl=URL.createObjectURL(selected.file);video.src=activeBackgroundUrl;video.dataset.previewKey=key;video.load()}video.style.display='';video.currentTime=0;video.play().catch(()=>{})}
+  if(!video){video=document.createElement('video');video.id='uploaded-video';video.muted=true;video.loop=true;video.playsInline=true;video.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';canvas.prepend(video)}
+  const key=selected.file.name+'-'+selected.file.size;
+  if(video.dataset.previewKey!==key){if(activeBackgroundUrl)URL.revokeObjectURL(activeBackgroundUrl);activeBackgroundUrl=URL.createObjectURL(selected.file);video.src=activeBackgroundUrl;video.dataset.previewKey=key;video.load();video.dataset.previewKey=key}
+  video.style.display='block';video.currentTime=0;video.play().catch(error=>{$('#preview-state').textContent='Video preview could not play. Try an MP4 or WebM file.'});
  }
+ const empty=$('.canvas-empty');if(empty)empty.style.display='none';
 }
 function startVisualPreview(){
  if(visualPreviewRunning){stopVisualPreview('Preview stopped. Make changes and preview again.');return}
- const type=$('#background-type').value;
- const videos=type==='image'?[]:(activeBackgroundFiles.length?activeBackgroundFiles:(activeBackgroundFile?[activeBackgroundFile]:[]));
- const images=type==='video'?[]:activeBackgroundImages;
- if(!videos.length&&!images.length){setStatus('Choose or reuse background media before previewing.',true);return}
+ const sequence=getPreviewBackgroundSequence();
+ if(!sequence.length){setStatus('Choose or reuse background media before previewing.',true);return}
  if(!currentVerses.length){setStatus('Wait for the selected Surah to load before previewing.',true);return}
  const range=getVerseSelection(),verses=currentVerses.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);
  if(!verses.length){setStatus('Select at least one ayah to preview.',true);return}
  stopContinuousPlayback();
- visualPreviewRunning=true;visualPreviewIndex=0;let tick=0;
+ activePreviewImageUrls.forEach(url=>URL.revokeObjectURL(url));activePreviewImageUrls=[];
+ visualPreviewRunning=true;let tick=0;
+ const totalFrames=Math.max(verses.length,sequence.length);
  const showFrame=()=>{
   const verse=verses[tick%verses.length],verseIndex=currentVerses.findIndex(v=>v.numberInSurah===verse.numberInSurah);
   if(verseIndex>=0)renderVerse(verseIndex);
-  setPreviewBackground(tick);
-  $('#preview-clock').textContent=clock(tick*4)+' / '+clock(verses.length*4);
-  $('#preview-state').textContent='Visual preview · Ayah '+verse.numberInSurah+' of '+range.end;
+  setPreviewBackground(tick,sequence);
+  $('#preview-clock').textContent=clock(tick*4)+' / '+clock(totalFrames*4);
+  $('#preview-state').textContent='Visual preview · Ayah '+verse.numberInSurah+' of '+range.end+' · Background '+((tick%sequence.length)+1)+' of '+sequence.length;
   tick++;
  };
  showFrame();
  visualPreviewTimer=setInterval(()=>{
-  if(tick>=verses.length){stopVisualPreview('Preview complete. Adjust settings and preview again.');return}
+  if(tick>=totalFrames){stopVisualPreview('Preview complete. Adjust settings and preview again.');return}
   showFrame();
  },4000);
  $('#play-preview').textContent='■ Stop preview';
