@@ -74,7 +74,7 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
     const style=options.subtitleStyle||'classic',scale=Math.min(canvas.width,canvas.height)/360;
     const arabic=options.showArabic?verse.arabic:'',english=options.showEnglish?verse.english:'';
     const classic=style==='classic',minimal=style==='minimal',cinematic=style==='cinematic';
-    const maxWidth=canvas.width*(minimal?.8:.86),gap=(minimal?8:14)*scale,maxHeight=canvas.height-bannerHeight*2,ornament=classic?26*scale:0;
+    const maxWidth=canvas.width*(minimal?.8:.86),gap=(minimal?8:14)*scale,maxHeight=canvas.height-bannerHeight*2,ornament=classic?40*scale:0;
     const custom=options.textColor&&options.textColor.toLowerCase()!=='#ffffff'?options.textColor:null;
     let fit=1,arabicFont,englishFont,arabicLines,englishLines,arabicLineHeight,englishLineHeight,contentHeight;
     // Very long verses shrink until they fit on screen.
@@ -95,11 +95,11 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
     if(cinematic){const from=Math.max(0,top-90*scale),fade=ctx.createLinearGradient(0,from,0,canvas.height);fade.addColorStop(0,'rgba(0,0,0,0)');fade.addColorStop(.4,'rgba(0,0,0,.62)');fade.addColorStop(1,'rgba(0,0,0,.92)');ctx.fillStyle=fade;ctx.fillRect(0,from,canvas.width,canvas.height-from)}
     ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.shadowColor=cinematic?'rgba(255,190,90,.75)':'rgba(0,0,0,.85)';ctx.shadowBlur=(cinematic?16:minimal?3:8)*scale;
-    if(classic){rule(top+ornament*.35);top+=ornament}
+    if(classic){rule(top+6*scale);top+=ornament}
     if(arabicLines.length){ctx.direction='rtl';ctx.font=arabicFont;ctx.fillStyle=custom||(cinematic?'#ffe9bd':'#ffffff');arabicLines.forEach((line,i)=>ctx.fillText(line,middle,top+arabicLineHeight*(i+.5),maxWidth));top+=arabicLines.length*arabicLineHeight+gap}
     ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=(minimal?3:6)*scale;
     if(englishLines.length){ctx.direction='ltr';ctx.font=englishFont;ctx.fillStyle=custom||(classic?'#f3e3bb':'#f4f2ea');if(minimal)ctx.globalAlpha=.85;englishLines.forEach((line,i)=>ctx.fillText(line,middle,top+englishLineHeight*(i+.5),maxWidth));ctx.globalAlpha=1;top+=englishLines.length*englishLineHeight+gap}
-    if(classic)rule(top+ornament*.3);
+    if(classic)rule(top+8*scale);
     ctx.shadowBlur=0;
    }
  ctx.restore();
