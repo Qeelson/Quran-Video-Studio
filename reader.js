@@ -471,8 +471,7 @@
   }
   function go(view) {
     if (view === 'listen') {
-      if (mode === 'listen' && surah) { show('reader'); applyReaderSettings(); select(current, true); }
-      else { show('listen'); renderListenReciters(); }
+      show('listen'); renderListenReciters();
     } else if (view === 'listen-surahs' || (view === 'quran' && mode === 'listen' && surah)) {
       show('listen'); renderListenSurahs(listenSelectedReciter || reciterId());
     } else show(view);
@@ -481,7 +480,7 @@
     if (kind === 'studio') return show('studio');
     const place = profile()[kind];
     if (kind === 'read') pause();
-    if (kind === 'listen' && wantPlay && surah === place.surah) return go('listen');
+    if (kind === 'listen' && wantPlay && surah === place.surah) return show('reader');
     open(place.surah, place.ayah, kind === 'listen' ? 'listen' : 'read');
   }
 
@@ -557,10 +556,18 @@
   $('#player-prev').onclick = () => step(-1);
   $('#player-next').onclick = () => step(1);
   $('#player-repeat').onclick = e => { repeat = !repeat; e.currentTarget.setAttribute('aria-pressed', String(repeat)); requeue(); };
-  $('#listen-reciter').addEventListener('change', e => {
-    const playing = wantPlay;
-    save({ reciter: e.target.value });
+  $('#listen-reciter').addEventListener('change', async e => {
+    const selected = e.target.value, playing = wantPlay;
+    save({ reciter: selected });
     silence(); buffers.clear(); tracksKey = ''; pendingSeek = 0;
+    try {
+      const available = await QuranData.surahsForReciter(selected);
+      if (!available.some(item => Number(item.number) === surah)) {
+        listenSelectedReciter = selected;
+        show('listen'); renderListenSurahs(selected);
+        return;
+      }
+    } catch (error) { status('Could not verify this reciter’s Surah coverage.'); }
     select(current, false);
     if (playing) play(current);
   });
