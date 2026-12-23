@@ -126,10 +126,173 @@ jobs:
             @Override
             public void onCreate(Bundle savedInstanceState) {
               registerPlugin(DownloadsPlugin.class);
+              registerPlugin(QuranPlaybackPlugin.class);
               super.onCreate(savedInstanceState);
             }
           }
+          cat > android/app/src/main/java/com/qeelson/quranvideostudio/QuranPlaybackPlugin.java <<'JAVA'
+          package com.qeelson.quranvideostudio;
+
+          import android.Manifest;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.content.pm.PackageManager;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.JSObject;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.PermissionState;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          import com.getcapacitor.annotation.Permission;
+          import com.getcapacitor.annotation.PermissionCallback;
+
+          @CapacitorPlugin(name = "QuranPlayback", permissions = {
+            @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS })
+          })
+          public class QuranPlaybackPlugin extends Plugin {
+            private BroadcastReceiver controls;
+            @Override public void load() {
+              controls = new BroadcastReceiver() {
+                @Override public void onReceive(Context context, Intent intent) {
+                  notifyListeners(intent.getAction().endsWith(".PLAY") ? "play" : "pause", new JSObject());
+                }
+              };
+              IntentFilter filter = new IntentFilter();
+              filter.addAction("com.qeelson.quranvideostudio.PLAY");
+              filter.addAction("com.qeelson.quranvideostudio.PAUSE");
+              ContextCompat.registerReceiver(getContext(), controls, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+            }
+            @PluginMethod public void requestNotificationPermission(PluginCall call) {
+              if (getPermissionState("notifications") == PermissionState.GRANTED) {
+                JSObject result = new JSObject(); result.put("granted", true); call.resolve(result);
+              } else requestPermissionForAlias("notifications", call, "notificationPermissionResult");
+            }
+            @PermissionCallback private void notificationPermissionResult(PluginCall call) {
+              JSObject result = new JSObject();
+              result.put("granted", getPermissionState("notifications") == PermissionState.GRANTED);
+              call.resolve(result);
+            }
+            @PluginMethod public void start(PluginCall call) { send(call, "START"); }
+            @PluginMethod public void update(PluginCall call) { send(call, "UPDATE"); }
+            @PluginMethod public void stop(PluginCall call) {
+              Intent intent = new Intent(getContext(), QuranPlaybackService.class).setAction("STOP");
+              getContext().startService(intent); call.resolve();
+            }
+            private void send(PluginCall call, String action) {
+              Intent intent = new Intent(getContext(), QuranPlaybackService.class).setAction(action);
+              intent.putExtra("title", call.getString("title", "Quran recitation"));
+              intent.putExtra("artist", call.getString("artist", "Quran Studio"));
+              intent.putExtra("playing", call.getBoolean("playing", true));
+              ContextCompat.startForegroundService(getContext(), intent);
+              call.resolve();
+            }
+            @Override protected void handleOnDestroy() {
+              if (controls != null) try { getContext().unregisterReceiver(controls); } catch (Exception ignored) {}
+            }
+          }
           JAVA
+          cat > android/app/src/main/java/com/qeelson/quranvideostudio/QuranPlaybackService.java <<'JAVA'
+          package com.qeelson.quranvideostudio;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.os.Build;
+          import android.os.IBinder;
+          import androidx.core.app.NotificationCompat;
+          import androidx.media.session.MediaButtonReceiver;
+          import android.support.v4.media.MediaMetadataCompat;
+          import android.support.v4.media.session.MediaSessionCompat;
+          import android.support.v4.media.session.PlaybackStateCompat;
+
+          public class QuranPlaybackService extends Service {
+            private static final String CHANNEL = "quran_recitation";
+            private static final int NOTIFICATION = 7412;
+            private MediaSessionCompat session;
+            private String title = "Quran recitation", artist = "Quran Studio";
+            private boolean playing = true;
+            @Override public void onCreate() {
+              super.onCreate();
+              if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel channel = new NotificationChannel(CHANNEL, "Quran playback", NotificationManager.IMPORTANCE_LOW);
+                channel.setDescription("Controls for Quran recitation playing in the background");
+                getSystemService(NotificationManager.class).createNotificationChannel(channel);
+              }
+              session = new MediaSessionCompat(this, "QuranStudioPlayback");
+              session.setCallback(new MediaSessionCompat.Callback() {
+                @Override public void onPlay() { sendControl("PLAY"); }
+                @Override public void onPause() { sendControl("PAUSE"); }
+                @Override public void onSkipToNext() { sendControl("PLAY"); }
+                @Override public void onSkipToPrevious() { sendControl("PLAY"); }
+              });
+              session.setActive(true);
+            }
+            private void sendControl(String action) {
+              Intent event = new Intent("com.qeelson.quranvideostudio." + action).setPackage(getPackageName());
+              sendBroadcast(event);
+            }
+            @Override public int onStartCommand(Intent intent, int flags, int startId) {
+              if (intent == null) return START_NOT_STICKY;
+              String action = intent.getAction();
+              if ("STOP".equals(action)) {
+                if (session != null) { session.setActive(false); session.release(); session = null; }
+                stopForeground(true); stopSelf(); return START_NOT_STICKY;
+              }
+              if ("PLAY".equals(action) || "PAUSE".equals(action)) {
+                sendControl(action); return START_STICKY;
+              }
+              title = intent.getStringExtra("title") == null ? title : intent.getStringExtra("title");
+              artist = intent.getStringExtra("artist") == null ? artist : intent.getStringExtra("artist");
+              playing = intent.getBooleanExtra("playing", playing);
+              session.setMetadata(new MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
+                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, "Quran Studio").build());
+              long state = playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED;
+              session.setPlaybackState(new PlaybackStateCompat.Builder().setActions(
+                PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE |
+                PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_SKIP_TO_NEXT |
+                PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS).setState(state, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1f).build());
+              startForeground(NOTIFICATION, buildNotification());
+              return START_STICKY;
+            }
+            private PendingIntent action(String action, int request) {
+              Intent intent = new Intent(this, QuranPlaybackService.class).setAction(action);
+              return PendingIntent.getService(this, request, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+            }
+            private Notification buildNotification() {
+              NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(title).setContentText(artist)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(playing)
+                .setOnlyAlertOnce(true).setShowWhen(false)
+                .addAction(new NotificationCompat.Action(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+                  playing ? "Pause" : "Play", action(playing ? "PAUSE" : "PLAY", 1)))
+                .setStyle(new androidx.media.app.NotificationCompat.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0));
+              return builder.build();
+            }
+            @Override public IBinder onBind(Intent intent) { return null; }
+            @Override public void onDestroy() { if (session != null) { session.setActive(false); session.release(); } super.onDestroy(); }
+          }
+          JAVA
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("android/app/src/main/AndroidManifest.xml")
+          s=p.read_text()
+          s=s.replace('<application', '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\\n    <application', 1)
+          s=s.replace('</application>', '<service android:name=".QuranPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\\n    </application>')
+          p.write_text(s)
+          p=Path("android/app/build.gradle")
+          s=p.read_text()
+          s += '\\ndependencies { implementation "androidx.media:media:1.7.0" }\\n'
+          p.write_text(s)
+          PY
       - name: Sync Android app
         run: npx cap sync android
       - name: Build debug APK
