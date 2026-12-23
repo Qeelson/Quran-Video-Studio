@@ -38,7 +38,8 @@
       .map(item=>[normalizeReciterName(item.name),{query:item.name,aliases:[normalizeReciterName(item.name)]}])
     ).values()];
     const checked=new Set();
-    await Promise.all(targets.map(async target=>{
+    let targetIndex=0;
+    const inspectTarget=async target=>{
       try{
         const searchResponse=await fetch(MP3QURAN_API+'/reciters?q='+encodeURIComponent(target.query)+'&locale=en',{cache:'force-cache',signal:AbortSignal.timeout?.(12000)});
         if(!searchResponse.ok)return;
@@ -80,6 +81,13 @@
           });
         }
       }catch(error){console.warn('Could not inspect MP3Quran recitations for '+target.query,error)}
+    };
+    // Keep requests gentle on the public catalogue and avoid a burst of 80+ calls.
+    await Promise.all(Array.from({length:Math.min(4,targets.length)},async()=>{
+      while(targetIndex<targets.length){
+        const target=targets[targetIndex++];
+        await inspectTarget(target);
+      }
     }));
     const byId=new Map(availableReciters.map(item=>[item.id,item]));
     const identities=new Set(availableReciters.map(item=>normalizeReciterName(item.name)));
