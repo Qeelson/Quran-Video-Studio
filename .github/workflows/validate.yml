@@ -23,6 +23,7 @@ jobs:
           node --check reader.js
           node --check preview-engine.js
           node --check azkar-data.js
+          node --check hisnul-muslim-data.js
           node --check azkar.js
           node --check azkar-studio.js
           node --check server/index.js
