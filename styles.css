@@ -392,3 +392,6 @@ body:not([data-view=quranvideo]) #export-top{display:none}
 
 /* Hisnul Muslim chapter separators */
 .azkar-chapter-heading{margin:26px 0 12px;padding:12px 15px;border:1px solid var(--border,#d9dfd8);border-radius:12px;background:rgba(34,91,62,.08);color:var(--text,#20352a);font-size:1rem;line-height:1.5;text-transform:capitalize}
+
+/* Azkar video chapter-aware selection and labels */
+.azkar-video-selection-summary{padding:10px 12px;margin:8px 0 10px;border-radius:9px;background:#f0f5ef;color:#31543d;font-size:12px;line-height:1.6}.azkar-video-chapter{font-family:Amiri,serif;font-size:clamp(11px,1.5vw,18px);line-height:1.5;color:#f1d99f;text-align:center;text-transform:capitalize}.azkar-video-repeat{display:block;color:#f1d99f;font-size:11px;line-height:1.5}.azkar-video-entry-option small{overflow-wrap:anywhere}
