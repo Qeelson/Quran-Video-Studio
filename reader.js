@@ -270,7 +270,7 @@
   async function play(index, time = 0) {
     if (!verses.length) return;
     mode = 'listen'; applyReaderSettings();
-    prepareNativePlayback();
+    await prepareNativePlayback();
     silence();
     // Must happen during the tap, or phones keep the sound blocked.
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
@@ -323,11 +323,12 @@
     if (wantPlay) fill();
   }
   function setMediaSession() {
-    if (!('mediaSession' in navigator) || !verses[current]) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(surah) + ' · ' + label(verses[current].numberInSurah), artist: reciterName(), album: 'Quran Studio' });
-    const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
-    set('play', toggle); set('pause', pause); set('nexttrack', () => step(1)); set('previoustrack', () => step(-1));
-    updateNativePlayback(wantPlay);
+    if (!verses[current]) return;
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(surah) + ' · ' + label(verses[current].numberInSurah), artist: reciterName(), album: 'Quran Studio' });
+      const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
+      set('play', toggle); set('pause', pause); set('nexttrack', () => step(1)); set('previoustrack', () => step(-1));
+    }
   }
   function toggle() {
     if (wantPlay) return pause();
