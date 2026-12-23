@@ -53,6 +53,7 @@
     mode = newMode || mode;
     number = Number(number) || 1;
     show('reader');
+    $('#riwayah-mushaf-fallback')?.classList.add('hidden');
     applyReaderSettings();
     const token = ++loading;
     const selectedTextEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported:' + reciterId();
@@ -69,15 +70,33 @@
         if (QuranData.hasBismillah(number)) verses = [{ numberInSurah: 0, ...QuranData.BISMILLAH }, ...verses];
       } catch (e) {
         if (token !== loading) return;
-        if (e.code === 'UNSUPPORTED_RIWAYAH_TEXT' && e.mushafUrl) {
-          $('#verses').innerHTML = '<div class="reader-note riwayah-mushaf-fallback"><b>Printed Mushaf view required</b><p>This riwayah does not yet have a verified digital text in our text collection. We will not display Hafs text in its place. Open the scanned Mushaf for Khalaf ʿan Hamzah below. It is a separate 604-page document and is not yet synchronised page-by-page with audio.</p><a class="primary" href="' + esc(e.mushafUrl) + '" target="_blank" rel="noopener">Open Khalaf ʿan Hamzah Mushaf (PDF)</a><p class="hint">Source: Wikimedia Commons scan, identified as the Khalaf ʿan Hamzah Mushaf. Check the printed copy with a qualified teacher for study and recitation.</p><button class="secondary" id="retry-surah">Try digital text again</button></div>';
-        } else if (e.code === 'UNSUPPORTED_RIWAYAH_TEXT') {
-          $('#verses').innerHTML = '<div class="reader-note riwayah-mushaf-fallback"><b>No verified digital text for this riwayah yet</b><p>Hafs text is not substituted. Please use a printed Mushaf that matches the selected riwayah. We will add a digital edition only when a suitable source is verified.</p><button class="secondary" id="retry-surah">Try again</button></div>';
+        if (e.code === 'UNSUPPORTED_RIWAYAH_TEXT') {
+          const fallback = $('#riwayah-mushaf-fallback');
+          if (fallback) {
+            fallback.classList.remove('hidden');
+            fallback.innerHTML = '<div class="riwayah-mushaf-fallback"><b>Printed Mushaf view required</b><p>This riwayah has no verified digital text in our collection. Hafs text is not substituted. The player can still use timed audio when available; the list below shows verse numbers only, not Arabic text.</p>' +
+              (e.mushafUrl ? '<a class="primary" href="' + esc(e.mushafUrl) + '" target="_blank" rel="noopener">Open scanned Khalaf ʿan Hamzah Mushaf (PDF)</a><p class="hint">Wikimedia Commons scan · 604 pages. It is not synchronised page-by-page with the audio; verify recitation with a qualified teacher.</p>' : '<p class="hint">Please use a printed Mushaf that matches this riwayah.</p>') +
+              '<button class="secondary" id="retry-surah">Retry</button></div>';
+          }
+          try {
+            const audioOnly = await QuranData.recitation(number, reciterId());
+            if (token !== loading) return;
+            surah = number; loadedTextEdition = selectedTextEdition;
+            verses = [
+              ...(audioOnly.bismillah ? [{numberInSurah:0,arabic:'',english:'',audioOnly:true}] : []),
+              ...(audioOnly.ayahs || []).map(track => ({numberInSurah:Number(track.numberInSurah),arabic:'',english:'',audioOnly:true}))
+            ];
+            if (!verses.length) throw new Error('No timed audio segments are available for this Surah.');
+          } catch (audioError) {
+            $('#verses').innerHTML = '<p class="reader-note">This recitation does not have usable timed audio segments for this Surah. The printed Mushaf link remains available above.</p>';
+            $('#retry-surah')?.addEventListener('click', () => open(number, ayah));
+            return;
+          }
         } else {
           $('#verses').innerHTML = '<p class="reader-note">Could not load the selected riwayah text. Check your connection and try again. <button class="secondary" id="retry-surah">Try again</button></p>';
+          $('#retry-surah')?.addEventListener('click', () => open(number, ayah));
+          return;
         }
-        $('#retry-surah').onclick = () => open(number, ayah);
-        return;
       }
       renderVerses();
     }
@@ -90,6 +109,14 @@
   }
 
   function renderVerses() {
+    if (loadedTextEdition.startsWith('unsupported:')) {
+      $('#verses').innerHTML = verses.map((v, i) => {
+        if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools"><button type="button" data-act="play" aria-label="Play the opening basmalah">▶</button></div><p class="reader-note">Opening basmalah audio segment · follow the printed Mushaf above.</p></article>';
+        return '<article class="verse" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span><button type="button" data-act="play" aria-label="Play verse ' + v.numberInSurah + '">▶</button></div><p class="reader-note">Verse ' + v.numberInSurah + ' · follow the printed Mushaf above for the Arabic text and reading signs.</p></article>';
+      }).join('') + (surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '');
+      $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1, 'listen'));
+      return;
+    }
     const marks = profile().bookmarks;
     $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
     $('#surah-jump').value = surah;
