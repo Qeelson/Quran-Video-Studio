@@ -59,7 +59,7 @@
           <div class="reader-row reader-options"><button type="button" class="secondary" id="text-smaller" aria-label="Smaller Arabic text">A−</button><button type="button" class="secondary" id="text-larger" aria-label="Larger Arabic text">A+</button><label><input type="checkbox" id="toggle-translation" checked> Translation</label><label class="listen-only"><input type="checkbox" id="toggle-verses" checked> Show verses</label></div>
         </div>
         <div class="now-playing"><svg><use href="#i-listen"/></svg><p dir="rtl" id="now-arabic"></p><h2 id="now-title"></h2><p id="now-detail"></p></div><p class="hint riwayah-text-note" id="riwayah-text-note">Arabic text and its reading signs follow the selected riwayah where a verified text edition is available.</p>
-        <div id="verses"></div>
+        <div id="riwayah-mushaf-fallback" class="hidden"></div><div id="verses"></div>
         <div class="player">
           <div class="player-info"><b id="player-title"></b><select id="listen-reciter" aria-label="Reciter"></select></div>
           <div class="player-buttons"><button type="button" id="player-prev" aria-label="Previous verse">⏮</button><button type="button" id="player-play" aria-label="Play">▶</button><button type="button" id="player-next" aria-label="Next verse">⏭</button><button type="button" id="player-repeat" aria-pressed="false" aria-label="Repeat this verse">🔁</button></div>
