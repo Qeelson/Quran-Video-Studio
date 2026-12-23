@@ -386,3 +386,5 @@ footer{color:#89958b}
 #azkar-video-download .render-download{display:inline-flex;margin-top:12px}
 @media(max-width:1050px){.azkar-video-grid{grid-template-columns:1fr 1fr}.azkar-video-preview-panel{grid-column:1/-1;grid-row:1}.azkar-video-canvas{max-width:680px;margin:auto}}
 @media(max-width:650px){.studio-category-grid{grid-template-columns:1fr}.studio-category-card{min-height:200px;padding:20px}.azkar-video-grid{grid-template-columns:1fr}.azkar-video-preview-panel{grid-column:auto;grid-row:auto}.azkar-video-canvas{min-height:180px}}
+
+body:not([data-view=quranvideo]) #export-top{display:none}
