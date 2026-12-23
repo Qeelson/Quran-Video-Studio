@@ -118,12 +118,12 @@
       $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1, mode));
       return;
     }
-    const marks = profile().bookmarks;
+    const marks = profile().bookmarks, currentTextEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported';
     $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
     $('#surah-jump').value = surah;
     $('#verses').innerHTML = verses.map((v, i) => {
       if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools"><button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button></div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p><p class="verse-english">' + esc(v.english) + '</p></article>';
-      const marked = marks.some(m => m.surah === surah && m.ayah === v.numberInSurah);
+      const marked = marks.some(m => m.surah === surah && m.ayah === v.numberInSurah && (m.textEdition || 'hafs') === currentTextEdition);
       return '<article class="verse" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span>' +
         '<button type="button" data-act="play" aria-label="Play from verse ' + v.numberInSurah + '">▶</button>' +
         '<button type="button" data-act="mark" aria-pressed="' + marked + '" aria-label="Bookmark verse ' + v.numberInSurah + '">' + (marked ? '★' : '☆') + '</button></div>' +
@@ -157,7 +157,7 @@
   function remember(time = pendingSeek) {
     const v = verses[current];
     if (!v) return;
-    const place = { surah, ayah: v.numberInSurah, at: Date.now() };
+    const place = { surah, ayah: v.numberInSurah, at: Date.now(), textEdition: QuranData.textEditionForReciter(reciterId()) || 'unsupported', reciterId: reciterId() };
     if (mode === 'listen') save({ listen: { ...place, time }, last: 'listen' });
     else save({ read: place, last: 'read' });
   }
@@ -470,7 +470,7 @@
     if (document.activeElement !== $('#profile-name')) $('#profile-name').value = p.name || '';
     $('#profile-photo').innerHTML = p.photo ? '<img src="' + esc(p.photo) + '" alt="">' : '<svg><use href="#i-profile"/></svg>';
     $('#home-greeting').textContent = p.name ? 'Assalamu alaikum, ' + p.name : 'Assalamu alaikum';
-    $('#bookmark-list').innerHTML = p.bookmarks.map(m => '<button type="button" class="continue-card" data-surah="' + m.surah + '" data-ayah="' + m.ayah + '"><span class="verse-number">★</span><span><b>' + esc(nameOf(m.surah)) + '</b><small>Verse ' + m.ayah + '</small></span><i>→</i></button>').join('') ||
+    $('#bookmark-list').innerHTML = p.bookmarks.map(m => '<button type="button" class="continue-card" data-surah="' + m.surah + '" data-ayah="' + m.ayah + '" data-text-edition="' + esc(m.textEdition || 'hafs') + '" data-reciter-id="' + esc(m.reciterId || '') + '"><span class="verse-number">★</span><span><b>' + esc(nameOf(m.surah)) + '</b><small>Verse ' + m.ayah + ' · ' + esc(m.textEdition || 'hafs') + '</small></span><i>→</i></button>').join('') ||
       '<p class="reader-note">Tap ☆ beside a verse to keep it here.</p>';
   }
   async function refresh() {
@@ -530,7 +530,14 @@
     if (kind === 'studio') return show('studio');
     const place = profile()[kind];
     if (kind === 'read') pause();
-    if (kind === 'listen' && wantPlay && surah === place.surah) return show('reader');
+    const savedEdition = place.textEdition || 'hafs';
+    const matchingReciter = QuranData.availableReciters.find(r => r.id === place.reciterId) ||
+      QuranData.availableReciters.find(r => (QuranData.textEditionForReciter(r.id) || 'unsupported') === savedEdition);
+    if (matchingReciter && (QuranData.textEditionForReciter(reciterId()) || 'unsupported') !== savedEdition) {
+      save({ reciter: matchingReciter.id });
+      $('#listen-reciter').value = matchingReciter.id;
+    }
+    if (kind === 'listen' && wantPlay && surah === place.surah && (QuranData.textEditionForReciter(reciterId()) || 'unsupported') === savedEdition) return show('reader');
     open(place.surah, place.ayah, kind === 'listen' ? 'listen' : 'read');
   }
 
@@ -582,7 +589,14 @@
     if (!t) return;
     if (t.dataset.go) return go(t.dataset.go);
     if (t.dataset.continue) return resume(t.dataset.continue);
-    if (t.dataset.surah) return open(t.dataset.surah, Number(t.dataset.ayah) || 0, t.dataset.ayah ? 'read' : (mode === 'listen' && wantPlay ? 'listen' : 'read'));
+    if (t.dataset.surah) {
+      if (t.dataset.textEdition) {
+        const matching = QuranData.availableReciters.find(r => r.id === t.dataset.reciterId) ||
+          QuranData.availableReciters.find(r => (QuranData.textEditionForReciter(r.id) || 'unsupported') === t.dataset.textEdition);
+        if (matching) { save({ reciter: matching.id }); $('#listen-reciter').value = matching.id; }
+      }
+      return open(t.dataset.surah, Number(t.dataset.ayah) || 0, t.dataset.ayah ? 'read' : (mode === 'listen' && wantPlay ? 'listen' : 'read'));
+    }
     if (t.dataset.mode) {
       if (t.dataset.mode === 'read') pause();
       mode = t.dataset.mode; applyReaderSettings(); select(current, true); remember(mode === 'listen' ? 0 : undefined); return;
@@ -590,9 +604,10 @@
     const index = Number(t.closest('.verse').dataset.index);
     if (t.dataset.act === 'play') return play(verses[index].numberInSurah === 1 && verses[0].numberInSurah === 0 ? 0 : index);
     const ayah = verses[index].numberInSurah, marks = profile().bookmarks;
-    const without = marks.filter(m => !(m.surah === surah && m.ayah === ayah));
+    const textEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported';
+    const without = marks.filter(m => !(m.surah === surah && m.ayah === ayah && (m.textEdition || 'hafs') === textEdition));
     const added = without.length === marks.length;
-    save({ bookmarks: added ? [{ surah, ayah }, ...without] : without });
+    save({ bookmarks: added ? [{ surah, ayah, textEdition, reciterId: reciterId() }, ...without] : without });
     t.textContent = added ? '★' : '☆'; t.setAttribute('aria-pressed', String(added));
   });
   $('#surah-search').addEventListener('input', renderList);
