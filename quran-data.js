@@ -19,6 +19,12 @@
   const bundledReciters=[{"id":"abdul-basit-murattal","name":"Abdul Basit Abdul Samad (Murattal)","arabicName":"عبد الباسط عبد الصمد (مرتل)"},{"id":"abdul-basit-mujawwad","name":"Abdul Basit Abdul Samad (Mujawwad)","arabicName":"عبد الباسط عبد الصمد (مجود)"},{"id":"husary","name":"Mahmoud Khalil Al-Hussary","arabicName":"محمود خليل الحصري"},{"id":"husary-mujawwad","name":"Mahmoud Khalil Al-Hussary (Mujawwad)","arabicName":"محمود خليل الحصري (مجود)"},{"id":"minshawy-murattal","name":"Mohamed Siddiq Al-Minshawi (Murattal)","arabicName":"محمد صديق المنشاوي (مرتل)"},{"id":"minshawy-mujawwad","name":"Mohamed Siddiq Al-Minshawi (Mujawwad)","arabicName":"محمد صديق المنشاوي (مجود)"},{"id":"ghamadi","name":"Saad Al-Ghamdi","arabicName":"سعد الغامدي"},{"id":"maher-almuaiqly","name":"Maher Al-Muaiqly","arabicName":"ماهر المعيقلي"},{"id":"muhammad-ayyoub","name":"Muhammad Ayyub","arabicName":"محمد أيوب"},{"id":"abu-bakr-shatri","name":"Abu Bakr Al-Shatri","arabicName":"أبو بكر الشاطري"},{"id":"hani-rifai","name":"Hani Ar-Rifai","arabicName":"هاني الرفاعي"},{"id":"ahmed-al-ajamy","name":"Ahmed ibn Ali al-Ajamy","arabicName":"أحمد بن علي العجمي"},{"id":"nasser-alqatami","name":"Nasser Al-Qatami","arabicName":"ناصر القطامي"},{"id":"mohammad-tablaway","name":"Mohammad al-Tablaway","arabicName":"محمد الطبلاوي"},{"id":"salaah-bukhatir","name":"Salaah AbdulRahman Bukhatir","arabicName":"صلاح عبد الرحمن بخاطر"},{"id":"muhsin-al-qasim","name":"Muhsin Al-Qasim","arabicName":"محسن القاسم"},{"id":"abdullaah-al-juhaynee","name":"Abdullaah Awwaad Al-Juhaynee","arabicName":"عبد الله عواد الجهني"},{"id":"salah-al-budair","name":"Salah Al-Budair","arabicName":"صلاح البدير"},{"id":"abdullah-matroud","name":"Abdullah Matroud","arabicName":"عبد الله مطرود"},{"id":"ahmed-neana","name":"Ahmed Neana","arabicName":"أحمد نعينع"},{"id":"muhammad-abdulkareem","name":"Muhammad Abdul Kareem","arabicName":"محمد عبد الكريم"},{"id":"khalefa-al-tunaiji","name":"Khalefa Al-Tunaiji","arabicName":"خليفة الطنيجي"},{"id":"mahmoud-al-banna","name":"Mahmoud Ali Al-Banna","arabicName":"محمود علي البنا"},{"id":"khaalid-al-qahtaanee","name":"Khaalid Abdullaah Al-Qahtaanee","arabicName":"خالد عبد الله القحطاني"},{"id":"yasser-ad-dussary","name":"Yasser Ad-Dussary","arabicName":"ياسر الدوسري"},{"id":"ali-hajjaj-alsuesy","name":"Ali Hajjaj Al-Suesy","arabicName":"علي حجاج السويسي"},{"id":"sahl-yassin","name":"Sahl Yassin","arabicName":"سهل ياسين"},{"id":"aziz-alili","name":"Aziz Alili","arabicName":"عزيز عليلي"},{"id":"yaser-salamah","name":"Yaser Salamah","arabicName":"ياسر سلامة"},{"id":"akram-alalaqimy","name":"Akram Al-Alaqimy","arabicName":"أكرم العلاقمي"},{"id":"ali-jaber","name":"Ali Jaber","arabicName":"علي جابر"},{"id":"fares-abbad","name":"Fares Abbad","arabicName":"فارس عباد"},{"id":"ayman-sowaid","name":"Ayman Sowaid","arabicName":"أيمن سويد"},{"id":"ibrahim-akhdar","name":"Ibrahim Al-Akhdar","arabicName":"إبراهيم الأخضر"},{"id":"parhizgar","name":"Shahriar Parhizgar","arabicName":"شهریار پرهیزگار"},{"id":"saood-ash-shuraym","name":"Saud Al-Shuraim","arabicName":"سعود الشريم"},{"id":"abdullah-basfar","name":"Abdullah Basfar","arabicName":"عبد الله بصفر"},{"id":"hudhaify","name":"Ali Al-Hudhaify","arabicName":"علي الحذيفي"},{"id":"muhammad-jibreel","name":"Muhammad Jibreel","arabicName":"محمد جبريل"},{"id":"karim-mansoori","name":"Karim Mansoori","arabicName":"كريم منصوري"},{"id":"mustafa-ismail","name":"Mustafa Ismail","arabicName":"مصطفى إسماعيل"},{"id":"warsh-abdul-basit","name":"Abdul Basit (Warsh)","arabicName":"عبد الباسط (ورش)"},{"id":"warsh-ibrahim-aldosary","name":"Ibrahim Al-Dosary (Warsh)","arabicName":"إبراهيم الدوسري (ورش)"},{"id":"warsh-yassin-al-jazaery","name":"Yassin Al-Jazaery (Warsh)","arabicName":"ياسين الجزائري (ورش)"},{"id":"mishary-alafasy","name":"Mishary Rashid Alafasy","arabicName":"مشاري بن راشد العفاسي","source":"everyayah","folder":"Alafasy_128kbps"},{"id":"everyayah-sudais","name":"Abdul Rahman Al-Sudais","arabicName":"عبد الرحمن السديس","source":"everyayah","folder":"Abdurrahmaan_As-Sudais_192kbps"}];
   let availableReciters=bundledReciters.slice();
   const MP3QURAN_API='https://api.mp3quran.net/v4';
+  const riwayahTextEditions={
+    hafs_an_asim:'hafs',warsh_an_nafi:'warsh',qalun_an_nafi:'qalun',
+    duri_an_abu_amr:'duri',susi_an_abu_amr:'susi',
+    shubah_an_asim:'shubah',bazzi_an_ibn_kathir:'bazzi'
+  };
+  const KHALAF_MUSHAF_URL='https://upload.wikimedia.org/wikipedia/commons/d/d9/%D8%A7%D9%84%D9%85%D8%B5%D8%AD%D9%81_%D8%A8%D8%B1%D9%88%D8%A7%D9%8A%D8%A9_%D8%AE%D9%84%D9%81_%D8%B9%D9%86_%D8%AD%D9%85%D8%B2%D8%A9.pdf';
   const riwayahNames={
     hafs_an_asim:'Hafs an Asim',warsh_an_nafi:'Warsh an Nafi',qalun_an_nafi:'Qalun an Nafi',
     qalun_an_nafi_min_tariq_abi_nashit:'Qalun an Nafi (Abi Nashit)',
@@ -64,19 +70,21 @@
         if(allRiwayahs.length<=2)return;
         for(const recitation of recitations){
           if(!recitation.code||!recitation.has_ayah_timings)continue;
-          const uncommonRiwayahs=[...new Set((recitation.riwayahs||[])
-            .map(item=>String(item.code||'').toLowerCase())
-            .filter(code=>code&&code!=='hafs_an_asim')
-            .map(code=>riwayahNames[code]||code.replace(/_/g,' '))
+          const riwayahCodes=[...new Set((recitation.riwayahs||[])
+            .map(item=>String(item.code||'').toLowerCase()).filter(Boolean)
           )];
+          const uncommonRiwayahs=riwayahCodes.filter(code=>code!=='hafs_an_asim')
+            .map(code=>riwayahNames[code]||code.replace(/_/g,' '));
           if(!uncommonRiwayahs.length)continue;
           const riwayah=uncommonRiwayahs.join(' + ');
           const latinName=reciter.name_latin||reciter.name;
+          const textEdition=riwayahCodes.length===1?(riwayahTextEditions[riwayahCodes[0]]||null):null;
           additions.push({
             id:'mp3quran:'+recitation.code,
             name:latinName+' ['+riwayah+']',
             arabicName:(reciter.name||'')+' ['+riwayah+']',
-            source:'mp3quran',recitationCode:recitation.code,
+            source:'mp3quran',recitationCode:recitation.code,riwayahCodes,textEdition,
+            mushafUrl:riwayahCodes.includes('khalaf_an_hamzah')?KHALAF_MUSHAF_URL:null,
             coverageSurahs:Array.isArray(recitation.coverage?.surahs)?recitation.coverage.surahs:null
           });
         }
@@ -153,16 +161,63 @@
     if(words.length<5||words.slice(0,4).map(skeleton).join(' ')!=='بسم الله الرحمن الرحيم')return list;
     return [{...list[0],arabic:words.slice(4).join(' ')},...list.slice(1)];
   }
-  async function verses(surahNumber){
-    const [arabic,english]=await Promise.all([
-      get('/surah/'+surahNumber),
-      get('/surah/'+surahNumber+'/'+ENGLISH_EDITION)
-    ]);
-    return splitBismillah(arabic.ayahs.map((ayah,index)=>({
-      number:ayah.number,numberInSurah:ayah.numberInSurah,
-      arabic:ayah.text,english:english.ayahs[index]?.text||'',
-      juz:ayah.juz,page:ayah.page
-    })),surahNumber);
+  function textEditionForReciter(editionId){
+    const edition=availableReciters.find(item=>item.id===String(editionId));
+    if(!edition)return 'hafs';
+    if(edition.source==='mp3quran'){
+      if(edition.textEdition)return edition.textEdition;
+      if(edition.riwayahCodes?.length===1&&edition.riwayahCodes[0]==='hafs_an_asim')return 'hafs';
+      return null;
+    }
+    const name=String(edition.name||'').toLowerCase();
+    if(/\\bwarsh\\b/.test(name))return 'warsh';
+    if(/\\bqalun\\b/.test(name))return 'qalun';
+    if(/\\bshubah\\b/.test(name))return 'shubah';
+    return 'hafs';
+  }
+  function mushafUrlForReciter(editionId){
+    const edition=availableReciters.find(item=>item.id===String(editionId));
+    return edition?.mushafUrl||(edition?.riwayahCodes||[]).includes('khalaf_an_hamzah')?KHALAF_MUSHAF_URL:null;
+  }
+  function parseHafsRefs(value){
+    const text=String(value||'').trim();
+    const match=text.match(/^(\\d+):(\\d+)(?:-(?:(\\d+):)?(\\d+))?$/);
+    if(!match)return [];
+    const surah=Number(match[1]),start=Number(match[2]),endSurah=Number(match[3]||match[1]),end=Number(match[4]||match[2]);
+    if(surah!==endSurah||end<start||end-start>4)return [];
+    return Array.from({length:end-start+1},(_,i)=>({surah,ayah:start+i}));
+  }
+  async function verses(surahNumber,editionId){
+    const textEdition=textEditionForReciter(editionId);
+    if(!textEdition){
+      const error=new Error('A verified digital Arabic text for this riwayah is not available in our current text collection. We will not substitute Hafs text.');
+      error.code='UNSUPPORTED_RIWAYAH_TEXT';
+      error.mushafUrl=mushafUrlForReciter(editionId);
+      throw error;
+    }
+    const url='https://text.quran.ws/download?edition='+encodeURIComponent(textEdition)+
+      '&format=json&surah='+encodeURIComponent(String(surahNumber))+
+      '&fields=surah,ayah,hafs&markers=none&waqf=1&sajdah=1&division=1&sah=1&raised_dot=1&header=0';
+    const response=await fetch(url,{cache:'force-cache',signal:AbortSignal.timeout?.(30000)});
+    if(!response.ok)throw new Error('Could not load the verified '+textEdition+' Quran text ('+response.status+').');
+    const payload=await response.json();
+    if(!Array.isArray(payload.ayahs)||!payload.ayahs.length)throw new Error('The '+textEdition+' text source returned no verses for this Surah.');
+    const refsByRow=payload.ayahs.map(row=>parseHafsRefs(row.hafs));
+    const needed=[...new Set(refsByRow.flat().map(ref=>ref.surah))];
+    const translations=new Map();
+    await Promise.all(needed.map(async number=>{
+      const data=await get('/surah/'+number+'/'+ENGLISH_EDITION);
+      translations.set(number,data.ayahs||[]);
+    }));
+    return payload.ayahs.map((row,index)=>{
+      const refs=refsByRow[index];
+      const english=refs.map(ref=>translations.get(ref.surah)?.find(item=>Number(item.numberInSurah)===ref.ayah)?.text||'').filter(Boolean).join(' ');
+      return {
+        number:Number(row.ayah),numberInSurah:Number(row.ayah),
+        arabic:String(row.text||''),english:english||(Number(row.ayah)===0?BISMILLAH.english:''),
+        textEdition,juz:null,page:null
+      };
+    });
   }
   async function recitation(surahNumber,editionId){
     const edition=availableReciters.find(item=>item.id===String(editionId))||audioEditions.find(item=>item.id===String(editionId));
@@ -243,5 +298,5 @@
     const bismillah=hasBismillah(surahNumber)?{number:1,numberInSurah:0,audioUrl:'https://the-quran-project.github.io/Quran-Audio/Data/'+edition.id+'/1_1.mp3',audioSecondary:[]}:null;
     return {edition,surahNumber,ayahs,bismillah};
   }
-  window.QuranData={surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION};
+  window.QuranData={surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
 })();
