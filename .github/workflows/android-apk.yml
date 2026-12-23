@@ -204,7 +204,7 @@ jobs:
           import android.app.Service;
           import android.content.Intent;
           import android.os.Build;
-          import android.os.IBinder;
+          import android.os.IBinder;\n          import android.os.PowerManager;
           import androidx.core.app.NotificationCompat;
           import androidx.media.session.MediaButtonReceiver;
           import android.support.v4.media.MediaMetadataCompat;
@@ -216,7 +216,7 @@ jobs:
             private static final int NOTIFICATION = 7412;
             private MediaSessionCompat session;
             private String title = "Quran recitation", artist = "Quran Studio";
-            private boolean playing = true;
+            private boolean playing = true;\n            private PowerManager.WakeLock wakeLock;
             @Override public void onCreate() {
               super.onCreate();
               if (Build.VERSION.SDK_INT >= 26) {
@@ -241,7 +241,7 @@ jobs:
               if (intent == null) return START_NOT_STICKY;
               String action = intent.getAction();
               if ("STOP".equals(action)) {
-                if (session != null) { session.setActive(false); session.release(); session = null; }
+                if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();\n                if (session != null) { session.setActive(false); session.release(); session = null; }
                 stopForeground(true); stopSelf(); return START_NOT_STICKY;
               }
               if ("PLAY".equals(action) || "PAUSE".equals(action)) {
@@ -249,7 +249,7 @@ jobs:
               }
               title = intent.getStringExtra("title") == null ? title : intent.getStringExtra("title");
               artist = intent.getStringExtra("artist") == null ? artist : intent.getStringExtra("artist");
-              playing = intent.getBooleanExtra("playing", playing);
+              playing = intent.getBooleanExtra("playing", playing);\n              PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);\n              if (playing) { if (wakeLock == null) wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QuranStudio:Recitation"); if (!wakeLock.isHeld()) wakeLock.acquire(); }\n              else if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
               session.setMetadata(new MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
@@ -278,19 +278,19 @@ jobs:
               return builder.build();
             }
             @Override public IBinder onBind(Intent intent) { return null; }
-            @Override public void onDestroy() { if (session != null) { session.setActive(false); session.release(); } super.onDestroy(); }
+            @Override public void onDestroy() { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); if (session != null) { session.setActive(false); session.release(); } super.onDestroy(); }
           }
           JAVA
           python3 - <<'PY'
           from pathlib import Path
           p=Path("android/app/src/main/AndroidManifest.xml")
           s=p.read_text()
-          s=s.replace('<application', '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\\n    <application', 1)
-          s=s.replace('</application>', '<service android:name=".QuranPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\\n    </application>')
+          s=s.replace('<application', '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <application', 1)
+          s=s.replace('</application>', '<service android:name=".QuranPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>')
           p.write_text(s)
           p=Path("android/app/build.gradle")
           s=p.read_text()
-          s += '\\ndependencies { implementation "androidx.media:media:1.7.0" }\\n'
+          s += '\ndependencies { implementation "androidx.media:media:1.7.0" }\n'
           p.write_text(s)
           PY
       - name: Sync Android app
