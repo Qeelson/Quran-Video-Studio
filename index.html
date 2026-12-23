@@ -44,6 +44,15 @@
         <input id="surah-search" type="search" placeholder="Search Surah by name or number…" aria-label="Search Surah">
         <div id="surah-list" class="surah-list"></div>
       </section>
+      <section id="listen-view" class="hidden">
+        <div class="listen-intro"><span class="eyebrow">QURAN AUDIO LIBRARY</span><h2>Choose a reciter</h2><p>Select a reciter first. You will then see the Surahs available in that recitation.</p></div>
+        <div id="listen-reciter-grid" class="listen-reciter-grid"><p class="reader-note">Loading reciters…</p></div>
+        <div id="listen-surah-panel" class="hidden">
+          <div class="listen-list-heading"><button type="button" class="secondary" id="listen-back-reciters">← All reciters</button><div><span class="eyebrow">SELECTED RECITER</span><h3 id="listen-selected-name"></h3><p id="listen-availability-note"></p></div></div>
+          <input id="listen-surah-search" type="search" placeholder="Search available Surahs…" aria-label="Search available Surahs">
+          <div id="listen-surah-list" class="surah-list"></div>
+        </div>
+      </section>
       <section id="reader-view" class="hidden" data-mode="read">
         <div class="reader-bar">
           <div class="reader-row"><button type="button" class="secondary" data-go="quran" aria-label="Back to Surah list">←</button><select id="surah-jump" aria-label="Surah"></select><div class="segmented"><button type="button" data-mode="read">Read</button><button type="button" data-mode="listen">Listen</button></div></div>
