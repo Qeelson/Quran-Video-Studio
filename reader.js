@@ -122,15 +122,18 @@
       return;
     }
     const marks = profile().bookmarks, currentTextEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported';
+    const readingLayout = profile().readingLayout === 'mushaf' ? 'mushaf' : 'translation';
     $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
     $('#surah-jump').value = surah;
     $('#verses').innerHTML = verses.map((v, i) => {
-      if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button>') + '</div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p><p class="verse-english">' + esc(v.english) + '</p></article>';
+      if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button>') + '</div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p>' + (readingLayout === 'translation' ? '<p class="verse-english">' + esc(v.english) + '</p>' : '') + '</article>';
       const marked = marks.some(m => m.surah === surah && m.ayah === v.numberInSurah && (m.textEdition || 'hafs') === currentTextEdition);
-      return '<article class="verse" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span>' +
+      return '<article class="verse" data-index="' + i + '">' +
+        (readingLayout === 'translation' ? '<div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span>' +
         '<button type="button" data-act="play" aria-label="Play from verse ' + v.numberInSurah + '">▶</button>' +
-        '<button type="button" data-act="mark" aria-pressed="' + marked + '" aria-label="Bookmark verse ' + v.numberInSurah + '">' + (marked ? '★' : '☆') + '</button></div>' +
-        '<p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p><p class="verse-english">' + esc(v.english) + '</p></article>';
+        '<button type="button" data-act="mark" aria-pressed="' + marked + '" aria-label="Bookmark verse ' + v.numberInSurah + '">' + (marked ? '★' : '☆') + '</button></div>' : '') +
+        '<p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + (readingLayout === 'mushaf' ? ' <span class="mushaf-ayah-marker" aria-label="Ayah ' + v.numberInSurah + '">۝' + v.numberInSurah + '</span>' : '') + '</p>' +
+        (readingLayout === 'translation' ? '<p class="verse-english">' + esc(v.english) + '</p>' : '') + '</article>';
     }).join('') + (surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '');
     $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1));
   }
@@ -414,7 +417,10 @@
     document.body.dataset.textEdition = textEdition;
     view.style.setProperty('--quran-riwayah-font', '"Quran ' + textEdition + '", Amiri, serif');
     view.dataset.mode = mode;
-    view.dataset.translation = p.translation === false ? 'off' : 'on';
+    const readingLayout = p.readingLayout === 'mushaf' ? 'mushaf' : 'translation';
+    view.dataset.readingLayout = readingLayout;
+    view.dataset.translation = readingLayout === 'translation' ? 'on' : 'off';
+    document.querySelectorAll('[data-reading-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.readingLayout === readingLayout)));
     view.dataset.verses = mode === 'listen' && p.showVerses === false ? 'off' : 'on';
     view.style.setProperty('--reading-size', (p.textSize || 30) + 'px');
     $('#toggle-translation').checked = p.translation !== false;
@@ -556,7 +562,7 @@
     $('#app-reciter').value = reciterId();
     $('#app-textsize').value = p.textSize || 30;
     $('#app-textsize-out').textContent = $('#app-textsize').value;
-    $('#app-translation').checked = p.translation !== false;
+    $('#app-translation').checked = p.readingLayout ? p.readingLayout === 'translation' : p.translation !== false;
     $('#app-verses').checked = p.showVerses !== false;
     $('#app-autonext').checked = p.autoNext !== false;
   }
@@ -568,7 +574,7 @@
     stop(); $('#listen-reciter').value = e.target.value; changed({ reciter: e.target.value }, 'Reciter');
   });
   $('#app-textsize').addEventListener('input', e => changed({ textSize: Number(e.target.value) }, 'Text size'));
-  $('#app-translation').addEventListener('change', e => changed({ translation: e.target.checked }, 'Translation'));
+  $('#app-translation').addEventListener('change', e => changed({ translation: e.target.checked, readingLayout: e.target.checked ? 'translation' : 'mushaf' }, 'Reading layout'));
   $('#app-verses').addEventListener('change', e => changed({ showVerses: e.target.checked }, 'Show verses'));
   $('#app-autonext').addEventListener('change', e => changed({ autoNext: e.target.checked }, 'Next Surah'));
   $('#clear-history').onclick = () => {
@@ -620,7 +626,14 @@
   });
   $('#surah-search').addEventListener('input', renderList);
   $('#surah-jump').addEventListener('change', e => open(e.target.value, 1));
-  $('#toggle-translation').addEventListener('change', e => { save({ translation: e.target.checked }); applyReaderSettings(); });
+  document.querySelectorAll('[data-reading-layout]').forEach(button => button.addEventListener('click', () => {
+    const readingLayout = button.dataset.readingLayout === 'mushaf' ? 'mushaf' : 'translation';
+    save({ readingLayout });
+    applyReaderSettings();
+    if (loadedTextEdition.startsWith('unsupported:')) renderVerses();
+    else renderVerses();
+    select(current, false);
+  }));
   $('#toggle-verses').addEventListener('change', e => { save({ showVerses: e.target.checked }); applyReaderSettings(); if (e.target.checked) select(current, true); });
   const resize = by => { save({ textSize: Math.max(22, Math.min(56, (profile().textSize || 30) + by)) }); applyReaderSettings(); };
   $('#text-smaller').onclick = () => resize(-3);
