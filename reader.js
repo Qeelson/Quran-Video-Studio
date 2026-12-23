@@ -115,7 +115,7 @@
       $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
       $('#surah-jump').value = surah;
       $('#verses').innerHTML = verses.map((v, i) => {
-        if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools"><button type="button" data-act="play" aria-label="Play the opening basmalah">▶</button></div><p class="reader-note">Opening basmalah audio segment · follow the printed Mushaf above.</p></article>';
+        if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play the opening basmalah">▶</button>') + '</div><p class="reader-note">' + (v.audioOnly === false ? 'The opening basmalah is included in the first ayah audio segment.' : 'Opening basmalah audio segment.') + ' Follow the printed Mushaf above.</p></article>';
         return '<article class="verse" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span><button type="button" data-act="play" aria-label="Play verse ' + v.numberInSurah + '">▶</button></div><p class="reader-note">Verse ' + v.numberInSurah + ' · follow the printed Mushaf above for the Arabic text and reading signs.</p></article>';
       }).join('') + (surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '');
       $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1, mode));
