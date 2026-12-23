@@ -358,3 +358,4 @@ footer{color:#89958b}
 .video-canvas[data-ratio="portrait"]{aspect-ratio:9/16!important;width:min(100%,45vh)!important}
 #saved-toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:100;max-width:88vw;background:#1f4032;color:#fff;border:1px solid #c9a96b;border-radius:999px;padding:10px 18px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
 #saved-toast.visible{opacity:1}
+.preferences-grid .pref-names{grid-column:1/-1}

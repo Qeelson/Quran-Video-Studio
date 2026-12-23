@@ -192,7 +192,7 @@ $('#play-preview').onclick=()=>startCanvasPreview();
 
 const DEFAULT_PREFERENCES={reciter:'',aspect:'landscape',style:'classic',position:'80',surahBannerPosition:'top',surahBannerFontSize:42,arabicSize:36,arabicWeight:400,englishSize:12,arabic:true,english:true};
 function readPreferences(){try{return {...DEFAULT_PREFERENCES,...JSON.parse(localStorage.getItem('quranStudioPreferences')||'{}')}}catch(error){return {...DEFAULT_PREFERENCES}}}
-function setPreferenceForm(p){$('#pref-reciter').value=p.reciter;$('#pref-aspect').value=p.aspect;$('#pref-style').value=p.style;$('#pref-position').value=String(p.position);$('#pref-surah-banner-position').value=p.surahBannerPosition||'top';$('#pref-surah-banner-size').value=p.surahBannerFontSize||42;$('#pref-arabic-size').value=p.arabicSize;$('#pref-arabic-weight').value=String(p.arabicWeight);$('#pref-english-size').value=p.englishSize;$('#pref-arabic').checked=p.arabic;$('#pref-english').checked=p.english}
+function setPreferenceForm(p){$('#pref-reciter').value=p.reciter;$('#pref-aspect').value=p.aspect;$('#pref-style').value=p.style;$('#pref-position').value=String(p.position);$('#pref-surah-banner-position').value=p.surahBannerPosition||'top';$('#pref-surah-banner-size').value=p.surahBannerFontSize||42;$('#pref-surah-banner-size-out').textContent=$('#pref-surah-banner-size').value;$('#pref-arabic-size').value=p.arabicSize;$('#pref-arabic-weight').value=String(p.arabicWeight);$('#pref-english-size').value=p.englishSize;$('#pref-arabic').checked=p.arabic;$('#pref-english').checked=p.english}
 function applyPreferences(p){applyingPreferences=true;$('#text-color').value=p.textColor||'#ffffff';syncBannerControls(p);
  if(p.reciter&&Array.from(reciterSelect.options).some(o=>o.value===p.reciter))reciterSelect.value=p.reciter;
  $('#aspect-ratio').value=p.aspect;$('#aspect-ratio').dispatchEvent(new Event('change'));
@@ -382,6 +382,7 @@ function remember(changes,message){if(applyingPreferences)return;const p={...rea
 const on=(selector,type,handler)=>$$(selector).forEach(el=>el.addEventListener(type,()=>handler(el)));
 on('#reciter','change',el=>{if(el.value)remember({reciter:el.value},'Reciter')});
 on('#banner-size','input',el=>remember({surahBannerFontSize:Number(el.value)},'Name size '+el.value));
+on('#pref-surah-banner-size','input',el=>remember({surahBannerFontSize:Number(el.value)},'Name size '+el.value));
 on('#banner-position','change',el=>remember({surahBannerPosition:el.value},'Names at the '+el.value));
 on('#arabic-size','input',el=>remember({arabicSize:Number(el.value)},'Arabic size '+el.value));
 on('#arabic-weight','input',el=>remember({arabicWeight:Number(el.value)},'Arabic weight '+el.value));
@@ -392,5 +393,5 @@ on('#aspect-ratio','change',el=>remember({aspect:el.value},el.value==='portrait'
 on('.style-choice','click',el=>remember({style:el.dataset.style},el.textContent.trim()+' style'));
 on('#arabic-toggle','change',el=>remember({arabic:el.checked},'Arabic text '+(el.checked?'on':'off')));
 on('#english-toggle','change',el=>remember({english:el.checked},'English translation '+(el.checked?'on':'off')));
-$('#settings-view').addEventListener('change',e=>showSaved('\u2713 '+(e.target.closest('label')?.textContent.trim()||document.querySelector('label[for="'+e.target.id+'"]')?.textContent||'Default')+' \u00b7 saved'));
+$('#settings-view').addEventListener('change',e=>showSaved('\u2713 '+(e.target.closest('label')?.textContent.trim()||document.querySelector('label[for="'+e.target.id+'"]')?.firstChild?.textContent.trim()||'Default')+' \u00b7 saved'));
 initPreferences();
