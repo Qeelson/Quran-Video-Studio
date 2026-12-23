@@ -175,7 +175,7 @@
     if(name.includes('duri'))return 'duri';
     if(name.includes('susi'))return 'susi';
     if(name.includes('bazzi'))return 'bazzi';
-    if(['khalaf','qunbul','hisham','ibndhakwan','rawh','ruways'].some(key=>name.includes(key))||/\\[[^\\]]+\\]/.test(rawName))return null;
+    if(['khalaf','qunbul','hisham','ibndhakwan','rawh','ruways'].some(key=>name.includes(key))||/\[[^\]]+\]/.test(rawName))return null;
     return 'hafs';
   }
   function mushafUrlForReciter(editionId){
