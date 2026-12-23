@@ -55,20 +55,25 @@
     show('reader');
     applyReaderSettings();
     const token = ++loading;
-    if (number !== surah) {
+    const selectedTextEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported:' + reciterId();
+    if (number !== surah || loadedTextEdition !== selectedTextEdition) {
       stop();
-      surah = 0; verses = [];
-      $('#verses').innerHTML = '<p class="reader-note">Loading verses…</p>';
+      surah = 0; verses = []; loadedTextEdition = '';
+      $('#verses').innerHTML = '<p class="reader-note">Loading the selected riwayah text…</p>';
       try {
         await surahs();
-        const list = await cached('surah-' + number, () => QuranData.verses(number));
+        const list = await cached('surah-' + selectedTextEdition + '-' + number, () => QuranData.verses(number, reciterId()));
         if (token !== loading) return;
-        surah = number; verses = QuranData.splitBismillah(list, number);
+        surah = number; loadedTextEdition = selectedTextEdition; verses = QuranData.splitBismillah(list, number);
         // The Bismillah stands on its own as "verse 0".
         if (QuranData.hasBismillah(number)) verses = [{ numberInSurah: 0, ...QuranData.BISMILLAH }, ...verses];
       } catch (e) {
         if (token !== loading) return;
-        $('#verses').innerHTML = '<p class="reader-note">Could not load this Surah. Check your internet connection. <button class="secondary" id="retry-surah">Try again</button></p>';
+        if (e.code === 'UNSUPPORTED_RIWAYAH_TEXT' && e.mushafUrl) {
+          $('#verses').innerHTML = '<div class="reader-note riwayah-mushaf-fallback"><b>Printed Mushaf view required</b><p>This riwayah does not yet have a verified digital text in our text collection. We will not display Hafs text in its place. Open the scanned Mushaf for Khalaf ʿan Hamzah below. It is a separate 604-page document and is not yet synchronised page-by-page with audio.</p><a class="primary" href="' + esc(e.mushafUrl) + '" target="_blank" rel="noopener">Open Khalaf ʿan Hamzah Mushaf (PDF)</a><p class="hint">Source: Wikimedia Commons scan, identified as the Khalaf ʿan Hamzah Mushaf. Check the printed copy with a qualified teacher for study and recitation.</p><button class="secondary" id="retry-surah">Try digital text again</button></div>';
+        } else {
+          $('#verses').innerHTML = '<p class="reader-note">Could not load the selected riwayah text. Check your connection and try again. <button class="secondary" id="retry-surah">Try again</button></p>';
+        }
         $('#retry-surah').onclick = () => open(number, ayah);
         return;
       }
@@ -569,8 +574,9 @@
         return;
       }
     } catch (error) { status('Could not verify this reciter’s Surah coverage.'); }
-    select(current, false);
-    if (playing) play(current);
+    const targetAyah = verses[current]?.numberInSurah || 1;
+    await open(surah, targetAyah, mode);
+    if (playing && verses.length) play(current);
   });
   $('#profile-name').addEventListener('input', e => { save({ name: e.target.value.trim().slice(0, 40) }); renderProfile(); });
   $('#profile-file').addEventListener('change', e => {
