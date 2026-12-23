@@ -29,6 +29,8 @@
   const info = n => surahList.find(s => Number(s.number) === Number(n));
   const nameOf = n => info(n)?.englishName || 'Surah ' + n;
 
+  const label = ayah => ayah ? 'Verse ' + ayah : 'Bismillah';
+
   /* ---------- reader state ---------- */
   let surah = 0, verses = [], mode = 'read', current = 0, loading = 0;
   let tracks = [], tracksKey = '', wantPlay = false, repeat = false, lastSaved = 0, pendingSeek = 0;
@@ -60,7 +62,9 @@
         await surahs();
         const list = await cached('surah-' + number, () => QuranData.verses(number));
         if (token !== loading) return;
-        surah = number; verses = list;
+        surah = number; verses = QuranData.splitBismillah(list, number);
+        // The Bismillah stands on its own as "verse 0".
+        if (QuranData.hasBismillah(number)) verses = [{ numberInSurah: 0, ...QuranData.BISMILLAH }, ...verses];
       } catch (e) {
         if (token !== loading) return;
         $('#verses').innerHTML = '<p class="reader-note">Could not load this Surah. Check your internet connection. <button class="secondary" id="retry-surah">Try again</button></p>';
@@ -71,7 +75,8 @@
     }
     const saved = profile()[mode === 'listen' ? 'listen' : 'read'];
     const target = ayah || (saved && saved.surah === surah ? saved.ayah : 1);
-    select(Math.max(0, verses.findIndex(v => v.numberInSurah === target)), true);
+    // Starting at verse 1 starts with the Bismillah.
+    select(target <= 1 ? 0 : Math.max(0, verses.findIndex(v => v.numberInSurah === target)), true);
     pendingSeek = mode === 'listen' && profile().listen?.surah === surah && profile().listen?.ayah === verses[current]?.numberInSurah ? profile().listen.time || 0 : 0;
     remember();
   }
@@ -81,6 +86,7 @@
     $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
     $('#surah-jump').value = surah;
     $('#verses').innerHTML = verses.map((v, i) => {
+      if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools"><button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button></div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p><p class="verse-english">' + esc(v.english) + '</p></article>';
       const marked = marks.some(m => m.surah === surah && m.ayah === v.numberInSurah);
       return '<article class="verse" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span>' +
         '<button type="button" data-act="play" aria-label="Play from verse ' + v.numberInSurah + '">▶</button>' +
@@ -97,8 +103,8 @@
     if (!v) return;
     $('#now-arabic').textContent = info(surah)?.name || '';
     $('#now-title').textContent = nameOf(surah);
-    $('#now-detail').textContent = 'Verse ' + v.numberInSurah + ' of ' + verses.length + ' · ' + reciterName();
-    $('#player-title').textContent = nameOf(surah) + ' · Verse ' + v.numberInSurah;
+    $('#now-detail').textContent = (v.numberInSurah ? 'Verse ' + v.numberInSurah + ' of ' + verses[verses.length - 1].numberInSurah : 'Bismillah') + ' · ' + reciterName();
+    $('#player-title').textContent = nameOf(surah) + ' · ' + label(v.numberInSurah);
     if (scroll) requestAnimationFrame(() => {
       if (current === 0) { $('.main').scrollTop = 0; window.scrollTo(0, 0); }
       else document.querySelector('.verse.active')?.scrollIntoView({ block: mode === 'read' ? 'start' : 'center' });
@@ -250,7 +256,7 @@
       if (tracksKey !== key) {
         const result = await QuranData.recitation(surah, reciterId());
         if (mine !== run) return;
-        tracks = result.ayahs; tracksKey = key; buffers.clear();
+        tracks = result.bismillah ? [result.bismillah, ...result.ayahs] : result.ayahs; tracksKey = key; buffers.clear();
       }
       const batch = [];
       for (let i = current; batch.length < FIRST_BATCH && i < verses.length; i++) { batch.push(i); if (repeat) break; }
@@ -292,7 +298,7 @@
   }
   function setMediaSession() {
     if (!('mediaSession' in navigator) || !verses[current]) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(surah) + ' · Verse ' + verses[current].numberInSurah, artist: reciterName(), album: 'Quran Studio' });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(surah) + ' · ' + label(verses[current].numberInSurah), artist: reciterName(), album: 'Quran Studio' });
     const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
     set('play', toggle); set('pause', pause); set('nexttrack', () => step(1)); set('previoustrack', () => step(-1));
   }
@@ -363,8 +369,8 @@
   }
   function continueCards() {
     const p = profile(), studio = studioSession(), cards = [];
-    if (p.read) cards.push({ go: 'read', icon: 'quran', title: 'Continue reading', text: nameOf(p.read.surah) + ' · Verse ' + p.read.ayah, at: p.read.at });
-    if (p.listen) cards.push({ go: 'listen', icon: 'listen', title: 'Continue listening', text: nameOf(p.listen.surah) + ' · Verse ' + p.listen.ayah, at: p.listen.at });
+    if (p.read) cards.push({ go: 'read', icon: 'quran', title: 'Continue reading', text: nameOf(p.read.surah) + ' · ' + label(p.read.ayah), at: p.read.at });
+    if (p.listen) cards.push({ go: 'listen', icon: 'listen', title: 'Continue listening', text: nameOf(p.listen.surah) + ' · ' + label(p.listen.ayah), at: p.listen.at });
     if (studio) cards.push({ go: 'studio', icon: 'studio', title: 'Continue your video', text: nameOf(studio.surah) + ' · from verse ' + studio.start + (Number(studio.end) ? ' to ' + studio.end : ''), at: studio.at });
     return cards.sort((a, b) => b.at - a.at).map(c => '<button type="button" class="continue-card" data-continue="' + c.go + '"><svg><use href="#i-' + c.icon + '"/></svg><span><b>' + c.title + '</b><small>' + esc(c.text) + '</small></span><i>→</i></button>').join('');
   }
@@ -446,7 +452,7 @@
       mode = t.dataset.mode; applyReaderSettings(); select(current, true); remember(mode === 'listen' ? 0 : undefined); return;
     }
     const index = Number(t.closest('.verse').dataset.index);
-    if (t.dataset.act === 'play') return play(index);
+    if (t.dataset.act === 'play') return play(verses[index].numberInSurah === 1 && verses[0].numberInSurah === 0 ? 0 : index);
     const ayah = verses[index].numberInSurah, marks = profile().bookmarks;
     const without = marks.filter(m => !(m.surah === surah && m.ayah === ayah));
     const added = without.length === marks.length;

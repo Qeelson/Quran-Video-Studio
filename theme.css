@@ -85,6 +85,8 @@ body[data-view=quran] .topbar,body[data-view=profile] .topbar,body[data-view=app
 #reader-view[data-translation=off] .verse-english{display:none}
 #reader-view[data-mode=read] .listen-only,#reader-view[data-mode=read] .player,#reader-view[data-mode=read] [data-act=play],#reader-view[data-mode=read] .now-playing,#reader-view[data-verses=on] .now-playing,#reader-view[data-verses=off] #verses{display:none}
 .next-surah{display:block;margin:18px auto}
+.verse.bismillah{text-align:center}
+.verse.bismillah .verse-arabic{text-align:center;color:var(--gold)}
 .now-playing{text-align:center;padding:36px 16px;margin:16px 0;border:1px solid var(--line);border-radius:18px;background:radial-gradient(circle at 50% 0,#1a4a33,#0a1d15 70%)}
 .now-playing svg{width:56px;height:56px;color:var(--gold)}
 .now-playing #now-arabic{font:40px 'Amiri',serif;color:var(--gold);margin:14px 0 0}

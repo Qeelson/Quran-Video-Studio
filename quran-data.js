@@ -45,16 +45,28 @@
     return payload.data;
   }
   async function surahs(){return get('/surah');}
+  // Every Surah except At-Tawbah (9) opens with the Bismillah. In Al-Fatihah it is
+  // verse 1; elsewhere it is shown and recited on its own before verse 1.
+  const BISMILLAH={arabic:'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ',english:'In the name of Allah, the Entirely Merciful, the Especially Merciful.'};
+  const hasBismillah=surahNumber=>Number(surahNumber)!==1&&Number(surahNumber)!==9;
+  const skeleton=word=>word.normalize('NFD').replace(/[\p{M}\u0640\uFEFF]/gu,'').replace(/ٱ/g,'ا').replace(/[یى]/g,'ي');
+  // The source text puts the Bismillah in front of verse 1; take it off, leaving every letter of the verse as it is.
+  function splitBismillah(list,surahNumber){
+    if(!hasBismillah(surahNumber)||!list.length)return list;
+    const words=list[0].arabic.trim().split(/\s+/);
+    if(words.length<5||words.slice(0,4).map(skeleton).join(' ')!=='بسم الله الرحمن الرحيم')return list;
+    return [{...list[0],arabic:words.slice(4).join(' ')},...list.slice(1)];
+  }
   async function verses(surahNumber){
     const [arabic,english]=await Promise.all([
       get('/surah/'+surahNumber),
       get('/surah/'+surahNumber+'/'+ENGLISH_EDITION)
     ]);
-    return arabic.ayahs.map((ayah,index)=>({
+    return splitBismillah(arabic.ayahs.map((ayah,index)=>({
       number:ayah.number,numberInSurah:ayah.numberInSurah,
       arabic:ayah.text,english:english.ayahs[index]?.text||'',
       juz:ayah.juz,page:ayah.page
-    }));
+    })),surahNumber);
   }
   async function recitation(surahNumber,editionId){
     const edition=availableReciters.find(item=>item.id===String(editionId))||audioEditions.find(item=>item.id===String(editionId));
@@ -67,7 +79,8 @@
         audioSecondary:[]
       }));
       if(!ayahs.length)throw new Error('No verses are available for this Surah.');
-      return {edition,surahNumber,ayahs};
+      const bismillah=hasBismillah(surahNumber)?{number:1,numberInSurah:0,audioUrl:reciterAPI+'/audio/'+encodeURIComponent(editionId)+'/1',audioSecondary:[]}:null;
+      return {edition,surahNumber,ayahs,bismillah};
     }
     let chapterAudio=null;
     try{
@@ -87,7 +100,8 @@
       return {number:ayah.number,numberInSurah:ayah.numberInSurah,audioUrl:primary,audioSecondary:secondary};
     });
     if(!ayahs.length) throw new Error('No verses are available for this Surah.');
-    return {edition,surahNumber,ayahs};
+    const bismillah=hasBismillah(surahNumber)?{number:1,numberInSurah:0,audioUrl:'https://the-quran-project.github.io/Quran-Audio/Data/'+edition.id+'/1_1.mp3',audioSecondary:[]}:null;
+    return {edition,surahNumber,ayahs,bismillah};
   }
-  window.QuranData={surahs,verses,recitation,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION};
+  window.QuranData={surahs,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION};
 })();
