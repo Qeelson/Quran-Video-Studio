@@ -123,6 +123,16 @@
     availableReciters.sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
     return availableReciters;
   }
+  async function surahsForReciter(editionId){
+    const list=await surahs();
+    const edition=availableReciters.find(item=>item.id===String(editionId));
+    if(!edition)throw new Error('Unknown reciter.');
+    if(edition.source==='mp3quran'){
+      if(Array.isArray(edition.coverageSurahs))return list.filter(s=>edition.coverageSurahs.includes(Number(s.number)));
+      return [];
+    }
+    return list;
+  }
   async function get(path){
     const response=await fetch(API+path);
     if(!response.ok) throw new Error('Quran data request failed ('+response.status+')');
@@ -233,5 +243,5 @@
     const bismillah=hasBismillah(surahNumber)?{number:1,numberInSurah:0,audioUrl:'https://the-quran-project.github.io/Quran-Audio/Data/'+edition.id+'/1_1.mp3',audioSecondary:[]}:null;
     return {edition,surahNumber,ayahs,bismillah};
   }
-  window.QuranData={surahs,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION};
+  window.QuranData={surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION};
 })();
