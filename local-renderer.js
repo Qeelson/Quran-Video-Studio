@@ -6,7 +6,7 @@ window.QuranLocalRenderer = {
   if(backgroundImages.length>20)throw new Error('Select no more than 20 background images.');
   if(!audioTracks?.length)throw new Error('No recitation audio is available for this selection.');
   if(!('MediaRecorder'in window)||!HTMLCanvasElement.prototype.captureStream)throw new Error('This browser does not support on-device video recording. Try the latest Chrome on Android.');
-  if(document.fonts?.load)await Promise.all(['400 40px "Amiri"','500 24px "DM Sans"'].map(font=>document.fonts.load(font,'سورة A').catch(()=>{})));
+  if(document.fonts?.load)await Promise.all(['400 40px '+(options.arabicFontFamily||'"Amiri", serif'),'500 24px "DM Sans"'].map(font=>document.fonts.load(font,'سورة A').catch(()=>{})));
   if(document.fonts?.load)await Promise.race([document.fonts.load('400 42px "Amoshref Thulth"','سورة'),new Promise(done=>setTimeout(done,5000))]).catch(error=>console.warn('Surah name font unavailable; using a fallback font.',error));
   const videos=footageFiles.map(()=>{const element=document.createElement('video');element.muted=true;element.playsInline=true;element.loop=true;return element});
   const videoUrls=footageFiles.map(file=>URL.createObjectURL(file));
@@ -82,7 +82,7 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
     // Very long verses shrink until they fit on screen.
     do{
      const arabicSize=Math.max(14,Math.round((options.arabicFontSize||36)*scale*fit*(minimal?.82:1))),englishSize=Math.max(10,Math.round((options.englishFontSize||12)*scale*fit));
-     arabicFont=String(options.arabicFontWeight||400)+' '+arabicSize+'px Amiri, serif';englishFont=(cinematic?'italic 500 ':minimal?'400 ':'500 ')+englishSize+'px "DM Sans", sans-serif';
+     arabicFont=String(options.arabicFontWeight||400)+' '+arabicSize+'px '+(options.arabicFontFamily||'Amiri, serif');englishFont=(cinematic?'italic 500 ':minimal?'400 ':'500 ')+englishSize+'px "DM Sans", sans-serif';
      arabicLines=arabic?wrapText(arabic,arabicFont,maxWidth):[];englishLines=english?wrapText(english,englishFont,maxWidth):[];
      arabicLineHeight=arabicSize*1.55;englishLineHeight=englishSize*1.45;
      contentHeight=(arabicLines.length?arabicLines.length*arabicLineHeight+gap:0)+(englishLines.length?englishLines.length*englishLineHeight+gap:0)+ornament*2;
