@@ -65,6 +65,32 @@
         <div class="quick-grid"><button type="button" data-go="projects"><svg><use href="#i-projects"/></svg><span><b>My projects</b><small>Your videos</small></span></button><button type="button" data-go="reciters"><svg><use href="#i-reciters"/></svg><span><b>Reciters</b><small>Library</small></span></button><button type="button" data-go="appsettings"><svg><use href="#i-settings"/></svg><span><b>Settings</b><small>App settings</small></span></button></div>
       </section>
       <section id="studio-view" class="hidden">
+<div class="intro"><div><span class="eyebrow">CREATIVE WORKSPACE</span><h2>What would you like to create?</h2><p>Choose the type of video you want to make.</p></div></div>
+<div class="studio-category-grid">
+<button type="button" class="studio-category-card" data-go="quranvideo"><span class="studio-category-icon">📖</span><span class="eyebrow">01 · QURAN</span><h3>Quran Video</h3><p>Use the existing Quran video creator with recitation, Arabic verses, translations and backgrounds.</p><span class="studio-category-action">Open Quran Video →</span></button>
+<button type="button" class="studio-category-card" data-go="azkarstudio"><span class="studio-category-icon">📿</span><span class="eyebrow">02 · REMEMBRANCE</span><h3>Azkar Video</h3><p>Select remembrances, customize the scene, preview and generate a video.</p><span class="studio-category-action">Open Azkar Video →</span></button>
+</div></section>
+<section id="azkarstudio-view" class="hidden">
+<div class="intro"><div><span class="eyebrow">STUDIO · AZKAR VIDEO</span><h2>Create an Azkar video.</h2><p>Select remembrances from the Azkar library, add your background and preview the sequence.</p></div><button type="button" class="secondary" data-go="studio">← Studio</button></div>
+<div class="azkar-video-grid">
+<section class="panel"><div class="panel-heading"><div><span class="eyebrow">01 · CONTENT</span><h3>Choose your Azkar</h3></div></div>
+<div class="field-group"><label for="azkar-video-category">CATEGORY</label><select id="azkar-video-category"><option value="all">All remembrances</option></select></div>
+<div class="azkar-video-selection-actions"><button type="button" class="secondary" id="azkar-video-select-all">Select all shown</button><button type="button" class="secondary" id="azkar-video-clear">Clear selection</button></div>
+<div id="azkar-video-entries" class="azkar-video-entries"></div>
+<div class="field-group"><label for="azkar-video-audio">OPTIONAL AUDIO TRACK</label><input id="azkar-video-audio" type="file" accept="audio/*"><p class="hint">Add an audio recording if you want sound in the exported video. Without one, the video will be silent.</p></div></section>
+<section class="panel azkar-video-preview-panel"><div class="panel-heading"><div><span class="eyebrow">LIVE PREVIEW</span><h3>Your video canvas</h3></div><span class="preview-tag" id="azkar-video-aspect-label">16:9</span></div>
+<div class="azkar-video-canvas" id="azkar-video-canvas"><div class="azkar-video-backdrop" id="azkar-video-backdrop"></div><div class="azkar-video-caption"><div class="azkar-video-title">أذكار</div><div class="azkar-video-arabic" id="azkar-video-arabic" dir="rtl">سُبْحَانَ اللَّهِ</div><div class="azkar-video-translation" id="azkar-video-translation">Glory be to Allah.</div><small id="azkar-video-counter">1 / 1</small></div></div>
+<div class="transport"><button type="button" id="azkar-video-preview">▶ Preview video</button><span id="azkar-video-preview-status" class="muted">Choose Azkar and a background.</span></div><div id="azkar-video-export-status" class="hint" role="status" aria-live="polite"></div><div id="azkar-video-download"></div></section>
+<section class="panel"><div class="panel-heading"><div><span class="eyebrow">02 · VIDEO SETUP</span><h3>Build your scene</h3></div></div>
+<div class="field-group"><label for="azkar-video-aspect">VIDEO FORMAT</label><select id="azkar-video-aspect"><option value="landscape">Landscape · 16:9</option><option value="portrait">Portrait · 9:16</option></select></div>
+<div class="field-group"><label for="azkar-video-background">BACKGROUND TYPE</label><select id="azkar-video-background"><option value="image">Images · Slideshow</option><option value="video">Video · Moving footage</option></select></div>
+<div class="field-group"><label for="azkar-video-media">BACKGROUND MEDIA</label><input id="azkar-video-media" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="hint" id="azkar-video-media-label">Choose one or more images.</p></div>
+<div class="field-group"><label for="azkar-video-seconds">SECONDS PER REMEMBRANCE</label><input id="azkar-video-seconds" type="number" min="3" max="30" value="6"></div>
+<div class="field-group"><label for="azkar-video-style">TEXT STYLE</label><select id="azkar-video-style"><option value="classic">Classic</option><option value="minimal">Minimal</option><option value="cinematic">Cinematic</option></select></div>
+<div class="field-group"><label for="azkar-video-arabic-size">ARABIC TEXT SIZE</label><input id="azkar-video-arabic-size" type="range" min="24" max="64" value="38"></div>
+<div class="field-group"><label><input type="checkbox" id="azkar-video-show-translation" checked> Show translation</label></div>
+<button type="button" class="primary full" id="azkar-video-generate">✦ Generate Azkar video</button><p class="fine-print">Rendering happens on your device. Keep this page open until it finishes.</p></section></div></section>
+<section id="quranvideo-view" class="hidden">
         <div class="intro"><div><h2>Bring the words to life.</h2><p>Create a beautiful Quran video with recitation and synchronized subtitles.</p></div><button type="button" class="secondary" data-go="settings">⚙ Video settings</button></div>
         <div class="workspace-grid"><section class="panel media-panel"><div class="panel-heading"><div><span class="eyebrow">PROJECT MEDIA</span><h3>Media library</h3></div><span class="number">01</span></div><div id="media-panel-content"></div><p class="hint media-hint">Your selected clips and images are used as the visual track for this recitation.</p></section>
           <section class="panel preview-panel">
@@ -142,6 +168,7 @@
   <script src="./reader.js"></script>
   <script src="./azkar-data.js"></script>
   <script src="./azkar.js"></script>
+  <script src="./azkar-studio.js"></script>
 <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error));</script>
 </body>
 </html>
