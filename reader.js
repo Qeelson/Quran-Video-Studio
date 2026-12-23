@@ -423,7 +423,6 @@
     document.querySelectorAll('[data-reading-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.readingLayout === readingLayout)));
     view.dataset.verses = mode === 'listen' && p.showVerses === false ? 'off' : 'on';
     view.style.setProperty('--reading-size', (p.textSize || 30) + 'px');
-    $('#toggle-translation').checked = p.translation !== false;
     $('#toggle-verses').checked = p.showVerses !== false;
     document.body.dataset.readerMode = mode;
     if (document.body.dataset.view === 'reader') highlightNav();
