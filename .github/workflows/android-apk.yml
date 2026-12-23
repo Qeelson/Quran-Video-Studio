@@ -11,6 +11,9 @@ on:
       - 'local-store.js'
       - 'quran-data.js'
       - 'styles.css'
+      - 'theme.css'
+      - 'reader.js'
+      - 'assets/**'
       - 'fonts/**'
       - 'icon.svg'
       - 'manifest.webmanifest'
@@ -37,8 +40,8 @@ jobs:
       - name: Prepare app web assets
         run: |
           mkdir -p www
-          cp index.html app.js preview-engine.js local-renderer.js local-store.js quran-data.js styles.css icon.svg manifest.webmanifest www/
-          cp -r fonts www/
+          cp index.html app.js preview-engine.js local-renderer.js local-store.js quran-data.js styles.css theme.css reader.js icon.svg manifest.webmanifest www/
+          cp -r fonts assets www/
       - name: Install Capacitor
         run: npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/filesystem@^7 @capacitor/share@^7
       - name: Add Android platform

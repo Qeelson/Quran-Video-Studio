@@ -1,0 +1,115 @@
+/* Quran Studio: deep green and gold. Loaded after styles.css. */
+:root{--bg:#06140f;--panel:#0c2119;--panel2:#102a20;--line:#1f3d30;--text:#f3f1e6;--muted:#9db3a6;--gold:#f0c96a;--green:#8fd0a3;--shadow:0 10px 30px rgba(0,0,0,.35);color-scheme:dark}
+body{background:radial-gradient(1200px 600px at 80% -10%,#123527 0,#06140f 60%) fixed,#06140f;color:var(--text)}
+.sidebar{background:#081a13;border-right:1px solid var(--line)}
+.brand-mark{width:34px;height:38px;color:var(--gold);flex:none}
+.brand small{font-size:8px;letter-spacing:1px}
+.nav svg{width:21px;height:21px;flex:none}
+.nav{color:#c5d5cb}
+.nav.active{background:#14452f;color:#fff;box-shadow:inset 0 0 0 1px #2f8a5b}
+.nav.active svg{color:var(--gold)}
+.topbar{border-color:var(--line)}
+.topbar h1,.intro h2,.panel h3,.panel-heading h3,.manual-panel h3,.panel h2{color:var(--text)}
+.intro p,.eyebrow,.hint,.fine-print,.upload-zone small,.file-row,footer,.transport,.timeline-head,.audio-control,.timing-summary{color:var(--muted)}
+.panel,.manual-panel,#studio-view>.timeline{background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
+.primary,.full,.render-download{background:linear-gradient(135deg,#f7d98a,#e2b654);color:#1b1606;border:0}
+.secondary,.transport button,.render-download.secondary{background:#12301f;color:#eaf3ec;border:1px solid #2b5440}
+.preview-tag,.number,.step-pill{background:#12301f;border-color:#2b5440;color:#cfe0d5}
+select,#reciter-search,#surah-search,#profile-name,input[type=color]{background:#0a1d15;color:var(--text);border:1px solid #2b5440;border-radius:10px}
+.field-group,.timeline{border-color:var(--line)}
+.field-group>label:first-child,.control-label,.subtitle-toggles,.library-heading,.verse-timeline-heading{color:#d3e2d8}
+.control-label output,.upload-icon,.timing-number{color:var(--gold)}
+.upload-zone,.upload-zone:hover{background:#0f281d;border-color:#35664c}
+.upload-zone b,.footage-info b,.reciter-list>div span,.audio-control b{color:#eaf3ec}
+.footage-library,.verse-timeline-wrap,.timing-row,.footage-item,.selected-video-item,#studio-view .timeline{background:#0f281d;border-color:var(--line);color:#eaf3ec}
+.style-choice{background:#0a1d15;color:#c5d5cb;border-color:#2b5440}
+.style-choice.selected{background:#2a2a15;border-color:var(--gold);color:var(--gold)}
+.video-track,.timeline-clip{background:#14452f;border-color:#2f8a5b;color:#e6f5ea}
+.audio-track{background:#2b2a63;color:#e3e1ff}
+.text-track{background:#173a63;color:#dcebff}
+.verse-segment{background:#12301f;border-color:#2b5440;color:#d3e2d8}
+.verse-segment.active{background:var(--gold);color:#1b1606}
+.reciter-list>div{border-color:var(--line)}
+.preferences-panel .preferences-checks,.preferences-panel .preferences-checks label{color:#d3e2d8!important}
+@media(max-width:760px){.sidebar{background:rgba(8,26,19,.97);border-top:1px solid var(--line)}.nav.active{background:#14452f;color:#fff}.nav svg{width:22px;height:22px}.desktop-nav{display:none!important}}
+
+/* Only the video studio pages have the title bar and export button. */
+body[data-view=home] .topbar,body[data-view=reader] .topbar{display:none}
+body[data-view=quran] #export-top,body[data-view=profile] #export-top,body[data-view=projects] #export-top,body[data-view=reciters] #export-top,body[data-view=settings] #export-top{display:none}
+@media(min-width:1100px){body:not([data-view=studio]) .main{overflow-y:auto;display:block}}
+#home-view,#quran-view,#profile-view,#reader-view{max-width:980px;width:100%;margin:0 auto}
+body[data-view=quran] .topbar,body[data-view=profile] .topbar{max-width:980px;width:100%;margin:0 auto 16px}
+
+.hero{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#07150f url(assets/hero-quran.jpg) right center/auto 100% no-repeat;min-height:290px;display:flex;align-items:center}
+.hero-copy{padding:28px;width:100%;background:linear-gradient(90deg,#07150f 38%,rgba(7,21,15,.55) 60%,transparent 80%)}
+.hero h2{font:700 clamp(28px,4vw,42px)/1.1 'Amiri',serif;margin:10px 0}
+.hero h2 b{color:var(--gold)}
+.hero p{color:#d9e4dd;margin:0 0 18px}
+.hero-actions{display:flex;gap:10px;flex-wrap:wrap}
+.hero-actions button{border-radius:999px;padding:12px 20px}
+@media(max-width:600px){.hero{background:#07150f url(assets/hero-mosque.jpg) top center/100% auto no-repeat;display:block;padding-top:36%}.hero-copy{padding:18px;background:linear-gradient(0deg,#07150f 85%,transparent)}}
+.quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.quick-grid button,.continue-card,.surah-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;color:var(--text);cursor:pointer}
+.quick-grid svg,.continue-card svg{width:28px;height:28px;color:var(--gold);flex:none}
+.quick-grid span,.continue-card span,.surah-item-name{display:grid;gap:3px;min-width:0}
+.quick-grid small,.continue-card small,.surah-item small{color:var(--muted);font-size:11px}
+@media(max-width:600px){#home-view .quick-grid{grid-template-columns:repeat(4,1fr);gap:7px}#home-view .quick-grid button{flex-direction:column;text-align:center;gap:6px;padding:12px 4px}#home-view .quick-grid small{display:none}}
+.section-title{margin:22px 0 10px;font-size:16px}
+.continue-list{display:grid;gap:8px}
+.continue-card i{margin-left:auto;color:var(--gold);font-style:normal}
+.reader-note{color:var(--muted);font-size:13px;line-height:1.6;margin:8px 0}
+
+#surah-search{width:100%;padding:13px;font-size:14px;margin-bottom:12px}
+.surah-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
+.surah-item-arabic{margin-left:auto;font:20px 'Amiri',serif;color:var(--gold);white-space:nowrap}
+.verse-number{display:inline-grid;place-items:center;min-width:32px;height:32px;border:1px solid #6d5c2f;border-radius:50%;color:var(--gold);font-size:12px;flex:none}
+
+.reader-bar{position:sticky;top:0;z-index:15;background:#06140f;padding:8px 0;border-bottom:1px solid var(--line)}
+.reader-row{display:flex;align-items:center;gap:8px}
+.reader-row+.reader-row{margin-top:8px}
+#surah-jump{flex:1;min-width:0;padding:10px;font-size:13px}
+.segmented{display:flex;border:1px solid #2b5440;border-radius:999px;padding:3px;flex:none}
+.segmented button{border:0;background:none;color:var(--muted);border-radius:999px;padding:7px 14px;cursor:pointer}
+.segmented button[aria-pressed=true]{background:var(--gold);color:#1b1606;font-weight:700}
+.reader-options{flex-wrap:wrap;font-size:12px;color:#d3e2d8}
+.reader-options .secondary{min-height:34px;padding:5px 12px}
+.reader-options label{display:flex;align-items:center;gap:5px}
+.reader-options input{accent-color:var(--gold)}
+.verse{border-bottom:1px solid var(--line);padding:16px 6px;border-radius:12px;scroll-margin:130px 0 150px}
+.verse-tools{display:flex;align-items:center;gap:8px}
+.verse-tools button{background:none;border:0;color:var(--muted);font-size:15px;min-width:34px;min-height:34px;cursor:pointer}
+.verse-tools button[aria-pressed=true]{color:var(--gold)}
+.verse-arabic{font:var(--reading-size,30px)/2.1 'Amiri',serif;text-align:right;margin:8px 0}
+.verse-english{color:#c9d8ce;line-height:1.7;margin:0;font-size:14px}
+#reader-view[data-mode=listen] .verse.active{background:#12301f;box-shadow:inset 3px 0 0 var(--gold)}
+#reader-view[data-translation=off] .verse-english{display:none}
+#reader-view[data-mode=read] .listen-only,#reader-view[data-mode=read] .player,#reader-view[data-mode=read] [data-act=play],#reader-view[data-mode=read] .now-playing,#reader-view[data-verses=on] .now-playing,#reader-view[data-verses=off] #verses{display:none}
+.next-surah{display:block;margin:18px auto}
+.now-playing{text-align:center;padding:36px 16px;margin:16px 0;border:1px solid var(--line);border-radius:18px;background:radial-gradient(circle at 50% 0,#1a4a33,#0a1d15 70%)}
+.now-playing svg{width:56px;height:56px;color:var(--gold)}
+.now-playing #now-arabic{font:40px 'Amiri',serif;color:var(--gold);margin:14px 0 0}
+.now-playing h2{margin:6px 0}
+.now-playing p:last-child{color:var(--muted)}
+.player{position:sticky;bottom:0;z-index:15;margin-top:14px;background:#0f2a1e;border:1px solid #2f6f4b;border-radius:16px;padding:10px 12px;display:grid;gap:8px}
+@media(max-width:760px){.player{bottom:calc(72px + env(safe-area-inset-bottom))}}
+.player-info{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.player-info b{font-size:12px}
+#listen-reciter{flex:1;max-width:230px;min-width:0;padding:7px}
+.player-buttons{display:flex;justify-content:center;align-items:center;gap:18px}
+.player-buttons button{width:40px;height:40px;border-radius:50%;border:1px solid #2b5440;background:#12301f;color:var(--text);cursor:pointer}
+#player-play{width:52px;height:52px;background:var(--gold);color:#1b1606;border:0;font-weight:700}
+#player-repeat[aria-pressed=true]{border-color:var(--gold);background:#3a3417}
+#player-status{color:var(--muted);text-align:center;font-size:11px}
+#player-status:empty{display:none}
+
+.profile-card{display:flex;gap:16px;align-items:center}
+.profile-photo{width:84px;height:84px;border-radius:50%;border:2px solid var(--gold);display:grid;place-items:center;overflow:hidden;cursor:pointer;flex:none}
+.profile-photo img{width:100%;height:100%;object-fit:cover}
+.profile-photo svg{width:42px;height:42px;color:var(--gold)}
+.profile-card>div{flex:1;min-width:0;display:grid;gap:6px}
+#profile-name{width:100%;padding:11px}
+.continue-card .verse-number{display:inline-grid;width:32px;height:32px}
+body[data-view=reader] .main{padding-top:0}
+.hero{align-items:stretch}
+.hero-copy{display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+@media(max-width:600px){.hero-copy{display:block}}

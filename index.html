@@ -8,21 +8,61 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <title>Quran Studio</title>
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./theme.css" />
 </head>
-<body>
+<body data-view="home">
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></symbol><symbol id="i-quran" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v14"/></symbol><symbol id="i-listen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0116 0v2M4 14h3v6H5a1 1 0 01-1-1zm16 0h-3v6h2a1 1 0 001-1z"/></symbol><symbol id="i-studio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16v11H4zM4 9l1-5 15 3-.5 2M10 12l5 2.5-5 2.5z"/></symbol><symbol id="i-profile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></symbol><symbol id="i-projects" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h7l2 2h9v11H3z"/></symbol><symbol id="i-reciters" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13M9 18a3 2 0 11-6 0 3 2 0 016 0zm11-2a3 2 0 11-6 0 3 2 0 016 0z"/></symbol><symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8l3 3M5 19l3-3m8-8l3-3"/></symbol><symbol id="i-logo" viewBox="0 0 48 52" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"><path d="M5 49V24C5 14 17 12 24 3c7 9 19 11 19 21v25h-8V26c0-5-7-7-11-12-4 5-11 7-11 12v23z"/><path d="M20 28l12 8-12 8z" fill="currentColor"/></symbol></svg>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#"><span class="brand-mark">۞</span><span>Quran <b>Studio</b><small>VIDEO CREATOR</small></span></a>
-      <div class="nav-label">WORKSPACE</div>
-      <button class="nav active" data-view="studio">▣ <span>Studio</span></button>
-      <button class="nav" data-view="projects">▤ <span>My projects</span></button>
-      <button class="nav" data-view="reciters">♫ <span>Reciter library</span></button>
-      <button class="nav" data-view="settings">⚙ <span>My defaults</span></button>
-      <div class="sidebar-bottom"><div class="status-dot"></div><span>Creative space</span><small>v0.1 preview</small></div>
+      <a class="brand" href="#"><svg class="brand-mark"><use href="#i-logo"/></svg><span>Quran <b>Studio</b><small>READ · LISTEN · CREATE</small></span></a>
+      <div class="nav-label">MENU</div>
+      <button class="nav active" data-view="home"><svg><use href="#i-home"/></svg><span>Home</span></button>
+      <button class="nav" data-view="quran"><svg><use href="#i-quran"/></svg><span>Quran</span></button>
+      <button class="nav" data-view="listen"><svg><use href="#i-listen"/></svg><span>Listen</span></button>
+      <button class="nav" data-view="studio"><svg><use href="#i-studio"/></svg><span>Studio</span></button>
+      <button class="nav desktop-nav" data-view="projects"><svg><use href="#i-projects"/></svg><span>My projects</span></button>
+      <button class="nav desktop-nav" data-view="reciters"><svg><use href="#i-reciters"/></svg><span>Reciters</span></button>
+      <button class="nav desktop-nav" data-view="settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
+      <button class="nav" data-view="profile"><svg><use href="#i-profile"/></svg><span>Profile</span></button>
+      <div class="sidebar-bottom"><div class="status-dot"></div><span>Creative space</span><small>Saved on this device</small></div>
     </aside>
     <main class="main">
       <header class="topbar"><div><span class="eyebrow">QURAN STUDIO WORKSPACE</span><h1 id="page-title">Create a video</h1></div><button class="primary" id="export-top">Export video <span>↗</span></button></header>
-      <section id="studio-view">
+      <section id="home-view">
+        <div class="hero"><div class="hero-copy"><span class="eyebrow" id="home-greeting">Assalamu alaikum</span><h2>Create Stunning<br><b>Quran Videos</b></h2><p>Read. Listen. Create. Share.</p><div class="hero-actions"><button type="button" class="primary" data-go="studio">▶ Start creating</button><button type="button" class="secondary" data-go="quran">Read the Quran</button></div></div></div>
+        <div class="quick-grid">
+          <button type="button" data-go="quran"><svg><use href="#i-quran"/></svg><span><b>Quran</b><small>114 Surahs</small></span></button>
+          <button type="button" data-go="listen"><svg><use href="#i-listen"/></svg><span><b>Listen</b><small>Recitations</small></span></button>
+          <button type="button" data-go="studio"><svg><use href="#i-studio"/></svg><span><b>Studio</b><small>Make a video</small></span></button>
+          <button type="button" data-go="profile"><svg><use href="#i-profile"/></svg><span><b>Profile</b><small>Your place</small></span></button>
+        </div>
+        <h3 class="section-title">Continue where you stopped</h3><div class="continue-list" id="home-continue"></div>
+      </section>
+      <section id="quran-view" class="hidden">
+        <input id="surah-search" type="search" placeholder="Search Surah by name or number…" aria-label="Search Surah">
+        <div id="surah-list" class="surah-list"></div>
+      </section>
+      <section id="reader-view" class="hidden" data-mode="read">
+        <div class="reader-bar">
+          <div class="reader-row"><button type="button" class="secondary" data-go="quran" aria-label="Back to Surah list">←</button><select id="surah-jump" aria-label="Surah"></select><div class="segmented"><button type="button" data-mode="read">Read</button><button type="button" data-mode="listen">Listen</button></div></div>
+          <div class="reader-row reader-options"><button type="button" class="secondary" id="text-smaller" aria-label="Smaller Arabic text">A−</button><button type="button" class="secondary" id="text-larger" aria-label="Larger Arabic text">A+</button><label><input type="checkbox" id="toggle-translation" checked> Translation</label><label class="listen-only"><input type="checkbox" id="toggle-verses" checked> Show verses</label></div>
+        </div>
+        <div class="now-playing"><svg><use href="#i-listen"/></svg><p dir="rtl" id="now-arabic"></p><h2 id="now-title"></h2><p id="now-detail"></p></div>
+        <div id="verses"></div>
+        <div class="player">
+          <div class="player-info"><b id="player-title"></b><select id="listen-reciter" aria-label="Reciter"></select></div>
+          <div class="player-buttons"><button type="button" id="player-prev" aria-label="Previous verse">⏮</button><button type="button" id="player-play" aria-label="Play">▶</button><button type="button" id="player-next" aria-label="Next verse">⏭</button><button type="button" id="player-repeat" aria-pressed="false" aria-label="Repeat this verse">🔁</button></div>
+          <small id="player-status" aria-live="polite"></small>
+        </div>
+      </section>
+      <section id="profile-view" class="hidden">
+        <div class="panel profile-card"><label class="profile-photo" for="profile-file" id="profile-photo" title="Add a photo"></label><input type="file" id="profile-file" accept="image/*"><div><label for="profile-name">Your name</label><input type="text" id="profile-name" maxlength="40" placeholder="Type your name"><small class="hint">Tap the circle to add a photo. Your profile and your place are saved on this device only.</small></div></div>
+        <h3 class="section-title">Continue where you stopped</h3><div class="continue-list" id="profile-continue"></div>
+        <h3 class="section-title">Bookmarks</h3><div class="continue-list" id="bookmark-list"></div>
+        <h3 class="section-title">My studio</h3>
+        <div class="quick-grid"><button type="button" data-go="projects"><svg><use href="#i-projects"/></svg><span><b>My projects</b><small>Your videos</small></span></button><button type="button" data-go="reciters"><svg><use href="#i-reciters"/></svg><span><b>Reciters</b><small>Library</small></span></button><button type="button" data-go="settings"><svg><use href="#i-settings"/></svg><span><b>Settings</b><small>My defaults</small></span></button></div>
+      </section>
+      <section id="studio-view" class="hidden">
         <div class="intro"><div><h2>Bring the words to life.</h2><p>Create a beautiful Quran video with recitation and synchronized subtitles.</p></div><span class="step-pill">01 <i>/</i> SETUP</span></div>
         <div class="workspace-grid"><section class="panel media-panel"><div class="panel-heading"><div><span class="eyebrow">PROJECT MEDIA</span><h3>Media library</h3></div><span class="number">01</span></div><div id="media-panel-content"></div><p class="hint media-hint">Your selected clips and images are used as the visual track for this recitation.</p></section>
           <section class="panel preview-panel">
@@ -81,6 +121,7 @@
   <script src="./local-renderer.js"></script>
   <script src="./preview-engine.js"></script>
   <script src="./app.js"></script>
+  <script src="./reader.js"></script>
 <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error));</script>
 </body>
 </html>

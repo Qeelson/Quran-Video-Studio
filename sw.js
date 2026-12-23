@@ -1,10 +1,10 @@
-const CACHE = 'quran-studio-shell-v69';
-const CORE = ['./', './index.html', './styles.css', './fonts/amoshref-thulth.ttf', './app.js', './preview-engine.js', './quran-data.js', './local-store.js', './local-renderer.js', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'quran-studio-shell-v70';
+const CORE = ['./', './index.html', './styles.css', './fonts/amoshref-thulth.ttf', './app.js', './preview-engine.js', './quran-data.js', './local-store.js', './local-renderer.js', './manifest.webmanifest', './icon.svg', './theme.css', './reader.js', './assets/hero-quran.jpg', './assets/hero-mosque.jpg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE && key !== 'quran-studio-text').map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
