@@ -186,7 +186,8 @@ jobs:
               intent.putExtra("title", call.getString("title", "Quran recitation"));
               intent.putExtra("artist", call.getString("artist", "Quran Studio"));
               intent.putExtra("playing", call.getBoolean("playing", true));
-              ContextCompat.startForegroundService(getContext(), intent);
+              if ("START".equals(action)) ContextCompat.startForegroundService(getContext(), intent);
+              else getContext().startService(intent);
               call.resolve();
             }
             @Override protected void handleOnDestroy() {
