@@ -35,10 +35,10 @@ select,#reciter-search,#surah-search,#profile-name,input[type=color]{background:
 
 /* Only the video studio pages have the title bar and export button. */
 body[data-view=home] .topbar,body[data-view=reader] .topbar{display:none}
-body[data-view=quran] #export-top,body[data-view=profile] #export-top,body[data-view=projects] #export-top,body[data-view=reciters] #export-top,body[data-view=settings] #export-top{display:none}
+body[data-view=appsettings] #export-top,body[data-view=quran] #export-top,body[data-view=profile] #export-top,body[data-view=projects] #export-top,body[data-view=reciters] #export-top,body[data-view=settings] #export-top{display:none}
 @media(min-width:1100px){body:not([data-view=studio]) .main{overflow-y:auto;display:block}}
-#home-view,#quran-view,#profile-view,#reader-view{max-width:980px;width:100%;margin:0 auto}
-body[data-view=quran] .topbar,body[data-view=profile] .topbar{max-width:980px;width:100%;margin:0 auto 16px}
+#home-view,#quran-view,#profile-view,#reader-view,#appsettings-view{max-width:980px;width:100%;margin:0 auto}
+body[data-view=quran] .topbar,body[data-view=profile] .topbar,body[data-view=appsettings] .topbar{max-width:980px;width:100%;margin:0 auto 16px}
 
 .hero{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#07150f url(assets/hero-quran.jpg) right center/auto 100% no-repeat;min-height:290px;display:flex;align-items:center}
 .hero-copy{padding:28px;width:100%;background:linear-gradient(90deg,#07150f 38%,rgba(7,21,15,.55) 60%,transparent 80%)}
@@ -113,3 +113,8 @@ body[data-view=reader] .main{padding-top:0}
 .hero{align-items:stretch}
 .hero-copy{display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
 @media(max-width:600px){.hero-copy{display:block}}
+#appsettings-view .panel{margin-bottom:12px}
+.setting-row{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:13px}
+.setting-row input{width:18px;height:18px;accent-color:var(--gold)}
+.home-top{display:flex;justify-content:flex-end;margin-bottom:8px}
+@media(min-width:761px){.home-top{display:none}}

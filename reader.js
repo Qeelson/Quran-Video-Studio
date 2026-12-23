@@ -31,13 +31,7 @@
 
   /* ---------- reader state ---------- */
   let surah = 0, verses = [], mode = 'read', current = 0, loading = 0;
-  // Two players take turns: while one recites, the other already holds the next verse.
-  let audio = new Audio(), spare = new Audio();
-  const players = [audio, spare];
-  players.forEach(p => { p.preload = 'auto'; });
-  let clip = null, prepared = null, prepareRun = 0, monitor = 0;
-  const clips = new Map();
-  let tracks = [], tracksKey = '', sources = [], wantPlay = false, repeat = false, lastSaved = 0, pendingSeek = 0;
+  let tracks = [], tracksKey = '', wantPlay = false, repeat = false, lastSaved = 0, pendingSeek = 0;
 
   const reciterId = () => profile().reciter || readStudioReciter() || 'abu-bakr-shatri';
   function readStudioReciter() {
@@ -121,190 +115,199 @@
   }
 
   /* ---------- audio ---------- */
-  // Where the voice starts and ends inside a file, so the silent edges can be skipped.
-  async function voiceBounds(buffer) {
-    const Context = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    const decoded = await new Context(1, 1, 44100).decodeAudioData(buffer);
-    const data = decoded.getChannelData(0), rate = decoded.sampleRate, size = Math.round(rate * .02);
-    const levels = [];
+  // Like the video preview: the verses are downloaded and decoded first, then played
+  // back to back on one audio clock, so there is nothing to wait for between them.
+  const FIRST_BATCH = 10, AHEAD_SECONDS = 90;
+  let ctx = null, timeline = [], nextIndex = 0, filling = false, run = 0, monitor = 0;
+  const buffers = new Map();
+
+  // Where the voice starts and ends inside a verse, so the silent edges can be skipped.
+  function voiceBounds(buffer) {
+    const data = buffer.getChannelData(0), size = Math.round(buffer.sampleRate * .02), levels = [];
+    let loudest = 0;
     for (let i = 0; i < data.length; i += size) {
       let peak = 0;
       for (let j = i; j < Math.min(data.length, i + size); j++) peak = Math.max(peak, Math.abs(data[j]));
-      levels.push(peak);
+      levels.push(peak); loudest = Math.max(loudest, peak);
     }
-    const quiet = Math.min(.045, Math.max(...levels) * .08);
+    const quiet = Math.min(.045, loudest * .08);
     const first = levels.findIndex(v => v > quiet);
-    if (first < 0) return { start: 0, end: null };
+    if (first < 0) return { start: 0, end: buffer.duration };
     let last = levels.length - 1;
     while (levels[last] <= quiet) last--;
-    // Leave a small margin so no letter is ever clipped.
-    return { start: Math.max(0, first * .02 - .02), end: Math.min(decoded.duration, (last + 1) * .02) };
+    return { start: Math.max(0, first * .02 - .02), end: Math.min(buffer.duration, (last + 1) * .02) };
   }
-  function loadClip(track) {
-    const id = track.audioUrl;
-    if (clips.has(id)) return clips.get(id).promise;
-    const entry = {};
-    entry.promise = (async () => {
-      for (const url of [track.audioUrl, ...(track.audioSecondary || [])]) {
-        try {
-          const response = await fetch(url, { signal: AbortSignal.timeout?.(20000) });
-          if (!response.ok) continue;
-          const blob = await response.blob();
-          let bounds = { start: 0, end: null };
-          try { bounds = await voiceBounds(await blob.arrayBuffer()); } catch (e) {}
-          return entry.value = { src: URL.createObjectURL(blob), ...bounds };
-        } catch (e) {}
-      }
-      clips.delete(id);
-      return null;
-    })();
-    clips.set(id, entry);
-    // Keep only the verses around the current one in memory.
-    for (const [key, old] of clips) {
-      if (clips.size <= 8) break;
-      if (old.value && players.some(p => p.src === old.value.src)) continue;
-      if (old.value) URL.revokeObjectURL(old.value.src);
-      clips.delete(key);
-    }
-    return entry.promise;
-  }
-  function forgetNext() { prepareRun++; prepared = null; spare.pause(); spare.removeAttribute('src'); }
-  async function prepareNext() {
-    forgetNext();
-    const run = prepareRun, index = repeat ? current : current + 1;
-    if (index >= verses.length) return prepareNextSurah();
+  function loadVerse(index) {
     const track = tracks.find(t => t.numberInSurah === verses[index]?.numberInSurah);
-    if (!track) return;
-    const ready = await loadClip(track);
-    if (run !== prepareRun || !ready) return;
-    spare.src = ready.src;
-    spare.addEventListener('loadedmetadata', () => { if (run === prepareRun && ready.start) spare.currentTime = ready.start; }, { once: true });
-    spare.load();
-    prepared = { index, clip: ready, run };
-    // Have the verse after that downloading too, for slow connections.
-    const later = tracks.find(t => t.numberInSurah === verses[index + 1]?.numberInSurah);
-    if (later && !repeat) loadClip(later);
+    if (!track) return Promise.reject(new Error('This reciter has no audio for this verse.'));
+    const id = track.audioUrl;
+    if (!buffers.has(id)) {
+      const promise = (async () => {
+        for (const url of [track.audioUrl, ...(track.audioSecondary || [])]) {
+          try {
+            const response = await fetch(url, { mode: 'cors', cache: 'force-cache', signal: AbortSignal.timeout?.(30000) });
+            if (!response.ok) continue;
+            const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+            return { buffer, ...voiceBounds(buffer) };
+          } catch (e) { console.warn('Could not load verse audio', url, e); }
+        }
+        buffers.delete(id);
+        throw new Error('Could not load the recitation. Check your connection or try another reciter.');
+      })();
+      buffers.set(id, promise);
+      // Decoded sound is large, so only the most recent verses stay in memory.
+      for (const key of buffers.keys()) { if (buffers.size <= 40) break; buffers.delete(key); }
+    }
+    return buffers.get(id);
   }
-  async function prepareNextSurah() {
-    if (surah >= 114) return;
-    const number = surah + 1;
-    try {
-      await cached('surah-' + number, () => QuranData.verses(number));
-      const next = await QuranData.recitation(number, reciterId());
-      if (next.ayahs[0]) await loadClip(next.ayahs[0]);
-    } catch (e) {}
-  }
-  // Switch to the waiting player the moment the voice finishes.
-  function handOver() {
-    if (!wantPlay || !prepared || prepared.index >= verses.length || spare.readyState < 2) return false;
-    const { index, clip: ready } = prepared, old = audio;
-    audio = spare; spare = old; clip = ready; prepared = null; prepareRun++;
-    sources = [];
-    audio.play().catch(() => { if (wantPlay) play(index); });
-    select(index, true);
-    remember(0);
-    setMediaSession();
-    // Let the echo of the last verse fade out before reusing its player.
-    const run = prepareRun;
-    setTimeout(() => { if (wantPlay && run === prepareRun) prepareNext(); }, 800);
-    return true;
-  }
-  function watch() {
-    clearInterval(monitor);
-    monitor = setInterval(() => {
-      if (!wantPlay || audio.paused) return;
-      // A player needs about a tenth of a second to start, so call the next one that early.
-      if (clip?.end && audio.currentTime >= clip.end - .1) handOver();
-    }, 25);
-  }
+
   function status(message) { $('#player-status').textContent = message || ''; }
   function updatePlayButton() {
-    const playing = !audio.paused || wantPlay;
-    $('#player-play').textContent = playing ? '❚❚' : '▶';
-    $('#player-play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
-    document.body.classList.toggle('is-playing', playing);
+    $('#player-play').textContent = wantPlay ? '❚❚' : '▶';
+    $('#player-play').setAttribute('aria-label', wantPlay ? 'Pause' : 'Play');
+    document.body.classList.toggle('is-playing', wantPlay);
   }
-  function stop() { wantPlay = false; audio.pause(); audio.removeAttribute('src'); forgetNext(); clearInterval(monitor); tracksKey = ''; status(''); updatePlayButton(); }
-  function pause() { wantPlay = false; audio.pause(); spare.pause(); clearInterval(monitor); if (verses.length && mode === 'listen') remember(audio.currentTime || pendingSeek); updatePlayButton(); }
+  function silence() {
+    run++; clearInterval(monitor);
+    timeline.forEach(item => { try { item.source.stop(); } catch (e) {} });
+    timeline = []; filling = false;
+  }
+  function stop() { silence(); wantPlay = false; buffers.clear(); tracksKey = ''; status(''); updatePlayButton(); }
+  function pause() {
+    if (!wantPlay) return;
+    const item = playingItem();
+    wantPlay = false;
+    // Still loading: drop it. Already playing: freeze the clock, keeping everything loaded.
+    if (item) { ctx.suspend(); if (mode === 'listen') remember(positionIn(item)); }
+    else silence();
+    status(''); updatePlayButton();
+  }
+  function playingItem() {
+    if (!ctx) return null;
+    let found = null;
+    for (const item of timeline) if (item.when <= ctx.currentTime + .05) found = item;
+    return found || timeline[0] || null;
+  }
+  const positionIn = item => Math.min(item.end, item.offset + Math.max(0, ctx.currentTime - item.when));
+
+  function schedule(index, data, from) {
+    const offset = from && from < data.end - .2 ? Math.max(data.start, from) : data.start;
+    const previous = timeline[timeline.length - 1];
+    const when = Math.max(ctx.currentTime + .08, previous ? previous.until : 0);
+    const source = ctx.createBufferSource();
+    source.buffer = data.buffer; source.connect(ctx.destination);
+    // The last echo of a verse keeps sounding underneath the start of the next one.
+    source.start(when, offset);
+    timeline.push({ index, source, when, offset, end: data.end, until: when + (data.end - offset), over: when + (data.buffer.duration - offset) });
+  }
+  const following = index => repeat ? index : index + 1;
+  async function fill() {
+    if (filling) return;
+    filling = true;
+    const mine = run;
+    try {
+      while (mine === run && nextIndex < verses.length && (!timeline.length || timeline[timeline.length - 1].until - ctx.currentTime < AHEAD_SECONDS) && timeline.length < 30) {
+        const index = nextIndex, data = await loadVerse(index);
+        if (mine !== run || index !== nextIndex) break;
+        schedule(index, data);
+        nextIndex = following(index);
+      }
+    } catch (e) {
+      if (mine === run && ctx.currentTime >= (timeline[timeline.length - 1]?.until || 0)) { silence(); wantPlay = false; updatePlayButton(); status(e.message); }
+    }
+    if (mine === run) filling = false;
+  }
+  function tick() {
+    if (!wantPlay || !timeline.length) return;
+    const item = playingItem();
+    if (item.index !== current) { select(item.index, true); remember(0); setMediaSession(); }
+    while (timeline.length > 1 && timeline[0] !== item && timeline[0].over < ctx.currentTime) timeline.shift();
+    if (Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(positionIn(item)); }
+    const last = timeline[timeline.length - 1];
+    if (nextIndex >= verses.length && ctx.currentTime >= last.over) return finishSurah();
+    status(ctx.currentTime > last.over ? 'Loading the next verses…' : '');
+    fill();
+  }
+  async function finishSurah() {
+    silence();
+    if (surah >= 114 || profile().autoNext === false) { wantPlay = false; updatePlayButton(); return; }
+    const from = document.body.dataset.view;
+    await open(surah + 1, 1, 'listen');
+    if (from !== 'reader') show(from);
+    play(0);
+  }
 
   async function play(index, time = 0) {
     if (!verses.length) return;
     mode = 'listen'; applyReaderSettings();
-    wantPlay = true; select(index, true); updatePlayButton(); status('Loading audio…');
-    const key = surah + ':' + reciterId(), token = loading;
+    silence();
+    // Must happen during the tap, or phones keep the sound blocked.
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    ctx.resume();
+    wantPlay = true; select(index, true); updatePlayButton(); status('Preparing recitation…');
+    const mine = run, key = surah + ':' + reciterId();
     try {
       if (tracksKey !== key) {
         const result = await QuranData.recitation(surah, reciterId());
-        if (token !== loading || key !== surah + ':' + reciterId() || !wantPlay) return;
-        tracks = result.ayahs; tracksKey = key;
+        if (mine !== run) return;
+        tracks = result.ayahs; tracksKey = key; buffers.clear();
       }
-    } catch (e) { wantPlay = false; updatePlayButton(); status('Could not load the recitation. Check your internet connection.'); return; }
-    const track = tracks.find(t => t.numberInSurah === verses[current].numberInSurah);
-    if (!track) { wantPlay = false; updatePlayButton(); status('This reciter has no audio for this verse.'); return; }
-    const ready = clips.get(track.audioUrl)?.value;
-    sources = ready ? [ready.src, track.audioUrl] : [track.audioUrl, ...(track.audioSecondary || [])];
-    clip = ready || null;
-    pendingSeek = time || ready?.start || 0;
-    forgetNext();
-    startSource();
-    watch();
-    // Measure this verse (if new) and get the next one waiting.
-    loadClip(track).then(value => { if (value && verses[index] && tracksKey === key && current === index) clip = value; });
-    prepareNext();
+      const batch = [];
+      for (let i = current; batch.length < FIRST_BATCH && i < verses.length; i++) { batch.push(i); if (repeat) break; }
+      let done = 0, cursor = 0;
+      const worker = async () => {
+        while (cursor < batch.length && mine === run) {
+          await loadVerse(batch[cursor++]);
+          if (mine === run) status('Preparing recitation ' + Math.round(++done / batch.length * 100) + '%');
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      if (mine !== run) return;
+      for (const i of batch) {
+        const data = await loadVerse(i);
+        if (mine !== run) return;
+        schedule(i, data, i === batch[0] ? time : 0);
+      }
+      nextIndex = following(batch[batch.length - 1]);
+    } catch (e) {
+      if (mine !== run) return;
+      silence(); wantPlay = false; updatePlayButton();
+      status(e.message || 'Could not load the recitation. Check your internet connection.');
+      return;
+    }
+    status(''); pendingSeek = 0;
     remember(time);
     setMediaSession();
+    monitor = setInterval(tick, 150);
   }
-  function startSource() {
-    audio.src = sources.shift();
-    const seek = pendingSeek;
-    if (seek) audio.addEventListener('loadedmetadata', () => { if (seek < audio.duration) audio.currentTime = seek; }, { once: true });
-    audio.play().catch(e => {
-      if (e.name === 'NotAllowedError') { wantPlay = false; status('Tap play to start.'); updatePlayButton(); }
-    });
+  // Drop what is queued after the current verse, for example when repeat is switched.
+  function requeue() {
+    const item = playingItem();
+    if (!item) return;
+    timeline.filter(t => t.when > item.when).forEach(t => { try { t.source.stop(); } catch (e) {} });
+    timeline = timeline.filter(t => t.when <= item.when);
+    run++; filling = false;
+    nextIndex = following(item.index);
+    if (wantPlay) fill();
   }
-  players.forEach(player => {
-    const on = (type, handler) => player.addEventListener(type, event => { if (player === audio) handler(event); });
-    on('playing', () => { status(''); pendingSeek = 0; updatePlayButton(); });
-    on('pause', () => { if (!audio.ended) updatePlayButton(); });
-    on('error', () => {
-      if (!wantPlay || !audio.getAttribute('src')) return;
-      if (sources.length) return startSource();
-      wantPlay = false; updatePlayButton(); status('Could not load this verse’s audio. Check your connection or try another reciter.');
-    });
-    on('timeupdate', () => {
-      if (audio.currentTime > 0 && Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(audio.currentTime); }
-    });
-    on('ended', async () => {
-      if (!wantPlay) return updatePlayButton();
-      if (handOver()) return;
-      if (repeat) return play(current);
-      if (current < verses.length - 1) return play(current + 1);
-      if (surah < 114) {
-        const onReader = document.body.dataset.view === 'reader', from = document.body.dataset.view;
-        await open(surah + 1, 1, 'listen');
-        if (!onReader) show(from);
-        return play(0);
-      }
-      wantPlay = false; updatePlayButton();
-    });
-  });
   function setMediaSession() {
-    if (!('mediaSession' in navigator)) return;
+    if (!('mediaSession' in navigator) || !verses[current]) return;
     navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(surah) + ' · Verse ' + verses[current].numberInSurah, artist: reciterName(), album: 'Quran Studio' });
     const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
     set('play', toggle); set('pause', pause); set('nexttrack', () => step(1)); set('previoustrack', () => step(-1));
   }
   function toggle() {
     if (wantPlay) return pause();
-    if (audio.getAttribute('src') && tracksKey === surah + ':' + reciterId() && !audio.ended && !audio.error) {
-      wantPlay = true; updatePlayButton(); watch(); if (!prepared) prepareNext(); audio.play().catch(() => { wantPlay = false; updatePlayButton(); });
+    const item = playingItem();
+    if (item && tracksKey === surah + ':' + reciterId() && item.index === current) {
+      wantPlay = true; ctx.resume(); updatePlayButton(); clearInterval(monitor); monitor = setInterval(tick, 150);
     } else play(current, pendingSeek);
   }
   function step(by) {
     const next = current + by;
     if (next < 0 || next >= verses.length) return;
     if (wantPlay) play(next);
-    else { audio.removeAttribute('src'); forgetNext(); pendingSeek = 0; select(next, true); remember(0); }
+    else { silence(); pendingSeek = 0; select(next, true); remember(0); }
   }
 
   /* ---------- reader settings ---------- */
@@ -321,7 +324,7 @@
   }
   function highlightNav() {
     const view = document.body.dataset.view;
-    const nav = view === 'reader' ? (mode === 'listen' ? 'listen' : 'quran') : view;
+    const nav = view === 'reader' ? (mode === 'listen' ? 'listen' : 'quran') : view === 'settings' ? 'studio' : view;
     document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.view === nav));
     document.querySelectorAll('button[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   }
@@ -398,6 +401,39 @@
     open(place.surah, place.ayah, kind === 'listen' ? 'listen' : 'read');
   }
 
+  /* ---------- app settings ---------- */
+  function renderSettings() {
+    const p = profile();
+    $('#app-reciter').innerHTML = $('#listen-reciter').innerHTML;
+    $('#app-reciter').value = reciterId();
+    $('#app-textsize').value = p.textSize || 30;
+    $('#app-textsize-out').textContent = $('#app-textsize').value;
+    $('#app-translation').checked = p.translation !== false;
+    $('#app-verses').checked = p.showVerses !== false;
+    $('#app-autonext').checked = p.autoNext !== false;
+  }
+  function changed(changes, message) {
+    save(changes); applyReaderSettings(); highlightNav(); renderSettings();
+    $('#app-settings-status').textContent = '✓ ' + message + ' saved';
+  }
+  $('#app-reciter').addEventListener('change', e => {
+    stop(); $('#listen-reciter').value = e.target.value; changed({ reciter: e.target.value }, 'Reciter');
+  });
+  $('#app-textsize').addEventListener('input', e => changed({ textSize: Number(e.target.value) }, 'Text size'));
+  $('#app-translation').addEventListener('change', e => changed({ translation: e.target.checked }, 'Translation'));
+  $('#app-verses').addEventListener('change', e => changed({ showVerses: e.target.checked }, 'Show verses'));
+  $('#app-autonext').addEventListener('change', e => changed({ autoNext: e.target.checked }, 'Next Surah'));
+  $('#clear-history').onclick = () => {
+    if (!confirm('Forget where you stopped reading and listening?')) return;
+    stop(); try { localStorage.removeItem('quranStudioSession'); } catch (e) {}
+    changed({ read: null, listen: null }, 'History cleared,');
+  };
+  $('#clear-bookmarks').onclick = () => {
+    if (!confirm('Remove all your bookmarks?')) return;
+    changed({ bookmarks: [] }, 'Bookmarks removed,');
+    if (surah) renderVerses();
+  };
+
   /* ---------- events ---------- */
   document.addEventListener('click', event => {
     const t = event.target.closest('[data-go],[data-continue],[data-surah],[data-act],button[data-mode]');
@@ -427,11 +463,11 @@
   $('#player-play').onclick = toggle;
   $('#player-prev').onclick = () => step(-1);
   $('#player-next').onclick = () => step(1);
-  $('#player-repeat').onclick = e => { repeat = !repeat; e.currentTarget.setAttribute('aria-pressed', String(repeat)); if (wantPlay) prepareNext(); };
+  $('#player-repeat').onclick = e => { repeat = !repeat; e.currentTarget.setAttribute('aria-pressed', String(repeat)); requeue(); };
   $('#listen-reciter').addEventListener('change', e => {
     const playing = wantPlay;
     save({ reciter: e.target.value });
-    audio.pause(); audio.removeAttribute('src'); forgetNext(); tracksKey = ''; pendingSeek = 0;
+    silence(); buffers.clear(); tracksKey = ''; pendingSeek = 0;
     select(current, false);
     if (playing) play(current);
   });
@@ -452,6 +488,7 @@
   document.addEventListener('viewchange', e => {
     const view = e.detail;
     if (['studio', 'settings', 'projects', 'reciters'].includes(view)) pause();
+    if (view === 'appsettings') renderSettings();
     highlightNav();
     if (view === 'home' || view === 'profile') refresh();
     if (view === 'quran') renderList();
@@ -459,7 +496,7 @@
   });
   // Studio sounds and the reader should never play on top of each other.
   $('#studio-view').addEventListener('click', e => { if (e.target.closest('#play-preview,#play-recitation,#auto-create')) pause(); }, true);
-  window.addEventListener('pagehide', () => { if (mode === 'listen' && wantPlay) remember(audio.currentTime); });
+  window.addEventListener('pagehide', () => { const item = playingItem(); if (mode === 'listen' && item) remember(positionIn(item)); });
 
   fillReciters();
   QuranData.loadReciters().then(fillReciters);
