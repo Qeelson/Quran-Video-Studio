@@ -33,6 +33,7 @@
 
   /* ---------- reader state ---------- */
   let surah = 0, verses = [], mode = 'read', current = 0, loading = 0;
+  let loadedTextEdition = '', loadedReciterId = '';
   let tracks = [], tracksKey = '', wantPlay = false, repeat = false, lastSaved = 0, pendingSeek = 0;
 
   const reciterId = () => profile().reciter || readStudioReciter() || 'abu-bakr-shatri';
