@@ -193,7 +193,7 @@ $('#play-preview').onclick=()=>startCanvasPreview();
 const DEFAULT_PREFERENCES={reciter:'',aspect:'landscape',style:'classic',position:'80',surahBannerPosition:'top',surahBannerFontSize:42,arabicSize:36,arabicWeight:400,englishSize:12,arabic:true,english:true};
 function readPreferences(){try{return {...DEFAULT_PREFERENCES,...JSON.parse(localStorage.getItem('quranStudioPreferences')||'{}')}}catch(error){return {...DEFAULT_PREFERENCES}}}
 function setPreferenceForm(p){$('#pref-reciter').value=p.reciter;$('#pref-aspect').value=p.aspect;$('#pref-style').value=p.style;$('#pref-position').value=String(p.position);$('#pref-surah-banner-position').value=p.surahBannerPosition||'top';$('#pref-surah-banner-size').value=p.surahBannerFontSize||42;$('#pref-arabic-size').value=p.arabicSize;$('#pref-arabic-weight').value=String(p.arabicWeight);$('#pref-english-size').value=p.englishSize;$('#pref-arabic').checked=p.arabic;$('#pref-english').checked=p.english}
-function applyPreferences(p){
+function applyPreferences(p){applyingPreferences=true;$('#text-color').value=p.textColor||'#ffffff';syncBannerControls(p);
  if(p.reciter&&Array.from(reciterSelect.options).some(o=>o.value===p.reciter))reciterSelect.value=p.reciter;
  $('#aspect-ratio').value=p.aspect;$('#aspect-ratio').dispatchEvent(new Event('change'));
  
@@ -203,13 +203,14 @@ function applyPreferences(p){
  $('#arabic-weight').value=p.arabicWeight;$('#arabic-weight').dispatchEvent(new Event('input'));
  $('#english-size').value=p.englishSize;$('#english-size').dispatchEvent(new Event('input'));
  $('#arabic-toggle').checked=p.arabic;$('#arabic-toggle').dispatchEvent(new Event('change'));
- $('#english-toggle').checked=p.english;$('#english-toggle').dispatchEvent(new Event('change'));
+ $('#english-toggle').checked=p.english;$('#english-toggle').dispatchEvent(new Event('change'));applyingPreferences=false;
 }
 function currentPreferences(){return {surahBannerFontSize:Number($('#pref-surah-banner-size').value||42),reciter:reciterSelect.value,aspect:$('#aspect-ratio').value,style:$('.style-choice.selected')?.dataset.style||'classic',position:$('#text-position').value,surahBannerPosition:$('#pref-surah-banner-position').value||'top',surahBannerFontSize:Math.max(18,Math.min(100,Number($('#pref-surah-banner-size').value)||42)),arabicSize:Number($('#arabic-size').value),arabicWeight:Number($('#arabic-weight').value),englishSize:Number($('#english-size').value),arabic:$('#arabic-toggle').checked,english:$('#english-toggle').checked}}
 function initPreferences(){const p=readPreferences();setPreferenceForm(p);applyPreferences(p)}
-$('#save-preferences').addEventListener('click',()=>{const p={reciter:$('#pref-reciter').value,aspect:$('#pref-aspect').value,style:$('#pref-style').value,position:$('#pref-position').value,surahBannerPosition:$('#pref-surah-banner-position').value||'top',arabicSize:Math.max(24,Math.min(64,Number($('#pref-arabic-size').value)||36)),arabicWeight:Number($('#pref-arabic-weight').value),englishSize:Math.max(10,Math.min(28,Number($('#pref-english-size').value)||12)),arabic:$('#pref-arabic').checked,english:$('#pref-english').checked};try{localStorage.setItem('quranStudioPreferences',JSON.stringify(p));setPreferenceForm(p);applyPreferences(p);updateSurahBanner();$('#preferences-status').textContent='Your defaults have been saved on this device.'}catch(error){$('#preferences-status').textContent='Could not save preferences in this browser.'}});
-$('#reset-preferences').addEventListener('click',()=>{try{localStorage.removeItem('quranStudioPreferences')}catch(error){}setPreferenceForm(DEFAULT_PREFERENCES);applyPreferences(DEFAULT_PREFERENCES);$('#preferences-status').textContent='App defaults restored. Save my defaults if you want to keep these choices.'});
+$('#save-preferences').addEventListener('click',()=>{const p={reciter:$('#pref-reciter').value,aspect:$('#pref-aspect').value,style:$('#pref-style').value,position:$('#pref-position').value,surahBannerPosition:$('#pref-surah-banner-position').value||'top',arabicSize:Math.max(24,Math.min(64,Number($('#pref-arabic-size').value)||36)),arabicWeight:Number($('#pref-arabic-weight').value),englishSize:Math.max(10,Math.min(28,Number($('#pref-english-size').value)||12)),arabic:$('#pref-arabic').checked,english:$('#pref-english').checked,surahBannerFontSize:Math.max(18,Math.min(100,Number($('#pref-surah-banner-size').value)||42)),textColor:readPreferences().textColor||'#ffffff'};try{localStorage.setItem('quranStudioPreferences',JSON.stringify(p));setPreferenceForm(p);applyPreferences(p);updateSurahBanner();$('#preferences-status').textContent='Your defaults have been saved on this device.'}catch(error){$('#preferences-status').textContent='Could not save preferences in this browser.'}});
+$('#reset-preferences').addEventListener('click',()=>{try{localStorage.removeItem('quranStudioPreferences')}catch(error){}setPreferenceForm(DEFAULT_PREFERENCES);applyPreferences(DEFAULT_PREFERENCES);$('#preferences-status').textContent='App defaults restored and saved.'});
 
+var applyingPreferences=false;
 const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
 function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}
 function fillReciters(){reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+(r.arabicName?' · '+r.arabicName:'')+'</option>').join('')}
@@ -371,3 +372,23 @@ new MutationObserver(queuePreview).observe($('#canvas'),{subtree:true,childList:
 document.fonts?.addEventListener?.('loadingdone',queuePreview);
 ['400 40px "Amiri"','500 24px "DM Sans"','400 42px "Amoshref Thulth"'].forEach(font=>document.fonts?.load(font,'سورة A').then(queuePreview).catch(()=>{}));
 queuePreview();
+
+// Every change is saved as it is made, shown on screen, and restored next time.
+function syncBannerControls(p){$('#banner-size').value=p.surahBannerFontSize||42;$('#banner-size-out').textContent=$('#banner-size').value;$('#banner-position').value=p.surahBannerPosition||'top'}
+let toastTimer;
+function showSaved(message){let toast=$('#saved-toast');if(!toast){toast=document.createElement('div');toast.id='saved-toast';toast.setAttribute('role','status');document.body.append(toast)}toast.textContent=message;toast.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('visible'),2200)}
+function remember(changes,message){if(applyingPreferences)return;const p={...readPreferences(),...changes};try{localStorage.setItem('quranStudioPreferences',JSON.stringify(p))}catch(error){showSaved('This browser could not save your settings.');return}setPreferenceForm(p);syncBannerControls(p);applySurahBannerPosition(p.surahBannerPosition,p.surahBannerFontSize);queuePreview();showSaved('\u2713 '+message+' \u00b7 saved')}
+const on=(selector,type,handler)=>$$(selector).forEach(el=>el.addEventListener(type,()=>handler(el)));
+on('#banner-size','input',el=>remember({surahBannerFontSize:Number(el.value)},'Name size '+el.value));
+on('#banner-position','change',el=>remember({surahBannerPosition:el.value},'Names at the '+el.value));
+on('#arabic-size','input',el=>remember({arabicSize:Number(el.value)},'Arabic size '+el.value));
+on('#arabic-weight','input',el=>remember({arabicWeight:Number(el.value)},'Arabic weight '+el.value));
+on('#english-size','input',el=>remember({englishSize:Number(el.value)},'English size '+el.value));
+on('#text-position','change',el=>remember({position:el.value},'Text position '+el.options[el.selectedIndex].text));
+on('#text-color','input',el=>remember({textColor:el.value},'Text colour'));
+on('#aspect-ratio','change',el=>remember({aspect:el.value},el.value==='portrait'?'Portrait 9:16':'Landscape 16:9'));
+on('.style-choice','click',el=>remember({style:el.dataset.style},el.textContent.trim()+' style'));
+on('#arabic-toggle','change',el=>remember({arabic:el.checked},'Arabic text '+(el.checked?'on':'off')));
+on('#english-toggle','change',el=>remember({english:el.checked},'English translation '+(el.checked?'on':'off')));
+$('#settings-view').addEventListener('change',e=>showSaved('\u2713 '+(e.target.closest('label')?.textContent.trim()||document.querySelector('label[for="'+e.target.id+'"]')?.textContent||'Default')+' \u00b7 saved'));
+initPreferences();

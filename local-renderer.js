@@ -87,7 +87,7 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
      fit*=.92;
     }while(contentHeight>maxHeight&&fit>.3);
     const centerY=canvas.height*(Math.max(8,Math.min(92,Number(options.textPosition??72)))/100);
-    let top=Math.max(bannerHeight,Math.min(centerY-contentHeight/2,canvas.height-contentHeight-8*scale));
+    let top=Math.max(bannerHeight,Math.min(centerY-contentHeight/2,canvas.height-contentHeight-(options.surahBannerPosition==='bottom'?bannerHeight:8*scale)));
     const middle=canvas.width/2;
     // A gold rule with a small diamond in the middle.
     const rule=y=>{const half=canvas.width*.27,gold=ctx.createLinearGradient(middle-half,0,middle+half,0);gold.addColorStop(0,'rgba(217,183,106,0)');gold.addColorStop(.5,'#e6c675');gold.addColorStop(1,'rgba(217,183,106,0)');ctx.save();ctx.shadowBlur=4*scale;ctx.fillStyle=gold;ctx.fillRect(middle-half,y,half-9*scale,1.3*scale);ctx.fillRect(middle+9*scale,y,half-9*scale,1.3*scale);ctx.translate(middle,y+.65*scale);ctx.rotate(Math.PI/4);ctx.fillStyle='#e6c675';ctx.fillRect(-3.2*scale,-3.2*scale,6.4*scale,6.4*scale);ctx.restore()};
