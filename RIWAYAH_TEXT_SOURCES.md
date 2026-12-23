@@ -22,7 +22,7 @@ The quran-text project records package names and SHA-256 hashes, but its own iss
 
 Khalaf ʿan Hamzah is not one of the seven digital editions supplied by quran-text. The app therefore does not invent a text or substitute Hafs. In the reader, it links to a 604-page scanned Khalaf Mushaf hosted by Wikimedia Commons and can still offer timed audio with verse-number placeholders when the recitation provider supplies usable ayah timings. The scan is an external reference, not an app-authored or officially endorsed edition, and it is not synchronised page-by-page with the audio.
 
-Other unsupported riwayat are handled the same way: no Hafs substitution. A matching printed Mushaf is required until a verified digital text source is available.
+Other unsupported riwayat are handled the same way: no Hafs substitution. A matching printed Mushaf is required until a source-backed digital text edition is available. Quran Studio blocks text-based video generation for those unsupported editions rather than producing a video with mismatched Arabic. The Listen reader can still play timed audio when available and shows verse-number placeholders beside the printed Mushaf reference.
 
 ## Waqf and saktah
 
