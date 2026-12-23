@@ -20,7 +20,7 @@
   let availableReciters=bundledReciters.slice();
   const MP3QURAN_API='https://api.mp3quran.net/v4';
   const riwayahTextEditions={
-    hafs_an_asim:'hafs',warsh_an_nafi:'warsh',qalun_an_nafi:'qalun',
+    hafs_an_asim:'hafs',warsh_an_nafi:'warsh',qalun_an_nafi:'qalun',qalun_an_nafi_min_tariq_abi_nashit:'qalun',
     duri_an_abu_amr:'duri',susi_an_abu_amr:'susi',
     shubah_an_asim:'shubah',bazzi_an_ibn_kathir:'bazzi'
   };
@@ -258,7 +258,10 @@
       }).filter(item=>item.numberInSurah>0&&Number.isFinite(item.segmentStartMs)&&Number.isFinite(item.segmentEndMs)&&item.segmentEndMs>item.segmentStartMs);
       if(!ayahs.length)throw new Error('No timed verses are available for this recitation.');
       const firstStart=ayahs[0].segmentStartMs;
-      const bismillah=hasBismillah(surahNumber)&&firstStart>700?{
+      const textEdition=textEditionForReciter(editionId);
+      const unnumberedFatihaBasmalah=Number(surahNumber)===1&&['warsh','qalun','duri','susi'].includes(textEdition);
+      const hasSeparateBasmalah=Number(surahNumber)!==9&&(hasBismillah(surahNumber)||unnumberedFatihaBasmalah);
+      const bismillah=hasSeparateBasmalah&&firstStart>700?{
         number:1,numberInSurah:0,audioUrl,audioSecondary:[],
         segmentStartMs:0,segmentEndMs:firstStart
       }:null;
