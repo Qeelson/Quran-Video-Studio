@@ -65,9 +65,7 @@
         const allRiwayahs=[...new Set(recitations.flatMap(recitation=>
           (recitation.riwayahs||[]).map(item=>String(item.code||'').toLowerCase()).filter(Boolean)
         ))];
-        // Only list special riwayat when this reciter has more than two
-        // distinct riwayat in the catalogue. Recitation styles do not count.
-        if(allRiwayahs.length<=2)return;
+        // Include every uncommon riwayah found for this reciter; styles do not count.
         for(const recitation of recitations){
           if(!recitation.code||!recitation.has_ayah_timings)continue;
           const riwayahCodes=[...new Set((recitation.riwayahs||[])
