@@ -388,3 +388,7 @@ footer{color:#89958b}
 @media(max-width:650px){.studio-category-grid{grid-template-columns:1fr}.studio-category-card{min-height:200px;padding:20px}.azkar-video-grid{grid-template-columns:1fr}.azkar-video-preview-panel{grid-column:auto;grid-row:auto}.azkar-video-canvas{min-height:180px}}
 
 body:not([data-view=quranvideo]) #export-top{display:none}
+
+
+/* Hisnul Muslim chapter separators */
+.azkar-chapter-heading{margin:26px 0 12px;padding:12px 15px;border:1px solid var(--border,#d9dfd8);border-radius:12px;background:rgba(34,91,62,.08);color:var(--text,#20352a);font-size:1rem;line-height:1.5;text-transform:capitalize}
