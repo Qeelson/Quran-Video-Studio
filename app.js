@@ -358,13 +358,14 @@ function surahTitle(name){return String(name).replace(/[\u064B-\u065F\u0670]/g,'
 function reciterBannerName(){const r=QuranData.availableReciters.find(x=>x.id===$('#reciter').value);return r?String(r.arabicName||r.name).replace(/\s*\(.*\)/,''):''}
 function applySurahBannerPosition(position,size=42){const banner=$('#surah-banner');if(!banner)return;banner.dataset.position=position==='bottom'?'bottom':'top';banner.style.setProperty('--surah-scale',Math.max(18,Math.min(100,Number(size)||42))/42);banner.style.setProperty('--surah-name-size',Math.max(18,Math.min(100,Number(size)||42))+'px')}
 function showBismillah(){$('.arabic-preview').textContent=QuranData.BISMILLAH.arabic;$('.translation-preview').textContent=QuranData.BISMILLAH.english}
-function ayahLabel(n){return n?'verse '+n+' of '+currentVerses.length:'Bismillah'}
+function ayahLabel(n){return n?'verse '+n+' of '+currentVerses.filter(v=>Number(v.numberInSurah)>0).length:'Bismillah'}
 function renderVerse(index){const v=currentVerses[index];if(!v)return;let arabic=v.arabic,english=v.english;if(inlineBasmalahForPreview&&Number(v.numberInSurah)===1){const basmalah=currentVerses.find(item=>Number(item.numberInSurah)===0)||QuranData.BISMILLAH;arabic=(basmalah.arabic||'')+' '+arabic;english=(basmalah.english||'')+' '+english}$('.arabic-preview').textContent=arabic;$('.translation-preview').textContent=english;updateSurahBanner()}
 function studioSession(){try{return JSON.parse(localStorage.getItem('quranStudioSession')||'null')}catch(error){return null}}
 ['#surah','#verse-start','#verse-end'].forEach(id=>$(id).addEventListener('change',()=>setTimeout(()=>{try{localStorage.setItem('quranStudioSession',JSON.stringify({surah:Number(surahSelect.value),start:Number($('#verse-start').value)||1,end:id==='#surah'?0:Number($('#verse-end').value)||0,at:Date.now()}))}catch(error){}},0)));
 surahSelect.addEventListener('change',()=>{updateSurahBanner();loadVerses()});function updateVersePreview(){const range=getVerseSelection();const index=currentVerses.findIndex(v=>v.numberInSurah===range.start);renderVerse(Math.max(0,index))}['#verse-start','#verse-end'].forEach(id=>$(id).addEventListener('change',()=>stopContinuousPlayback()));
 $('#verse-start').addEventListener('change',()=>{if(Number($('#verse-end').value)!==0&&Number($('#verse-end').value)<Number($('#verse-start').value))$('#verse-end').value=$('#verse-start').value;updateVersePreview()});$('#verse-end').addEventListener('change',updateVersePreview);
 let recitationTracks=[],recitationIndex=0,recitationBusy=false;
+let inlineBasmalahForPreview=false;
 function audioStatus(message,error=false){const el=$('#audio-status');if(el){el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}}
 function stopRecitation(){stopContinuousPlayback();previewTracks=[];recitationTracks=[];recitationIndex=0;recitationBusy=false;audioStatus('Playback stopped.')}
 async function playRecitation(){try{await toggleContinuous('recitation');recitationBusy=!!continuousContext&&continuousContext.state==='running'}catch(error){stopContinuousPlayback();recitationBusy=false;audioStatus(error.message||'Could not load recitation audio.',true)}}
