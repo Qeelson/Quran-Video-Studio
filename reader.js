@@ -71,6 +71,8 @@
         if (token !== loading) return;
         if (e.code === 'UNSUPPORTED_RIWAYAH_TEXT' && e.mushafUrl) {
           $('#verses').innerHTML = '<div class="reader-note riwayah-mushaf-fallback"><b>Printed Mushaf view required</b><p>This riwayah does not yet have a verified digital text in our text collection. We will not display Hafs text in its place. Open the scanned Mushaf for Khalaf ʿan Hamzah below. It is a separate 604-page document and is not yet synchronised page-by-page with audio.</p><a class="primary" href="' + esc(e.mushafUrl) + '" target="_blank" rel="noopener">Open Khalaf ʿan Hamzah Mushaf (PDF)</a><p class="hint">Source: Wikimedia Commons scan, identified as the Khalaf ʿan Hamzah Mushaf. Check the printed copy with a qualified teacher for study and recitation.</p><button class="secondary" id="retry-surah">Try digital text again</button></div>';
+        } else if (e.code === 'UNSUPPORTED_RIWAYAH_TEXT') {
+          $('#verses').innerHTML = '<div class="reader-note riwayah-mushaf-fallback"><b>No verified digital text for this riwayah yet</b><p>Hafs text is not substituted. Please use a printed Mushaf that matches the selected riwayah. We will add a digital edition only when a suitable source is verified.</p><button class="secondary" id="retry-surah">Try again</button></div>';
         } else {
           $('#verses').innerHTML = '<p class="reader-note">Could not load the selected riwayah text. Check your connection and try again. <button class="secondary" id="retry-surah">Try again</button></p>';
         }
