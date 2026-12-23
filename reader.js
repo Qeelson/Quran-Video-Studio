@@ -493,7 +493,7 @@
   document.addEventListener('listen', () => go('listen'));
   document.addEventListener('viewchange', e => {
     const view = e.detail;
-    if (['studio', 'settings', 'projects', 'reciters'].includes(view)) pause();
+    if (view !== 'reader') pause();
     if (view === 'appsettings') renderSettings();
     highlightNav();
     if (view === 'home' || view === 'profile') refresh();
