@@ -16,27 +16,9 @@
     {id:'5',name:'Hani Ar Rifai'}
   ];
   const reciterAPI='https://alfurqan.online/api/v1';
-  const bundledReciters=[{"id":"abdul-basit-murattal","name":"Abdul Basit Abdul Samad (Murattal)","arabicName":"عبد الباسط عبد الصمد (مرتل)"},{"id":"abdul-basit-mujawwad","name":"Abdul Basit Abdul Samad (Mujawwad)","arabicName":"عبد الباسط عبد الصمد (مجود)"},{"id":"husary","name":"Mahmoud Khalil Al-Hussary","arabicName":"محمود خليل الحصري"},{"id":"husary-mujawwad","name":"Mahmoud Khalil Al-Hussary (Mujawwad)","arabicName":"محمود خليل الحصري (مجود)"},{"id":"minshawy-murattal","name":"Mohamed Siddiq Al-Minshawi (Murattal)","arabicName":"محمد صديق المنشاوي (مرتل)"},{"id":"minshawy-mujawwad","name":"Mohamed Siddiq Al-Minshawi (Mujawwad)","arabicName":"محمد صديق المنشاوي (مجود)"},{"id":"ghamadi","name":"Saad Al-Ghamdi","arabicName":"سعد الغامدي"},{"id":"maher-almuaiqly","name":"Maher Al-Muaiqly","arabicName":"ماهر المعيقلي"},{"id":"muhammad-ayyoub","name":"Muhammad Ayyub","arabicName":"محمد أيوب"},{"id":"abu-bakr-shatri","name":"Abu Bakr Al-Shatri","arabicName":"أبو بكر الشاطري"},{"id":"hani-rifai","name":"Hani Ar-Rifai","arabicName":"هاني الرفاعي"},{"id":"ahmed-al-ajamy","name":"Ahmed ibn Ali al-Ajamy","arabicName":"أحمد بن علي العجمي"},{"id":"nasser-alqatami","name":"Nasser Al-Qatami","arabicName":"ناصر القطامي"},{"id":"mohammad-tablaway","name":"Mohammad al-Tablaway","arabicName":"محمد الطبلاوي"},{"id":"salaah-bukhatir","name":"Salaah AbdulRahman Bukhatir","arabicName":"صلاح عبد الرحمن بخاطر"},{"id":"muhsin-al-qasim","name":"Muhsin Al-Qasim","arabicName":"محسن القاسم"},{"id":"abdullaah-al-juhaynee","name":"Abdullaah Awwaad Al-Juhaynee","arabicName":"عبد الله عواد الجهني"},{"id":"salah-al-budair","name":"Salah Al-Budair","arabicName":"صلاح البدير"},{"id":"abdullah-matroud","name":"Abdullah Matroud","arabicName":"عبد الله مطرود"},{"id":"ahmed-neana","name":"Ahmed Neana","arabicName":"أحمد نعينع"},{"id":"muhammad-abdulkareem","name":"Muhammad Abdul Kareem","arabicName":"محمد عبد الكريم"},{"id":"khalefa-al-tunaiji","name":"Khalefa Al-Tunaiji","arabicName":"خليفة الطنيجي"},{"id":"mahmoud-al-banna","name":"Mahmoud Ali Al-Banna","arabicName":"محمود علي البنا"},{"id":"khaalid-al-qahtaanee","name":"Khaalid Abdullaah Al-Qahtaanee","arabicName":"خالد عبد الله القحطاني"},{"id":"yasser-ad-dussary","name":"Yasser Ad-Dussary","arabicName":"ياسر الدوسري"},{"id":"ali-hajjaj-alsuesy","name":"Ali Hajjaj Al-Suesy","arabicName":"علي حجاج السويسي"},{"id":"sahl-yassin","name":"Sahl Yassin","arabicName":"سهل ياسين"},{"id":"aziz-alili","name":"Aziz Alili","arabicName":"عزيز عليلي"},{"id":"yaser-salamah","name":"Yaser Salamah","arabicName":"ياسر سلامة"},{"id":"akram-alalaqimy","name":"Akram Al-Alaqimy","arabicName":"أكرم العلاقمي"},{"id":"ali-jaber","name":"Ali Jaber","arabicName":"علي جابر"},{"id":"fares-abbad","name":"Fares Abbad","arabicName":"فارس عباد"},{"id":"ayman-sowaid","name":"Ayman Sowaid","arabicName":"أيمن سويد"},{"id":"ibrahim-akhdar","name":"Ibrahim Al-Akhdar","arabicName":"إبراهيم الأخضر"},{"id":"parhizgar","name":"Shahriar Parhizgar","arabicName":"شهریار پرهیزگار"},{"id":"saood-ash-shuraym","name":"Saud Al-Shuraim","arabicName":"سعود الشريم"},{"id":"abdullah-basfar","name":"Abdullah Basfar","arabicName":"عبد الله بصفر"},{"id":"hudhaify","name":"Ali Al-Hudhaify","arabicName":"علي الحذيفي"},{"id":"muhammad-jibreel","name":"Muhammad Jibreel","arabicName":"محمد جبريل"},{"id":"karim-mansoori","name":"Karim Mansoori","arabicName":"كريم منصوري"},{"id":"mustafa-ismail","name":"Mustafa Ismail","arabicName":"مصطفى إسماعيل"},{"id":"warsh-abdul-basit","name":"Abdul Basit (Warsh)","arabicName":"عبد الباسط (ورش)"},{"id":"warsh-ibrahim-aldosary","name":"Ibrahim Al-Dosary (Warsh)","arabicName":"إبراهيم الدوسري (ورش)"},{"id":"warsh-yassin-al-jazaery","name":"Yassin Al-Jazaery (Warsh)","arabicName":"ياسين الجزائري (ورش)"},{"id":"1","name":"Mishary Rashid Alafasy","arabicName":"مشاري بن راشد العفاسي"},{"id":"everyayah-sudais","name":"Abdul Rahman Al-Sudais","arabicName":"عبد الرحمن السديس","source":"everyayah","folder":"Abdurrahmaan_As-Sudais_192kbps"}];
+  const bundledReciters=[{"id":"abdul-basit-murattal","name":"Abdul Basit Abdul Samad (Murattal)","arabicName":"عبد الباسط عبد الصمد (مرتل)"},{"id":"abdul-basit-mujawwad","name":"Abdul Basit Abdul Samad (Mujawwad)","arabicName":"عبد الباسط عبد الصمد (مجود)"},{"id":"husary","name":"Mahmoud Khalil Al-Hussary","arabicName":"محمود خليل الحصري"},{"id":"husary-mujawwad","name":"Mahmoud Khalil Al-Hussary (Mujawwad)","arabicName":"محمود خليل الحصري (مجود)"},{"id":"minshawy-murattal","name":"Mohamed Siddiq Al-Minshawi (Murattal)","arabicName":"محمد صديق المنشاوي (مرتل)"},{"id":"minshawy-mujawwad","name":"Mohamed Siddiq Al-Minshawi (Mujawwad)","arabicName":"محمد صديق المنشاوي (مجود)"},{"id":"ghamadi","name":"Saad Al-Ghamdi","arabicName":"سعد الغامدي"},{"id":"maher-almuaiqly","name":"Maher Al-Muaiqly","arabicName":"ماهر المعيقلي"},{"id":"muhammad-ayyoub","name":"Muhammad Ayyub","arabicName":"محمد أيوب"},{"id":"abu-bakr-shatri","name":"Abu Bakr Al-Shatri","arabicName":"أبو بكر الشاطري"},{"id":"hani-rifai","name":"Hani Ar-Rifai","arabicName":"هاني الرفاعي"},{"id":"ahmed-al-ajamy","name":"Ahmed ibn Ali al-Ajamy","arabicName":"أحمد بن علي العجمي"},{"id":"nasser-alqatami","name":"Nasser Al-Qatami","arabicName":"ناصر القطامي"},{"id":"mohammad-tablaway","name":"Mohammad al-Tablaway","arabicName":"محمد الطبلاوي"},{"id":"salaah-bukhatir","name":"Salaah AbdulRahman Bukhatir","arabicName":"صلاح عبد الرحمن بخاطر"},{"id":"muhsin-al-qasim","name":"Muhsin Al-Qasim","arabicName":"محسن القاسم"},{"id":"abdullaah-al-juhaynee","name":"Abdullaah Awwaad Al-Juhaynee","arabicName":"عبد الله عواد الجهني"},{"id":"salah-al-budair","name":"Salah Al-Budair","arabicName":"صلاح البدير"},{"id":"abdullah-matroud","name":"Abdullah Matroud","arabicName":"عبد الله مطرود"},{"id":"ahmed-neana","name":"Ahmed Neana","arabicName":"أحمد نعينع"},{"id":"muhammad-abdulkareem","name":"Muhammad Abdul Kareem","arabicName":"محمد عبد الكريم"},{"id":"khalefa-al-tunaiji","name":"Khalefa Al-Tunaiji","arabicName":"خليفة الطنيجي"},{"id":"mahmoud-al-banna","name":"Mahmoud Ali Al-Banna","arabicName":"محمود علي البنا"},{"id":"khaalid-al-qahtaanee","name":"Khaalid Abdullaah Al-Qahtaanee","arabicName":"خالد عبد الله القحطاني"},{"id":"yasser-ad-dussary","name":"Yasser Ad-Dussary","arabicName":"ياسر الدوسري"},{"id":"ali-hajjaj-alsuesy","name":"Ali Hajjaj Al-Suesy","arabicName":"علي حجاج السويسي"},{"id":"sahl-yassin","name":"Sahl Yassin","arabicName":"سهل ياسين"},{"id":"aziz-alili","name":"Aziz Alili","arabicName":"عزيز عليلي"},{"id":"yaser-salamah","name":"Yaser Salamah","arabicName":"ياسر سلامة"},{"id":"akram-alalaqimy","name":"Akram Al-Alaqimy","arabicName":"أكرم العلاقمي"},{"id":"ali-jaber","name":"Ali Jaber","arabicName":"علي جابر"},{"id":"fares-abbad","name":"Fares Abbad","arabicName":"فارس عباد"},{"id":"ayman-sowaid","name":"Ayman Sowaid","arabicName":"أيمن سويد"},{"id":"ibrahim-akhdar","name":"Ibrahim Al-Akhdar","arabicName":"إبراهيم الأخضر"},{"id":"parhizgar","name":"Shahriar Parhizgar","arabicName":"شهریار پرهیزگار"},{"id":"saood-ash-shuraym","name":"Saud Al-Shuraim","arabicName":"سعود الشريم"},{"id":"abdullah-basfar","name":"Abdullah Basfar","arabicName":"عبد الله بصفر"},{"id":"hudhaify","name":"Ali Al-Hudhaify","arabicName":"علي الحذيفي"},{"id":"muhammad-jibreel","name":"Muhammad Jibreel","arabicName":"محمد جبريل"},{"id":"karim-mansoori","name":"Karim Mansoori","arabicName":"كريم منصوري"},{"id":"mustafa-ismail","name":"Mustafa Ismail","arabicName":"مصطفى إسماعيل"},{"id":"warsh-abdul-basit","name":"Abdul Basit (Warsh)","arabicName":"عبد الباسط (ورش)"},{"id":"warsh-ibrahim-aldosary","name":"Ibrahim Al-Dosary (Warsh)","arabicName":"إبراهيم الدوسري (ورش)"},{"id":"warsh-yassin-al-jazaery","name":"Yassin Al-Jazaery (Warsh)","arabicName":"ياسين الجزائري (ورش)"},{"id":"mishary-alafasy","name":"Mishary Rashid Alafasy","arabicName":"مشاري بن راشد العفاسي","source":"everyayah","folder":"Alafasy_128kbps"},{"id":"everyayah-sudais","name":"Abdul Rahman Al-Sudais","arabicName":"عبد الرحمن السديس","source":"everyayah","folder":"Abdurrahmaan_As-Sudais_192kbps"}];
   let availableReciters=bundledReciters.slice();
   const MP3QURAN_API='https://api.mp3quran.net/v4';
-  const requestedReciters=[
-    {query:'Abdul Rahman Al-Sudais',aliases:['abdul rahman al sudais','abdulrahman al sudais','abdurrahman as sudais','abderrahman al soudais']},
-    {query:'Idris Abkar',aliases:['idris abkar','idrees abkar']},
-    {query:'Bandar Baleela',aliases:['bandar baleela','bandar balila']},
-    {query:'Ahmad Al-Nufais',aliases:['ahmad al nufais','ahmad al nufays']},
-    {query:'Raad Al-Kurdi',aliases:['raad al kurdi','raad al-kurdi']},
-    {query:'Hazza Al-Balushi',aliases:['hazza al balushi','hazza al balushi']},
-    {query:'Islam Sobhi',aliases:['islam sobhi','islam subhi']},
-    {query:'Noreen Muhammad Siddiq',aliases:['noreen muhammad siddiq','nourin muhammad siddiq','nourain siddiq']},
-    {query:'Nabil Al-Rifai',aliases:['nabil al rifai','nabil al-rifai']},
-    {query:'Abdulrashid Sufi',aliases:['abdulrashid sufi','abdul rashid sufi']},
-    {query:'Mansour Al-Salimi',aliases:['mansour al salimi','mansur al salimi']},
-    {query:'Muhammad Al-Luhaidan',aliases:['muhammad al luhaidan','mohammed al luhaidan']},
-    {query:'Badr Al-Turki',aliases:['badr al turki','badr al-turki']},
-    {query:'Abdulaziz Al-Zahrani',aliases:['abdulaziz al zahrani','abdul aziz al zahrani']},
-    {query:'Khalid Al-Jalil',aliases:['khalid al jalil','khaled al jalil']},
-    {query:'Mishary Rashid Alafasy',aliases:['mishary rashid alafasy','mishary alafasy','mishary rashid al afasy']}
-  ];
   const riwayahNames={
     hafs_an_asim:'Hafs an Asim',warsh_an_nafi:'Warsh an Nafi',qalun_an_nafi:'Qalun an Nafi',
     qalun_an_nafi_min_tariq_abi_nashit:'Qalun an Nafi (Abi Nashit)',
@@ -49,30 +31,43 @@
   const normalizeReciterName=value=>String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
   async function loadMP3QuranReciters(){
     const additions=[];
-    await Promise.all(requestedReciters.map(async target=>{
+    // Check every reciter currently offered by the app, including the live
+    // catalogue, rather than a hand-picked subset.
+    const targets=[...new Map(availableReciters
+      .filter(item=>item.name&&!item.source)
+      .map(item=>[normalizeReciterName(item.name),{query:item.name,aliases:[normalizeReciterName(item.name)]}])
+    ).values()];
+    const checked=new Set();
+    await Promise.all(targets.map(async target=>{
       try{
         const searchResponse=await fetch(MP3QURAN_API+'/reciters?q='+encodeURIComponent(target.query)+'&locale=en',{cache:'force-cache',signal:AbortSignal.timeout?.(12000)});
         if(!searchResponse.ok)return;
         const searchPayload=await searchResponse.json();
         const candidates=Array.isArray(searchPayload.data)?searchPayload.data:[];
-        const aliases=target.aliases.map(normalizeReciterName);
+        const aliases=target.aliases;
         const reciter=candidates.find(item=>{
           const name=normalizeReciterName(item.name_latin||item.name);
-          return aliases.some(alias=>name===alias||name.includes(alias)||alias.includes(name));
+          return aliases.some(alias=>alias===name||name.includes(alias)||alias.includes(name));
         });
-        if(!reciter?.code)return;
+        if(!reciter?.code||checked.has(reciter.code))return;
+        checked.add(reciter.code);
         const recitationsResponse=await fetch(MP3QURAN_API+'/recitations?reciter='+encodeURIComponent(reciter.code)+'&all=true&locale=en',{cache:'force-cache',signal:AbortSignal.timeout?.(12000)});
         if(!recitationsResponse.ok)return;
         const recitationsPayload=await recitationsResponse.json();
         const recitations=Array.isArray(recitationsPayload.data)?recitationsPayload.data:[];
+        const allRiwayahs=[...new Set(recitations.flatMap(recitation=>
+          (recitation.riwayahs||[]).map(item=>String(item.code||'').toLowerCase()).filter(Boolean)
+        ))];
+        // Only list special riwayat when this reciter has more than two
+        // distinct riwayat in the catalogue. Recitation styles do not count.
+        if(allRiwayahs.length<=2)return;
         for(const recitation of recitations){
           if(!recitation.code||!recitation.has_ayah_timings)continue;
-          const riwayahCodes=(recitation.riwayahs||[]).map(item=>String(item.code||'').toLowerCase());
-          const uncommonRiwayahs=riwayahCodes
+          const uncommonRiwayahs=[...new Set((recitation.riwayahs||[])
+            .map(item=>String(item.code||'').toLowerCase())
             .filter(code=>code&&code!=='hafs_an_asim')
-            .map(code=>riwayahNames[code]||code.replace(/_/g,' '));
-          // Hafs is the familiar default: keep it unlabelled and use the
-          // bundled reciter entry. Only surface additional riwayat in brackets.
+            .map(code=>riwayahNames[code]||code.replace(/_/g,' '))
+          )];
           if(!uncommonRiwayahs.length)continue;
           const riwayah=uncommonRiwayahs.join(' + ');
           const latinName=reciter.name_latin||reciter.name;
@@ -84,7 +79,7 @@
             coverageSurahs:Array.isArray(recitation.coverage?.surahs)?recitation.coverage.surahs:null
           });
         }
-      }catch(error){console.warn('Could not load MP3Quran catalogue for '+target.query,error)}
+      }catch(error){console.warn('Could not inspect MP3Quran recitations for '+target.query,error)}
     }));
     const byId=new Map(availableReciters.map(item=>[item.id,item]));
     const identities=new Set(availableReciters.map(item=>normalizeReciterName(item.name)));
