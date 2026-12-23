@@ -427,3 +427,18 @@ body[data-text-edition="qalun"]{--quran-riwayah-font:"Quran qalun"}
 body[data-text-edition="duri"]{--quran-riwayah-font:"Quran duri"}
 body[data-text-edition="susi"]{--quran-riwayah-font:"Quran susi"}
 body[data-text-edition="bazzi"]{--quran-riwayah-font:"Quran bazzi"}
+
+/* Reader layout switch: a traditional Mushaf-like page or Arabic with translation. */
+.reading-layout-switch{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.reading-layout-switch button{border:0;background:transparent;color:var(--muted);padding:9px 12px;border-radius:7px;font:inherit;font-weight:600;cursor:pointer}
+.reading-layout-switch button[aria-pressed="true"]{background:#344638;color:#f1dfb8}
+#reader-view[data-reading-layout="mushaf"] #verses{max-width:920px;margin:22px auto;padding:clamp(16px,4vw,42px);background:#f6f0df;color:#242017;border:1px solid #d5c9a9;border-radius:8px;box-shadow:0 8px 30px #0002}
+#reader-view[data-reading-layout="mushaf"] #verses .verse{padding:8px 0;margin:0;border:0;border-bottom:1px solid #d9cfb9;background:transparent;text-align:justify}
+#reader-view[data-reading-layout="mushaf"] #verses .verse:last-of-type{border-bottom:0}
+#reader-view[data-reading-layout="mushaf"] #verses .verse-arabic{margin:0;color:#211d16;font-size:calc(var(--reading-size,30px) * 1.22);line-height:2.05;text-align:justify}
+#reader-view[data-reading-layout="mushaf"] #verses .verse-english,
+#reader-view[data-reading-layout="mushaf"] #verses .verse-tools{display:none}
+#reader-view[data-reading-layout="mushaf"] #verses .bismillah .verse-arabic{text-align:center;font-size:calc(var(--reading-size,30px) * 1.35)}
+.mushaf-ayah-marker{display:inline-block;color:#866b36;font-size:.72em;white-space:nowrap;margin-inline:.12em}
+#reader-view[data-reading-layout="translation"] #verses .verse-english{display:block}
+@media(max-width:640px){.reader-options{flex-wrap:wrap}.reading-layout-switch{width:100%;order:-1}.reading-layout-switch button{flex:1}}
