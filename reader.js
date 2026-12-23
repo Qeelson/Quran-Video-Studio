@@ -429,11 +429,52 @@
     try { await surahs(); renderProfile(); renderCards(); } catch (e) {}
   }
 
+  let listenSelectedReciter = '';
+  function renderListenReciters() {
+    const grid = $('#listen-reciter-grid');
+    if (!grid) return;
+    $('#listen-surah-panel').classList.add('hidden');
+    grid.classList.remove('hidden');
+    grid.innerHTML = QuranData.availableReciters.map(item =>
+      '<button type="button" class="listen-reciter-card" data-listen-reciter="' + esc(item.id) + '">' +
+        '<span class="listen-reciter-avatar">♪</span><span class="listen-reciter-copy"><b>' + esc(item.name) + '</b>' +
+        (item.arabicName ? '<small dir="rtl">' + esc(item.arabicName) + '</small>' : '') +
+        '</span><span class="listen-reciter-arrow">›</span></button>'
+    ).join('') || '<p class="reader-note">No reciters are available right now.</p>';
+  }
+  async function renderListenSurahs(reciter) {
+    const item = QuranData.availableReciters.find(r => r.id === String(reciter));
+    if (!item) return renderListenReciters();
+    listenSelectedReciter = item.id;
+    save({ reciter: item.id });
+    $('#listen-reciter-grid').classList.add('hidden');
+    $('#listen-surah-panel').classList.remove('hidden');
+    $('#listen-selected-name').textContent = item.name;
+    const host = $('#listen-surah-list');
+    host.innerHTML = '<p class="reader-note">Checking available Surahs…</p>';
+    try {
+      const list = await QuranData.surahsForReciter(item.id);
+      if (listenSelectedReciter !== item.id) return;
+      $('#listen-availability-note').textContent = list.length + ' Surah' + (list.length === 1 ? '' : 's') + ' available for this recitation.';
+      const render = () => {
+        const q = String($('#listen-surah-search').value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        host.innerHTML = list.filter(s => !q || String(s.number).includes(q) || (s.englishName + ' ' + s.englishNameTranslation).toLowerCase().replace(/[^a-z0-9]/g, '').includes(q))
+          .map(s => '<button type="button" class="surah-item" data-listen-surah="' + s.number + '" data-listen-edition="' + esc(item.id) + '"><span class="verse-number">' + s.number + '</span><span class="surah-item-name"><b>' + esc(s.englishName) + '</b><small>' + esc(s.englishNameTranslation) + (s.numberOfAyahs ? ' · ' + s.numberOfAyahs + ' verses' : '') + '</small></span><span class="surah-item-arabic" dir="rtl">' + esc(s.name) + '</span></button>').join('') ||
+          '<p class="reader-note">No available Surahs match your search.</p>';
+      };
+      $('#listen-surah-search').value = '';
+      $('#listen-surah-search').oninput = render;
+      render();
+    } catch (error) {
+      host.innerHTML = '<p class="reader-note">Could not check this reciter’s available Surahs. Please check your connection and try again.</p>';
+    }
+  }
   function go(view) {
     if (view === 'listen') {
-      const last = profile().listen;
       if (mode === 'listen' && surah) { show('reader'); applyReaderSettings(); select(current, true); }
-      else open(last?.surah || surah || 1, last?.ayah, 'listen');
+      else { show('listen'); renderListenReciters(); }
+    } else if (view === 'listen-surahs' || (view === 'quran' && mode === 'listen' && surah)) {
+      show('listen'); renderListenSurahs(listenSelectedReciter || reciterId());
     } else show(view);
   }
   function resume(kind) {
@@ -479,6 +520,15 @@
 
   /* ---------- events ---------- */
   document.addEventListener('click', event => {
+    const reciterCard = event.target.closest('[data-listen-reciter]');
+    if (reciterCard) return renderListenSurahs(reciterCard.dataset.listenReciter);
+    const listenSurah = event.target.closest('[data-listen-surah]');
+    if (listenSurah) {
+      const selected = listenSurah.dataset.listenEdition;
+      save({ reciter: selected });
+      listenSelectedReciter = selected;
+      return open(Number(listenSurah.dataset.listenSurah), 1, 'listen');
+    }
     const t = event.target.closest('[data-go],[data-continue],[data-surah],[data-act],button[data-mode]');
     if (!t) return;
     if (t.dataset.go) return go(t.dataset.go);
@@ -542,6 +592,10 @@
   window.addEventListener('pagehide', () => { const item = playingItem(); if (mode === 'listen' && item) remember(positionIn(item)); });
 
   fillReciters();
-  QuranData.loadReciters().then(fillReciters);
+  QuranData.loadReciters().then(() => {
+    fillReciters();
+    if (document.body.dataset.view === 'listen') renderListenReciters();
+  });
+  $('#listen-back-reciters')?.addEventListener('click', renderListenReciters);
   show('home');
 })();
