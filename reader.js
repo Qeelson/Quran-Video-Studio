@@ -127,6 +127,29 @@
   const FIRST_BATCH = 10, AHEAD_SECONDS = 90;
   let ctx = null, timeline = [], nextIndex = 0, filling = false, run = 0, monitor = 0;
   const buffers = new Map();
+  const nativePlayback = window.Capacitor?.Plugins?.QuranPlayback;
+  let nativeListenersReady = false, nativeStarted = false;
+  async function prepareNativePlayback() {
+    if (!nativePlayback || nativeListenersReady) return;
+    nativeListenersReady = true;
+    try {
+      await nativePlayback.addListener('play', () => toggle());
+      await nativePlayback.addListener('pause', () => pause());
+      await nativePlayback.requestNotificationPermission();
+    } catch (e) { console.warn('Android playback notification setup failed', e); }
+  }
+  function updateNativePlayback(playing, start = false) {
+    if (!nativePlayback) return;
+    const title = nameOf(surah) + ' · ' + label(verses[current]?.numberInSurah);
+    const payload = { title, artist: reciterName(), playing };
+    const action = start || !nativeStarted ? 'start' : 'update';
+    nativePlayback[action](payload).then(() => { nativeStarted = true; }).catch(e => console.warn('Android media notification failed', e));
+  }
+  function stopNativePlayback() {
+    if (!nativePlayback || !nativeStarted) return;
+    nativeStarted = false;
+    nativePlayback.stop().catch(e => console.warn('Could not stop Android media notification', e));
+  }
 
   // Where the voice starts and ends inside a verse, so the silent edges can be skipped.
   function voiceBounds(buffer) {
@@ -179,7 +202,7 @@
     timeline.forEach(item => { try { item.source.stop(); } catch (e) {} });
     timeline = []; filling = false;
   }
-  function stop() { silence(); wantPlay = false; buffers.clear(); tracksKey = ''; status(''); updatePlayButton(); }
+  function stop() { silence(); wantPlay = false; buffers.clear(); tracksKey = ''; status(''); updatePlayButton(); stopNativePlayback(); }
   function pause() {
     if (!wantPlay) return;
     const item = playingItem();
@@ -187,7 +210,7 @@
     // Still loading: drop it. Already playing: freeze the clock, keeping everything loaded.
     if (item) { ctx.suspend(); if (mode === 'listen') remember(positionIn(item)); }
     else silence();
-    status(''); updatePlayButton();
+    status(''); updatePlayButton(); updateNativePlayback(false);
   }
   function playingItem() {
     if (!ctx) return null;
@@ -227,7 +250,7 @@
   function tick() {
     if (!wantPlay || !timeline.length) return;
     const item = playingItem();
-    if (item.index !== current) { select(item.index, true); remember(0); setMediaSession(); }
+    if (item.index !== current) { select(item.index, true); remember(0); setMediaSession(); updateNativePlayback(true); }
     while (timeline.length > 1 && timeline[0] !== item && timeline[0].over < ctx.currentTime) timeline.shift();
     if (Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(positionIn(item)); }
     const last = timeline[timeline.length - 1];
@@ -237,7 +260,7 @@
   }
   async function finishSurah() {
     silence();
-    if (surah >= 114 || profile().autoNext === false) { wantPlay = false; updatePlayButton(); return; }
+    if (surah >= 114 || profile().autoNext === false) { wantPlay = false; updatePlayButton(); stopNativePlayback(); return; }
     const from = document.body.dataset.view;
     await open(surah + 1, 1, 'listen');
     if (from !== 'reader') show(from);
@@ -247,6 +270,7 @@
   async function play(index, time = 0) {
     if (!verses.length) return;
     mode = 'listen'; applyReaderSettings();
+    prepareNativePlayback();
     silence();
     // Must happen during the tap, or phones keep the sound blocked.
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
@@ -285,6 +309,7 @@
     status(''); pendingSeek = 0;
     remember(time);
     setMediaSession();
+    updateNativePlayback(true, true);
     monitor = setInterval(tick, 150);
   }
   // Drop what is queued after the current verse, for example when repeat is switched.
@@ -302,12 +327,13 @@
     navigator.mediaSession.metadata = new MediaMetadata({ title: nameOf(surah) + ' · ' + label(verses[current].numberInSurah), artist: reciterName(), album: 'Quran Studio' });
     const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
     set('play', toggle); set('pause', pause); set('nexttrack', () => step(1)); set('previoustrack', () => step(-1));
+    updateNativePlayback(wantPlay);
   }
   function toggle() {
     if (wantPlay) return pause();
     const item = playingItem();
     if (item && tracksKey === surah + ':' + reciterId() && item.index === current) {
-      wantPlay = true; ctx.resume(); updatePlayButton(); clearInterval(monitor); monitor = setInterval(tick, 150);
+      wantPlay = true; ctx.resume(); updatePlayButton(); updateNativePlayback(true); clearInterval(monitor); monitor = setInterval(tick, 150);
     } else play(current, pendingSeek);
   }
   function step(by) {
