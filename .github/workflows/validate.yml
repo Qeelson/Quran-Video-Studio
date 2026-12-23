@@ -21,6 +21,9 @@ jobs:
           node --check app.js
           node --check quran-data.js
           node --check reader.js
+          node --check preview-engine.js
+          node --check azkar-data.js
+          node --check azkar.js
           node --check server/index.js
       - name: Install backend dependencies
         run: npm install
