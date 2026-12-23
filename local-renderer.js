@@ -94,15 +94,15 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
     // A gold rule with a small diamond in the middle.
     const rule=y=>{const half=canvas.width*.27,gold=ctx.createLinearGradient(middle-half,0,middle+half,0);gold.addColorStop(0,'rgba(217,183,106,0)');gold.addColorStop(.5,'#e6c675');gold.addColorStop(1,'rgba(217,183,106,0)');ctx.save();ctx.shadowBlur=4*scale;ctx.fillStyle=gold;ctx.fillRect(middle-half,y,half-9*scale,1.3*scale);ctx.fillRect(middle+9*scale,y,half-9*scale,1.3*scale);ctx.translate(middle,y+.65*scale);ctx.rotate(Math.PI/4);ctx.fillStyle='#e6c675';ctx.fillRect(-3.2*scale,-3.2*scale,6.4*scale,6.4*scale);ctx.restore()};
     if(classic){const shade=ctx.createRadialGradient(middle,top+contentHeight/2,0,middle,top+contentHeight/2,Math.max(canvas.width*.7,contentHeight));shade.addColorStop(0,'rgba(0,0,0,.45)');shade.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=shade;ctx.fillRect(0,0,canvas.width,canvas.height)}
-    if(cinematic){const from=Math.max(0,top-90*scale),fade=ctx.createLinearGradient(0,from,0,canvas.height);fade.addColorStop(0,'rgba(0,0,0,0)');fade.addColorStop(.4,'rgba(0,0,0,.62)');fade.addColorStop(1,'rgba(0,0,0,.92)');ctx.fillStyle=fade;ctx.fillRect(0,from,canvas.width,canvas.height-from)}
+    if(cinematic){const from=Math.max(0,top-90*scale),fade=ctx.createLinearGradient(0,from,0,canvas.height);fade.addColorStop(0,'rgba(0,0,0,0)');fade.addColorStop(.4,'rgba(0,0,0,.32)');fade.addColorStop(1,'rgba(0,0,0,.65)');ctx.fillStyle=fade;ctx.fillRect(0,from,canvas.width,canvas.height-from)}
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.shadowColor=cinematic?'rgba(255,190,90,.75)':'rgba(0,0,0,.85)';ctx.shadowBlur=(cinematic?16:minimal?3:8)*scale;
+    ctx.shadowColor=cinematic?'rgba(0,0,0,1)':'rgba(0,0,0,.85)';ctx.shadowBlur=(cinematic?5:minimal?3:8)*scale;if(cinematic)ctx.shadowOffsetX=ctx.shadowOffsetY=4*scale;
     if(classic){rule(top+6*scale);top+=ornament}
     if(arabicLines.length){ctx.direction='rtl';ctx.font=arabicFont;ctx.fillStyle=custom||(cinematic?'#ffe9bd':'#ffffff');arabicLines.forEach((line,i)=>ctx.fillText(line,middle,top+arabicLineHeight*(i+.5),maxWidth));top+=arabicLines.length*arabicLineHeight+gap}
-    ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=(minimal?3:6)*scale;
+    ctx.shadowColor='rgba(0,0,0,.95)';ctx.shadowBlur=(minimal?3:cinematic?4:6)*scale;if(cinematic)ctx.shadowOffsetX=ctx.shadowOffsetY=3*scale;
     if(englishLines.length){ctx.direction='ltr';ctx.font=englishFont;ctx.fillStyle=custom||(classic?'#f3e3bb':'#f4f2ea');if(minimal)ctx.globalAlpha=.85;englishLines.forEach((line,i)=>ctx.fillText(line,middle,top+englishLineHeight*(i+.5),maxWidth));ctx.globalAlpha=1;top+=englishLines.length*englishLineHeight+gap}
     if(classic)rule(top+8*scale);
-    ctx.shadowBlur=0;
+    ctx.shadowBlur=0;ctx.shadowOffsetX=ctx.shadowOffsetY=0;
    }
  ctx.restore();
 };
