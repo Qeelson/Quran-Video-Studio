@@ -125,29 +125,32 @@ async function startContinuousPlayback(tracks,mode){
  }
  continuousContext=new (window.AudioContext||window.webkitAudioContext)();
  await continuousContext.resume();
- const buffers=[];
+ const decodedByUrl=new Map(),buffers=[];
  for(let i=0;i<tracks.length;i++){
-  const urls=[tracks[i].audioUrl,...(tracks[i].audioSecondary||[])].filter(Boolean);let decoded=null,lastError;
-  for(const url of urls){try{const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)throw new Error('Audio server HTTP '+response.status);decoded=await continuousContext.decodeAudioData(await response.arrayBuffer());break}catch(error){lastError=error}}
+  const urls=[tracks[i].audioUrl,...(tracks[i].audioSecondary||[])].filter(Boolean);let buffer=null,lastError=null,usedUrl='';
+  for(const url of urls){try{if(decodedByUrl.has(url)){buffer=decodedByUrl.get(url);usedUrl=url;break}const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)throw new Error('Audio server HTTP '+response.status);buffer=await continuousContext.decodeAudioData(await response.arrayBuffer());decodedByUrl.set(url,buffer);usedUrl=url;break}catch(error){lastError=error}}
   if(generation!==continuousGeneration)return;
-  if(!decoded)throw new Error('Could not load verse '+tracks[i].numberInSurah+' for gapless playback: '+(lastError?.message||'audio source unavailable'));
-  buffers.push(decoded);
+  if(!buffer)throw new Error('Could not load verse '+tracks[i].numberInSurah+' for gapless playback: '+(lastError?.message||'audio source unavailable'));
+  const start=Number.isFinite(tracks[i].segmentStartMs)?tracks[i].segmentStartMs/1000:0;
+  const end=Number.isFinite(tracks[i].segmentEndMs)?tracks[i].segmentEndMs/1000:buffer.duration;
+  if(start<0||end<=start||end>buffer.duration+.25)throw new Error('Invalid verse timing data for verse '+tracks[i].numberInSurah+'.');
+  buffers.push({buffer,start,end,duration:end-start,track:tracks[i],url:usedUrl});
   if(mode==='preview')$('#preview-state').textContent='Preparing preview '+Math.max(1,Math.round((imageItems.length+i+1)/Math.max(1,imageItems.length+tracks.length)*100))+'%';
   else audioStatus('Preparing continuous recitation '+Math.round((i+1)/tracks.length*100)+'%…');
  }
  if(generation!==continuousGeneration)return;
- continuousBuffers=buffers;continuousDuration=buffers.reduce((sum,b)=>sum+b.duration,0);
+ continuousBuffers=buffers;continuousDuration=buffers.reduce((sum,item)=>sum+item.duration,0);
  const video=$('#uploaded-video');if(mode==='preview'&&video)video.play().catch(()=>{});
- continuousStart=continuousContext.currentTime+0.12;let cursor=continuousStart;let offset=0;let lastPreviewAyahIndex=-1;
- buffers.forEach((buffer,index)=>{
-  const source=continuousContext.createBufferSource();source.buffer=buffer;source.connect(continuousContext.destination);
-  source.start(cursor);continuousSources.push(source);
+ continuousStart=continuousContext.currentTime+0.12;let cursor=continuousStart;
+ buffers.forEach((item,index)=>{
+  const source=continuousContext.createBufferSource();source.buffer=item.buffer;source.connect(continuousContext.destination);
+  source.start(cursor,item.start,item.duration);continuousSources.push(source);
   source.onended=()=>{if(generation!==continuousGeneration)return;if(index===buffers.length-1){stopContinuousPlayback();if(mode==='preview'){previewPlaying=false;$('#preview-state').textContent='Preview complete';$('#play-preview').textContent='▶ Preview with recitation'}else{recitationBusy=false;$('#play-recitation').textContent='▶ Play recitation';audioStatus('Recitation finished.')}}};
-  cursor+=buffer.duration;
+  cursor+=item.duration;
  });
  continuousPaused=false;previewPlaying=mode==='preview';if(mode==='preview')$('#play-preview').textContent='Ⅱ Pause preview';else $('#play-recitation').textContent='Ⅱ Pause recitation';
  if(mode==='preview'&&previewSequence.length){QuranPreviewEngine.show(0,previewSequence);$('#preview-state').textContent='Preview ready · Playing';}
- let cumulative=[];let sum=0;buffers.forEach(b=>{cumulative.push(sum);sum+=b.duration});let lastPreviewMediaStep=0;
+ let cumulative=[];let sum=0;buffers.forEach(item=>{cumulative.push(sum);sum+=item.duration});let lastPreviewMediaStep=0;
  clearInterval(continuousTimer);continuousTimer=setInterval(()=>{
   if(generation!==continuousGeneration||!continuousContext)return;
   const elapsed=Math.max(0,continuousContext.currentTime-continuousStart);let index=cumulative.findIndex((v,i)=>elapsed>=v&&elapsed<v+buffers[i].duration);if(index<0)index=buffers.length-1;
