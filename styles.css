@@ -405,3 +405,17 @@ body:not([data-view=quranvideo]) #export-top{display:none}
 .listen-list-heading{display:flex;align-items:center;gap:14px;margin:20px 0 14px}.listen-list-heading h3{margin:3px 0;color:#244a34}.listen-list-heading p{margin:0;color:#748176;font-size:12px}
 #listen-surah-search{width:100%;padding:12px 14px;margin:4px 0 12px;border:1px solid #dce6dc;border-radius:10px;background:#fff;color:#243a2b;font:inherit}
 @media(max-width:850px){.listen-reciter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.listen-reciter-grid{grid-template-columns:1fr}.listen-reciter-card{padding:12px}.listen-list-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* Source-matched Uthmani fonts for the seven verified riwayah text editions. */
+@font-face{font-family:"Quran hafs";src:url("https://text.quran.ws/files/fonts/UthmanicHafs-v-3.0.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"Quran shubah";src:url("https://text.quran.ws/files/fonts/UthmanicShubah-v-3.0.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"Quran warsh";src:url("https://text.quran.ws/files/fonts/UthmanicWarsh-v-3.0.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"Quran qalun";src:url("https://text.quran.ws/files/fonts/UthmanicQaloun-v-3.0.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"Quran duri";src:url("https://text.quran.ws/files/fonts/UthmanicDouri-V20.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"Quran susi";src:url("https://text.quran.ws/files/fonts/UthmanicSousi-v-3.0.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"Quran bazzi";src:url("https://text.quran.ws/files/fonts/UthmanicBazzi-v-3.0.ttf") format("truetype");font-display:swap}
+.verse-arabic,.arabic-preview{font-family:var(--quran-riwayah-font,"Quran hafs"),"Amiri",serif}
+.riwayah-mushaf-fallback{display:grid;gap:12px;padding:22px;border:1px solid var(--border,#34443a);border-radius:16px;line-height:1.7}
+.riwayah-mushaf-fallback .primary{display:inline-flex;justify-content:center;align-items:center;text-decoration:none;padding:12px 16px;border-radius:10px}
+#verse-range-status a{color:var(--accent,#d8b76b);text-decoration:underline}
