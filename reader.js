@@ -77,6 +77,7 @@
             fallback.innerHTML = '<div class="riwayah-mushaf-fallback"><b>Printed Mushaf view required</b><p>This riwayah has no verified digital text in our collection. Hafs text is not substituted. The player can still use timed audio when available; the list below shows verse numbers only, not Arabic text.</p>' +
               (e.mushafUrl ? '<a class="primary" href="' + esc(e.mushafUrl) + '" target="_blank" rel="noopener">Open scanned Khalaf ʿan Hamzah Mushaf (PDF)</a><p class="hint">Wikimedia Commons scan · 604 pages. It is not synchronised page-by-page with the audio; verify recitation with a qualified teacher.</p>' : '<p class="hint">Please use a printed Mushaf that matches this riwayah.</p>') +
               '<button class="secondary" id="retry-surah">Retry</button></div>';
+            $('#retry-surah')?.addEventListener('click', () => open(number, ayah));
           }
           try {
             const audioOnly = await QuranData.recitation(number, reciterId());
@@ -114,7 +115,7 @@
         if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools"><button type="button" data-act="play" aria-label="Play the opening basmalah">▶</button></div><p class="reader-note">Opening basmalah audio segment · follow the printed Mushaf above.</p></article>';
         return '<article class="verse" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span><button type="button" data-act="play" aria-label="Play verse ' + v.numberInSurah + '">▶</button></div><p class="reader-note">Verse ' + v.numberInSurah + ' · follow the printed Mushaf above for the Arabic text and reading signs.</p></article>';
       }).join('') + (surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '');
-      $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1, 'listen'));
+      $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1, mode));
       return;
     }
     const marks = profile().bookmarks;
