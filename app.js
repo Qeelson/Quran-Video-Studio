@@ -218,7 +218,44 @@ var applyingPreferences=false;
 const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
 function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}
 function fillReciters(){const preferred=$('#pref-reciter');preferred.innerHTML='<option value="">Ask me each time</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+'</option>').join('');preferred.value=readPreferences().reciter;reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.availableReciters.map(r=>'<option value="'+r.id+'">'+r.name+(r.arabicName?' · '+r.arabicName:'')+'</option>').join('')}
-async function loadSurahs(){try{const list=await QuranData.surahs();surahSelect.innerHTML=list.map(s=>'<option value="'+s.number+'">'+s.number+' · '+s.englishName+'</option>').join('');const session=studioSession();if(session&&list.some(s=>s.number===session.surah))surahSelect.value=String(session.surah);await loadVerses();setStatus('Quran text and English translation are connected.')}catch(e){setStatus('Could not load Quran data. Check your connection and try again.',true)}}
+let surahLoadGeneration=0;
+async function loadSurahs(){
+ const generation=++surahLoadGeneration;
+ const previous=Number(surahSelect.value||studioSession()?.surah||1);
+ const status=$('#verse-range-status');
+ surahSelect.disabled=true;$('#verse-start').disabled=true;$('#verse-end').disabled=true;
+ if(!reciterSelect.value){
+  surahSelect.innerHTML='<option value="">Choose a reciter first</option>';
+  $('#verse-start').innerHTML='<option value="1">Choose a reciter first</option>';
+  $('#verse-end').innerHTML='<option value="0">Choose a reciter first</option>';
+  if(status)status.textContent='Choose a reciter to see the Surahs available for that recitation.';
+  currentVerses=[];return;
+ }
+ if(status)status.textContent='Checking Surahs available for this reciter…';
+ try{
+  const list=await QuranData.surahsForReciter(reciterSelect.value);
+  if(generation!==surahLoadGeneration)return;
+  if(!list.length){
+   surahSelect.innerHTML='<option value="">No Surahs available for this recitation</option>';
+   if(status)status.textContent='No verified Surah coverage is available for this reciter. Choose another reciter.';
+   currentVerses=[];return;
+  }
+  surahSelect.innerHTML=list.map(item=>'<option value="'+item.number+'">'+item.number+' · '+item.englishName+'</option>').join('');
+  const session=studioSession();
+  const wanted=session&&Number(session.surah)===previous?Number(session.surah):previous;
+  surahSelect.value=String(list.some(item=>Number(item.number)===wanted)?wanted:list[0].number);
+  surahSelect.disabled=false;
+  await loadVerses();
+  if(generation!==surahLoadGeneration)return;
+  if(status)status.textContent=list.length+' Surahs available for '+(QuranData.availableReciters.find(r=>r.id===reciterSelect.value)?.name||'this reciter')+'.';
+  setStatus('Quran text and English translation are connected.');
+ }catch(e){
+  if(generation!==surahLoadGeneration)return;
+  surahSelect.innerHTML='<option value="">Could not load available Surahs</option>';
+  if(status)status.textContent='Could not check this reciter’s Surah coverage. Check your connection and try again.';
+  setStatus('Could not load available Surahs: '+e.message,true);
+ }
+}
 async function loadVerses(){const start=$('#verse-start'),end=$('#verse-end'),status=$('#verse-range-status');start.disabled=true;end.disabled=true;if(status)status.textContent='Loading verses…';try{currentVerses=await QuranData.verses(Number(surahSelect.value));if(!currentVerses.length)throw new Error('No verses returned for this Surah.');const opts=currentVerses.map(v=>'<option value="'+v.numberInSurah+'">Verse '+v.numberInSurah+'</option>').join('');start.innerHTML=opts;end.innerHTML='<option value="0">End of Surah ('+currentVerses.length+')</option>'+opts;start.value='1';end.value='0';start.disabled=false;end.disabled=false;if(status)status.textContent=currentVerses.length+' verses available. Choose the starting and ending verse.';const saved=studioSession();if(saved&&saved.surah===Number(surahSelect.value)&&saved.start<=currentVerses.length){start.value=String(saved.start);end.value=String(saved.end<=currentVerses.length?saved.end:0)}renderVerse(Math.max(0,Number(start.value)-1));buildVerseTimings()}catch(e){if(status)status.textContent='Could not load verses. Check your internet connection and change Surah to retry.';setStatus('Unable to load this Surah: '+e.message,true)}}
 function getVerseSelection(){const start=Math.max(1,Number($('#verse-start').value||1)),last=Number($('#verse-end').value||0);return {start,end:last===0?currentVerses.length:Math.max(start,Math.min(currentVerses.length,last))}}
 
@@ -323,13 +360,13 @@ async function playRecitation(){try{await toggleContinuous('recitation');recitat
 $('#play-recitation').onclick=playRecitation;
 $('#stop-recitation').onclick=stopRecitation;
 surahSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];previewIndex=0});
-reciterSelect.addEventListener('change',()=>{updateSurahBanner();stopRecitation();previewTracks=[];previewIndex=0});
+reciterSelect.addEventListener('change',()=>{updateSurahBanner();stopRecitation();previewTracks=[];previewIndex=0;loadSurahs()});
 
 function updateReciterList(){const list=$('.reciter-list');const query=($('#reciter-search')?.value||'').trim().toLowerCase();const matches=QuranData.availableReciters.filter(r=>(r.name+' '+(r.arabicName||'')).toLowerCase().includes(query));list.innerHTML=matches.map(r=>'<div><span>'+r.name+(r.arabicName?'<small>'+r.arabicName+'</small>':'')+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('')||'<p class="hint">No matching reciter found.</p>';list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;reciterSelect.dispatchEvent(new Event('change'));show('quranvideo')})}$('#reciter-search')?.addEventListener('input',updateReciterList);
 
 
 fillReciters();updateReciterList();
-(async()=>{await QuranData.loadReciters();const chosen=reciterSelect.value;fillReciters();initPreferences();if(chosen&&Array.from(reciterSelect.options).some(o=>o.value===chosen))reciterSelect.value=chosen;loadSurahCatalog();updateReciterList();updateSurahBanner()})();loadSurahs();
+(async()=>{await QuranData.loadReciters();const chosen=reciterSelect.value;fillReciters();initPreferences();if(chosen&&Array.from(reciterSelect.options).some(o=>o.value===chosen))reciterSelect.value=chosen;loadSurahCatalog();updateReciterList();updateSurahBanner();await loadSurahs()})();
 
 function ensureExportPanel(){
  let panel=$('#export-panel');if(panel)return panel;
