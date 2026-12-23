@@ -188,7 +188,14 @@
       // Decoded sound is large, so only the most recent verses stay in memory.
       for (const key of buffers.keys()) { if (buffers.size <= 40) break; buffers.delete(key); }
     }
-    return buffers.get(id);
+    return buffers.get(id).then(data=>{
+      if(Number.isFinite(track.segmentStartMs)&&Number.isFinite(track.segmentEndMs)){
+        const start=track.segmentStartMs/1000,end=track.segmentEndMs/1000;
+        if(start<0||end<=start||end>data.buffer.duration+.25)throw new Error('Invalid verse timing data for verse '+track.numberInSurah+'.');
+        return {buffer:data.buffer,start,end,segment:true};
+      }
+      return data;
+    });
   }
 
   function status(message) { $('#player-status').textContent = message || ''; }
@@ -227,8 +234,9 @@
     const source = ctx.createBufferSource();
     source.buffer = data.buffer; source.connect(ctx.destination);
     // The last echo of a verse keeps sounding underneath the start of the next one.
-    source.start(when, offset);
-    timeline.push({ index, source, when, offset, end: data.end, until: when + (data.end - offset), over: when + (data.buffer.duration - offset) });
+    if(data.segment)source.start(when,offset,data.end-offset);else source.start(when,offset);
+    const until=when+(data.end-offset);
+    timeline.push({ index, source, when, offset, end:data.end, until, over:data.segment?until:when+(data.buffer.duration-offset) });
   }
   const following = index => repeat ? index : index + 1;
   async function fill() {
