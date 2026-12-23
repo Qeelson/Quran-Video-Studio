@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);const $$=s=>document.querySelectorAll(s);
 const mediaPanel=$('#media-panel-content');const mediaControls=$('.settings-panel .field-group');if(mediaPanel&&mediaControls)mediaPanel.append(mediaControls);
-const VIEW_TITLES={home:'Home',quran:'Quran',reader:'Quran',azkar:'Azkar',profile:'My profile',studio:'Create a video',projects:'My projects',reciters:'Reciter library',appsettings:'Settings',settings:'Video settings'};
+const VIEW_TITLES={home:'Home',quran:'Quran',reader:'Quran',azkar:'Azkar',profile:'My profile',studio:'Studio',quranvideo:'Quran Video',azkarstudio:'Azkar Video',projects:'My projects',reciters:'Reciter library',appsettings:'Settings',settings:'Video settings'};
 function show(view){if(view!=='studio')stopContinuousPlayback();Object.keys(VIEW_TITLES).forEach(v=>$('#'+v+'-view')?.classList.toggle('hidden',v!==view));$('#editor-view').classList.add('hidden');$('#page-title').textContent=VIEW_TITLES[view];$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===view));document.body.dataset.view=view;document.dispatchEvent(new CustomEvent('viewchange',{detail:view}))}
 $$('.nav').forEach(n=>n.addEventListener('click',()=>n.dataset.view==='listen'?n.dispatchEvent(new CustomEvent('listen',{bubbles:true})):show(n.dataset.view)));
 // Android app only: the WebView cannot download blob links, so write the file natively, 1 MB at a time.
@@ -34,8 +34,8 @@ function refreshGeneratedVideoLibrary(records){
   card.append(title,meta,player,download);host.append(card);
  });
 }
-$('#open-editor').onclick=()=>{$('#studio-view').classList.add('hidden');$('#editor-view').classList.remove('hidden');$('#page-title').textContent='Advanced editor'};
-$('#back-studio').onclick=()=>show('studio');$('#new-project').onclick=()=>show('studio');
+$('#open-editor').onclick=()=>{$('#quranvideo-view').classList.add('hidden');$('#editor-view').classList.remove('hidden');$('#page-title').textContent='Advanced editor'};
+$('#back-studio').onclick=()=>show('quranvideo');$('#new-project').onclick=()=>show('studio');
 const fileInput=$('#video-file');
 let activeBackgroundFile=null,activeBackgroundId=null,activeBackgroundUrl=null,activeBackgroundImages=[],activeBackgroundFiles=[],activePreviewImageUrls=[],activePreviewImageIndex=0;
 function updateBackgroundMode(){
@@ -322,7 +322,7 @@ $('#stop-recitation').onclick=stopRecitation;
 surahSelect.addEventListener('change',()=>{stopRecitation();previewTracks=[];previewIndex=0});
 reciterSelect.addEventListener('change',()=>{updateSurahBanner();stopRecitation();previewTracks=[];previewIndex=0});
 
-function updateReciterList(){const list=$('.reciter-list');const query=($('#reciter-search')?.value||'').trim().toLowerCase();const matches=QuranData.availableReciters.filter(r=>(r.name+' '+(r.arabicName||'')).toLowerCase().includes(query));list.innerHTML=matches.map(r=>'<div><span>'+r.name+(r.arabicName?'<small>'+r.arabicName+'</small>':'')+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('')||'<p class="hint">No matching reciter found.</p>';list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;reciterSelect.dispatchEvent(new Event('change'));show('studio')})}$('#reciter-search')?.addEventListener('input',updateReciterList);
+function updateReciterList(){const list=$('.reciter-list');const query=($('#reciter-search')?.value||'').trim().toLowerCase();const matches=QuranData.availableReciters.filter(r=>(r.name+' '+(r.arabicName||'')).toLowerCase().includes(query));list.innerHTML=matches.map(r=>'<div><span>'+r.name+(r.arabicName?'<small>'+r.arabicName+'</small>':'')+'</span><button class="secondary" data-reciter="'+r.id+'">Select</button></div>').join('')||'<p class="hint">No matching reciter found.</p>';list.querySelectorAll('button').forEach(b=>b.onclick=()=>{reciterSelect.value=b.dataset.reciter;reciterSelect.dispatchEvent(new Event('change'));show('quranvideo')})}$('#reciter-search')?.addEventListener('input',updateReciterList);
 
 
 fillReciters();updateReciterList();
