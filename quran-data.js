@@ -177,7 +177,7 @@
   }
   function mushafUrlForReciter(editionId){
     const edition=availableReciters.find(item=>item.id===String(editionId));
-    return edition?.mushafUrl||(edition?.riwayahCodes||[]).includes('khalaf_an_hamzah')?KHALAF_MUSHAF_URL:null;
+    return edition?.mushafUrl||((edition?.riwayahCodes||[]).includes('khalaf_an_hamzah')?KHALAF_MUSHAF_URL:null);
   }
   function parseHafsRefs(value){
     const text=String(value||'').trim();
