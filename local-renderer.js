@@ -23,6 +23,8 @@ window.QuranLocalRenderer = {
   const ctx=canvas.getContext('2d');const stream=canvas.captureStream(30);
   const audioContext=new AudioContext();const destination=audioContext.createMediaStreamDestination();
   destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+  // Optional original sound of the background videos, only for the one on screen.
+  const videoGains=options.sourceVolume>0?videos.map(video=>{video.muted=false;const gain=audioContext.createGain();gain.gain.value=0;audioContext.createMediaElementSource(video).connect(gain).connect(destination);return gain}):[];
   const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
   if(!mime)throw new Error('This browser cannot record WebM video. Please update Chrome.');
   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
@@ -34,7 +36,7 @@ window.QuranLocalRenderer = {
   await document.fonts?.ready;
   const draw=()=>{
    const elapsed=Math.max(0,audioContext.currentTime-audioStart);let offset=0;current=0;while(current<durations.length-1&&elapsed>=offset+durations[current]){offset+=durations[current];current++}
-   const sequence=[...videos.map((element)=>({kind:'video',element})),...images.map((element)=>({kind:'image',element}))];const sequenceIndex=current%sequence.length;const selected=sequence[sequenceIndex];const background=selected?.element;const ready=selected?.kind==='image'?!!background?.naturalWidth:!!background&&background.readyState>=2;if(ready){const bw=selected.kind==='image'?background.naturalWidth:background.videoWidth,bh=selected.kind==='image'?background.naturalHeight:background.videoHeight;const scale=Math.max(canvas.width/bw,canvas.height/bh);const w=bw*scale,h=bh*scale;ctx.drawImage(background,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
+   const sequence=[...videos.map((element)=>({kind:'video',element})),...images.map((element)=>({kind:'image',element}))];const sequenceIndex=current%sequence.length;const selected=sequence[sequenceIndex];const background=selected?.element;videoGains.forEach((gain,i)=>{gain.gain.value=i===sequenceIndex?options.sourceVolume:0});const ready=selected?.kind==='image'?!!background?.naturalWidth:!!background&&background.readyState>=2;if(ready){const bw=selected.kind==='image'?background.naturalWidth:background.videoWidth,bh=selected.kind==='image'?background.naturalHeight:background.videoHeight;const scale=Math.max(canvas.width/bw,canvas.height/bh);const w=bw*scale,h=bh*scale;ctx.drawImage(background,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
 window.QuranLocalRenderer.drawText(ctx,canvas,verses[Math.min(current,verses.length-1)],options);
    if(total>0)onProgress?.(Math.min(99,Math.max(0,Math.round(Math.max(0,elapsed)/total*100))));raf=requestAnimationFrame(draw);
   };

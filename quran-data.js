@@ -60,7 +60,7 @@
     const edition=availableReciters.find(item=>item.id===String(editionId))||audioEditions.find(item=>item.id===String(editionId));
     if(!edition) throw new Error('Unknown reciter edition. Reload the reciter list and try again.');
     const textData=await get('/surah/'+surahNumber);
-    if(!/^\\d+$/.test(String(editionId))){
+    if(!/^\d+$/.test(String(editionId))){
       const ayahs=(textData.ayahs||[]).map(ayah=>({
         number:ayah.number,numberInSurah:ayah.numberInSurah,
         audioUrl:reciterAPI+'/audio/'+encodeURIComponent(editionId)+'/'+ayah.number,
