@@ -1,11 +1,13 @@
 /* Azkar video creator. Keeps the Quran video editor and renderer workflow separate. */
 (function(){
  const $=id=>document.getElementById(id);
- const selected=new Set(), media=[], category=$("azkar-video-category"), entriesHost=$("azkar-video-entries");
+ const selected=new Set(), media=[], category=$("azkar-video-category"), chapter=$("azkar-video-chapter"), entriesHost=$("azkar-video-entries");
  let previewTimer=null,previewIndex=0,previewVideo=null,previewUrl=null,previewAudio=null,previewAudioUrl=null,generatedUrl=null;
  const all=()=>window.AzkarData?.entries||[];
  const categories=()=>window.AzkarData?.categories||[];
- const visible=()=>all().filter(e=>category.value==="all"||e.categories.includes(category.value));
+ const visible=()=>all().filter(e=>(category.value==="all"||e.categories.includes(category.value))&&(category.value!=="hisnul-muslim"||!chapter||chapter.value==="all"||e.chapter===chapter.value));
+ const formatDuration=seconds=>{const n=Math.max(0,Math.round(seconds));return n>=3600?Math.floor(n/3600)+"h "+Math.floor(n%3600/60)+"m":n>=60?Math.floor(n/60)+"m "+n%60+"s":n+"s"};
+ function updateSelectionSummary(){const n=chosen().length,seconds=Math.max(3,Math.min(30,Number($("azkar-video-seconds").value)||6));const el=$("azkar-video-selection-summary");if(el)el.textContent=n+" remembrances selected · estimated video length "+formatDuration(n*seconds)+" at "+seconds+" seconds each."; }
  function status(message,error=false){const el=$("azkar-video-export-status");if(el){el.textContent=message;el.style.color=error?"#a34a3b":""}}
  function chosen(){return all().filter(e=>selected.has(e.id))}
  function renderEntries(){
@@ -13,16 +15,20 @@
   visible().forEach(e=>{
    const label=document.createElement("label");label.className="azkar-video-entry-option";
    const check=document.createElement("input");check.type="checkbox";check.checked=selected.has(e.id);check.addEventListener("change",()=>{check.checked?selected.add(e.id):selected.delete(e.id);updatePreview()});
-   const text=document.createElement("span"),title=document.createElement("b"),detail=document.createElement("small");title.textContent=e.title;detail.textContent=e.translation;text.append(title,detail);label.append(check,text);entriesHost.append(label);
+   const text=document.createElement("span"),title=document.createElement("b"),detail=document.createElement("small");title.textContent=e.title;detail.textContent=(e.chapter?e.chapter+" · ":"")+e.translation+(e.count>1?" · Repeat "+e.count+" times":"");text.append(title,detail);label.append(check,text);entriesHost.append(label);
   });
-  if(!entriesHost.children.length){const p=document.createElement("p");p.className="hint";p.textContent="No Azkar entries are currently available in this category.";entriesHost.append(p)}
+  if(!entriesHost.children.length){const p=document.createElement("p");p.className="hint";p.textContent="No Azkar entries are currently available in this selection.";entriesHost.append(p)}
+  updateSelectionSummary();
  }
- function populateCategories(){categories().forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name;category.append(o)})}
+ function populateCategories(){categories().forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name;category.append(o)});populateChapters()}
+ function populateChapters(){if(!chapter)return;const names=[...new Set(all().filter(e=>e.categories.includes("hisnul-muslim")).map(e=>e.chapter).filter(Boolean))];names.sort((a,b)=>{const ea=all().find(e=>e.chapter===a&&e.categories.includes("hisnul-muslim")),eb=all().find(e=>e.chapter===b&&e.categories.includes("hisnul-muslim"));return (ea?.chapterOrder||0)-(eb?.chapterOrder||0)});chapter.replaceChildren(new Option("All chapters","all"));names.forEach(name=>chapter.add(new Option(name,name)));}
  function updatePreview(){
   const items=chosen(),entry=items[previewIndex%Math.max(1,items.length)];
   $("azkar-video-arabic").textContent=entry?.arabic||"Select an Azkar to preview";
   $("azkar-video-translation").textContent=$("azkar-video-show-translation").checked?(entry?.translation||""):"";
   $("azkar-video-counter").textContent=items.length?(previewIndex%items.length+1)+" / "+items.length:"0 / 0";
+  const chapterLabel=$("azkar-video-chapter-preview"),repeatLabel=$("azkar-video-repeat-preview");if(chapterLabel)chapterLabel.textContent=entry?.chapter||"";if(repeatLabel)repeatLabel.textContent=entry?.count>1?"Repeat "+entry.count+" times":"";
+  updateSelectionSummary();
   const portrait=$("azkar-video-aspect").value==="portrait";$("azkar-video-canvas").dataset.ratio=portrait?"portrait":"landscape";$("azkar-video-aspect-label").textContent=portrait?"9:16":"16:9";
   $("azkar-video-arabic").style.fontSize=$("azkar-video-arabic-size").value+"px";
  }
@@ -65,6 +71,7 @@
    const index=Math.min(items.length-1,Math.floor(elapsed/seconds)),item=items[index],backgroundIndex=index%media.length,background=type==="video"?videos[backgroundIndex]:images[backgroundIndex];
    if(type==="video"){if(background.readyState>=2){const scale=Math.max(w/background.videoWidth,h/background.videoHeight),bw=background.videoWidth*scale,bh=background.videoHeight*scale;ctx.drawImage(background,(w-bw)/2,(h-bh)/2,bw,bh)}else{ctx.fillStyle="#102117";ctx.fillRect(0,0,w,h)}}else{const scale=Math.max(w/background.naturalWidth,h/background.naturalHeight),bw=background.naturalWidth*scale,bh=background.naturalHeight*scale;ctx.drawImage(background,(w-bw)/2,(h-bh)/2,bw,bh)}
    window.QuranLocalRenderer.drawText(ctx,canvas,{arabic:item.arabic,english:$("azkar-video-show-translation").checked?item.translation:""},{subtitleStyle:$("azkar-video-style").value,showArabic:true,showEnglish:$("azkar-video-show-translation").checked,arabicFontSize:Number($("azkar-video-arabic-size").value),arabicFontWeight:400,englishFontSize:18,textColor:"#FFFFFF",aspectRatio:portrait?"portrait":"landscape",textPosition:58,surahTitle:"أذكار",reciterName:"",surahBannerPosition:"top",surahBannerFontSize:42,sourceVolume:0});
+   ctx.save();ctx.textAlign="center";ctx.fillStyle="#f1d99f";ctx.shadowColor="rgba(0,0,0,.8)";ctx.shadowBlur=8;ctx.font="600 "+Math.round(w*.021)+"px sans-serif";if(item.chapter)ctx.fillText(item.chapter,w/2,Math.round(h*.085),w*.86);if(item.count>1){ctx.font="500 "+Math.round(w*.016)+"px sans-serif";ctx.fillText("Repeat "+item.count+" times",w/2,Math.round(h*.94),w*.8)}ctx.restore();
   };
   try{
    if(type==="video")await Promise.all(videos.map(v=>v.play().catch(()=>{throw new Error("A background video could not start. Use MP4 (H.264).")})));
@@ -83,10 +90,10 @@
    if(wake)await wake.release().catch(()=>{});return blob;
   }finally{videos.forEach(v=>v.pause());urls.forEach(u=>URL.revokeObjectURL(u));stream.getTracks().forEach(t=>t.stop());if(audioDestination)audioDestination.stream.getTracks().forEach(t=>t.stop());if(audioContext)await audioContext.close().catch(()=>{})}
  }
- populateCategories();renderEntries();category.addEventListener("change",renderEntries);
+ populateCategories();renderEntries();category.addEventListener("change",()=>{if(chapter)$("azkar-video-chapter-group").hidden=category.value!=="hisnul-muslim";renderEntries();updatePreview()});if(chapter)chapter.addEventListener("change",()=>{renderEntries();updatePreview()});
  $("azkar-video-select-all").addEventListener("click",()=>{visible().forEach(e=>selected.add(e.id));renderEntries();updatePreview()});
  $("azkar-video-clear").addEventListener("click",()=>{visible().forEach(e=>selected.delete(e.id));renderEntries();updatePreview()});
- $("azkar-video-aspect").addEventListener("change",updatePreview);$("azkar-video-show-translation").addEventListener("change",updatePreview);$("azkar-video-arabic-size").addEventListener("input",updatePreview);
+ $("azkar-video-seconds").addEventListener("input",updateSelectionSummary);$("azkar-video-aspect").addEventListener("change",updatePreview);$("azkar-video-show-translation").addEventListener("change",updatePreview);$("azkar-video-arabic-size").addEventListener("input",updatePreview);
  $("azkar-video-media").addEventListener("change",e=>{media.splice(0,media.length,...Array.from(e.target.files||[]));$("azkar-video-media-label").textContent=media.length+" background file(s) selected.";updatePreview()});
  $("azkar-video-background").addEventListener("change",e=>{$("azkar-video-media").accept=e.target.value==="video"?"video/*":"image/jpeg,image/png,image/webp";$("azkar-video-media").value="";media.length=0;$("azkar-video-media-label").textContent=e.target.value==="video"?"Choose one or more videos.":"Choose one or more images.";stopPreview()});
  $("azkar-video-preview").addEventListener("click",()=>previewTimer?stopPreview():startPreview());
