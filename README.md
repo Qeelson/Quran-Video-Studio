@@ -60,3 +60,8 @@ The repository includes a Dockerfile that installs FFmpeg and Noto fonts. The cu
 ## GitHub Pages and on-device rendering
 
 The frontend is being prepared for GitHub Pages. The first browser-local renderer records the video canvas and recitation audio with the browser MediaRecorder API and currently exports WebM. It does not require the Node.js backend for this local recording path. MP4 conversion, full manual timing support, robust mobile memory handling, and offline reciter audio caching are still future work. Device footage and exports are stored in the browser's IndexedDB and can be removed by clearing site data; users should keep backups.
+
+
+## Riwayah-specific Arabic text
+
+Quran Studio loads source-backed text and printed reading signs for the seven supported digital editions. Unsupported riwayat are never silently shown as Hafs; see [RIWAYAH_TEXT_SOURCES.md](./RIWAYAH_TEXT_SOURCES.md) for sources, limitations, the Khalaf Mushaf fallback and saktah handling.
