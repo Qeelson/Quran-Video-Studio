@@ -109,7 +109,13 @@
     if (!v) return;
     $('#now-arabic').textContent = info(surah)?.name || '';
     $('#now-title').textContent = nameOf(surah);
-    $('#now-detail').textContent = (v.numberInSurah ? 'Verse ' + v.numberInSurah + ' of ' + verses[verses.length - 1].numberInSurah : 'Bismillah') + ' · ' + reciterName();
+    const textEdition = QuranData.textEditionForReciter(reciterId());
+    const textLabels = {hafs:'Hafs',shubah:'Shuʿbah',warsh:'Warsh',qalun:'Qalun',duri:'Al-Duri',susi:'Al-Susi',bazzi:'Al-Bazzi'};
+    $('#now-detail').textContent = (v.numberInSurah ? 'Verse ' + v.numberInSurah + ' of ' + verses[verses.length - 1].numberInSurah : 'Bismillah') + ' · ' + reciterName() + (textEdition ? ' · ' + (textLabels[textEdition]||textEdition) + ' text' : ' · printed Mushaf');
+    const note = $('#riwayah-text-note');
+    if (note) note.textContent = textEdition
+      ? 'Arabic text and waqf/reading signs are loaded from the ' + (textLabels[textEdition]||textEdition) + ' edition. Follow the signs as printed; route-specific saktah rules should be checked with a qualified teacher and the relevant printed Mushaf.'
+      : 'No verified digital text is available for this riwayah in the app. Hafs text is not substituted; use the printed Mushaf shown below.';
     $('#player-title').textContent = nameOf(surah) + ' · ' + label(v.numberInSurah);
     if (scroll) requestAnimationFrame(() => {
       if (current === 0) { $('.main').scrollTop = 0; window.scrollTo(0, 0); }
