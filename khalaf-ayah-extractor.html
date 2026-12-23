@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101713"><title>Khalaf Mushaf Ayah Extractor · Quran Studio</title>
+<link rel="stylesheet" href="./styles.css">
+<style>
+.extractor{max-width:1100px;margin:0 auto}.extractor-head{margin-bottom:20px}.extractor-head h2{margin:8px 0}.extractor-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.8fr);gap:18px}.extractor-panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}.page-stage{position:relative;overflow:auto;max-height:68vh;background:#29342d;border-radius:10px;display:flex;justify-content:center;align-items:flex-start;padding:10px}.page-stage canvas{max-width:100%;height:auto;cursor:crosshair;touch-action:none}.crop-overlay{position:absolute;border:2px solid #d5b56f;background:#d5b56f22;pointer-events:none;display:none}.extractor .field{display:grid;gap:7px;margin:12px 0}.extractor input,.extractor select{width:100%}.extractor-actions{display:flex;gap:8px;flex-wrap:wrap}.extractor-actions button{flex:1}.transparent-preview{min-height:150px;display:grid;place-items:center;border:1px dashed var(--line);border-radius:10px;background-color:#fff;background-image:linear-gradient(45deg,#ddd 25%,transparent 25%),linear-gradient(-45deg,#ddd 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#ddd 75%),linear-gradient(-45deg,transparent 75%,#ddd 75%);background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;overflow:hidden}.transparent-preview img{max-width:100%;max-height:280px;object-fit:contain}.hint-box{background:#202d24;padding:12px;border-radius:9px;color:var(--muted);line-height:1.6;font-size:12px}.extractor-status{min-height:22px;color:var(--gold);font-size:12px}.extractor small{color:var(--muted)}@media(max-width:760px){.extractor-grid{grid-template-columns:1fr}.page-stage{max-height:55vh}.main{padding:18px 12px}}
+</style>
+</head>
+<body>
+<div class="app-shell"><main class="main extractor">
+<div class="extractor-head"><a href="./index.html" class="secondary" style="display:inline-block;text-decoration:none;padding:9px 12px;border-radius:8px">← Back to Quran Studio</a><p class="eyebrow" style="margin-top:22px">KHALAF ʿAN ḤAMZAH · MUSHAF TO PNG</p><h2>Extract ayahs with transparent backgrounds</h2><p class="hint">Load the matching printed Mushaf PDF, select one ayah at a time, remove the paper background, and save each crop as a transparent PNG.</p></div>
+<div class="extractor-grid">
+<section class="extractor-panel">
+<div class="field"><label for="pdf-file">Khalaf Mushaf PDF</label><input id="pdf-file" type="file" accept="application/pdf"><small>The PDF is processed on this device. It is not uploaded.</small></div>
+<div class="extractor-actions"><button class="secondary" id="prev-page" disabled>← Previous page</button><button class="secondary" id="next-page" disabled>Next page →</button></div>
+<p id="page-label" class="hint">Choose the 604-page Khalaf Mushaf PDF to begin.</p>
+<div id="page-stage" class="page-stage"><canvas id="page-canvas"></canvas><div id="crop-overlay" class="crop-overlay"></div></div>
+<p class="hint">Drag around a single ayah. Keep the crop tight, but do not cut off tashkeel, waqf signs, or verse symbols.</p>
+</section>
+<aside class="extractor-panel">
+<div class="field"><label for="surah-number">Surah number</label><input id="surah-number" type="number" min="1" max="114" value="1"></div>
+<div class="field"><label for="ayah-number">Ayah number (Khalaf Mushaf)</label><input id="ayah-number" type="number" min="0" value="1"></div>
+<div class="field"><label for="threshold">Paper removal tolerance <span id="threshold-value">34</span></label><input id="threshold" type="range" min="8" max="100" value="34"></div>
+<div class="field"><label for="padding">Crop padding (pixels)</label><input id="padding" type="number" min="0" max="80" value="8"></div>
+<div class="extractor-actions"><button class="primary" id="make-preview" disabled>Remove background</button><button class="secondary" id="reset-crop">Clear crop</button></div>
+<div class="field"><label>Transparent PNG preview</label><div class="transparent-preview"><img id="result-image" alt="Transparent ayah crop preview" hidden></div></div>
+<div class="extractor-actions"><button class="primary" id="download-png" disabled>Download ayah PNG</button></div>
+<p class="extractor-status" id="extractor-status" role="status"></p>
+<div class="hint-box">Background removal only clears paper-coloured pixels connected to the crop edges. Inspect every result carefully. This tool does not identify ayah boundaries or verify the Arabic; you must crop and check each ayah against the printed Mushaf.</div>
+</aside>
+</div></main></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="./khalaf-ayah-extractor.js"></script>
+</body></html>
