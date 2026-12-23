@@ -49,6 +49,7 @@
   }
 
   async function open(number, ayah, newMode) {
+    if (newMode === 'read' && mode === 'listen' && wantPlay) pause();
     mode = newMode || mode;
     number = Number(number) || 1;
     show('reader');
@@ -493,7 +494,7 @@
   document.addEventListener('listen', () => go('listen'));
   document.addEventListener('viewchange', e => {
     const view = e.detail;
-    if (view !== 'reader') pause();
+    if (view !== 'reader' && mode !== 'listen') pause();
     if (view === 'appsettings') renderSettings();
     highlightNav();
     if (view === 'home' || view === 'profile') refresh();
