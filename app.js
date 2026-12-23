@@ -170,6 +170,7 @@ async function toggleContinuous(mode){
   if(!reciterSelect.value)return setStatus('Choose a reciter before previewing.',true);
  }else if(!reciterSelect.value)return audioStatus('Choose a reciter first.',true);
  const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);assertRecitationMatchesText(result);const range=getVerseSelection();
+ inlineBasmalahForPreview=range.start===1&&!result.bismillah&&(QuranData.hasBismillah(Number(surahSelect.value))||currentVerses.some(v=>Number(v.numberInSurah)===0));
  const tracks=result.ayahs.filter(x=>x.numberInSurah>=range.start&&x.numberInSurah<=range.end);if(range.start===1&&result.bismillah)tracks.unshift(result.bismillah);
  if(!tracks.length)throw new Error('No recitation tracks found for this selection.');
  await startContinuousPlayback(tracks,mode);
@@ -223,7 +224,7 @@ async function loadSurahs(){
  const generation=++surahLoadGeneration;
  const previous=Number(surahSelect.value||studioSession()?.surah||1);
  const status=$('#verse-range-status');
- currentVerses=[];verseTimings=[];renderTimingRows();
+ currentVerses=[];verseTimings=[];inlineBasmalahForPreview=false;renderTimingRows();
  $('.arabic-preview').textContent='';$('.translation-preview').textContent='';
  document.body.dataset.textEdition=QuranData.textEditionForReciter(reciterSelect.value)||'unsupported';queuePreview();
  surahSelect.disabled=true;$('#verse-start').disabled=true;$('#verse-end').disabled=true;
@@ -358,7 +359,7 @@ function reciterBannerName(){const r=QuranData.availableReciters.find(x=>x.id===
 function applySurahBannerPosition(position,size=42){const banner=$('#surah-banner');if(!banner)return;banner.dataset.position=position==='bottom'?'bottom':'top';banner.style.setProperty('--surah-scale',Math.max(18,Math.min(100,Number(size)||42))/42);banner.style.setProperty('--surah-name-size',Math.max(18,Math.min(100,Number(size)||42))+'px')}
 function showBismillah(){$('.arabic-preview').textContent=QuranData.BISMILLAH.arabic;$('.translation-preview').textContent=QuranData.BISMILLAH.english}
 function ayahLabel(n){return n?'verse '+n+' of '+currentVerses.length:'Bismillah'}
-function renderVerse(index){const v=currentVerses[index];if(!v)return;$('.arabic-preview').textContent=v.arabic;$('.translation-preview').textContent=v.english;updateSurahBanner()}
+function renderVerse(index){const v=currentVerses[index];if(!v)return;let arabic=v.arabic,english=v.english;if(inlineBasmalahForPreview&&Number(v.numberInSurah)===1){const basmalah=currentVerses.find(item=>Number(item.numberInSurah)===0)||QuranData.BISMILLAH;arabic=(basmalah.arabic||'')+' '+arabic;english=(basmalah.english||'')+' '+english}$('.arabic-preview').textContent=arabic;$('.translation-preview').textContent=english;updateSurahBanner()}
 function studioSession(){try{return JSON.parse(localStorage.getItem('quranStudioSession')||'null')}catch(error){return null}}
 ['#surah','#verse-start','#verse-end'].forEach(id=>$(id).addEventListener('change',()=>setTimeout(()=>{try{localStorage.setItem('quranStudioSession',JSON.stringify({surah:Number(surahSelect.value),start:Number($('#verse-start').value)||1,end:id==='#surah'?0:Number($('#verse-end').value)||0,at:Date.now()}))}catch(error){}},0)));
 surahSelect.addEventListener('change',()=>{updateSurahBanner();loadVerses()});function updateVersePreview(){const range=getVerseSelection();const index=currentVerses.findIndex(v=>v.numberInSurah===range.start);renderVerse(Math.max(0,index))}['#verse-start','#verse-end'].forEach(id=>$(id).addEventListener('change',()=>stopContinuousPlayback()));
@@ -395,7 +396,8 @@ async function startAutomaticRender(){
  const range=getVerseSelection();const selectedVerses=currentVerses.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);const selectedAudio=recitation.ayahs.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);
  if(!selectedAudio.length)throw new Error('No recitation audio found for this selection.');
  const verses=selectedVerses.map(v=>({number:v.numberInSurah,arabic:v.arabic,english:v.english}));
- if(range.start===1&&recitation.bismillah){selectedAudio.unshift(recitation.bismillah);verses.unshift({number:0,...QuranData.BISMILLAH})}
+ if(range.start===1&&recitation.bismillah){selectedAudio.unshift(recitation.bismillah);const basmalah=currentVerses.find(v=>Number(v.numberInSurah)===0)||QuranData.BISMILLAH;verses.unshift({number:0,arabic:basmalah.arabic,english:basmalah.english})}
+ else if(range.start===1&&(QuranData.hasBismillah(Number(surahSelect.value))||currentVerses.some(v=>Number(v.numberInSurah)===0))&&verses.length){const basmalah=currentVerses.find(v=>Number(v.numberInSurah)===0)||QuranData.BISMILLAH;verses[0].arabic=basmalah.arabic+' '+verses[0].arabic;verses[0].english=basmalah.english+' '+verses[0].english}
  updateExportProgress('Rendering video',10,'Preparing video frames and audio. Keep the app open.');setStatus('Rendering on this device. Keep Quran Studio open while it works…');
  const result=await QuranLocalRenderer.render({
   videoFile:backgroundType==='image'?null:activeBackgroundFile,videoFiles:backgroundType==='image'?[]:activeBackgroundFiles,backgroundImages:backgroundType==='video'?[]:activeBackgroundImages,audioTracks:selectedAudio,verses,
