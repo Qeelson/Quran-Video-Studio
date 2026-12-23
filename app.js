@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);const $$=s=>document.querySelectorAll(s);
 const mediaPanel=$('#media-panel-content');const mediaControls=$('.settings-panel .field-group');if(mediaPanel&&mediaControls)mediaPanel.append(mediaControls);
-const VIEW_TITLES={home:'Home',quran:'Quran',reader:'Quran',azkar:'Azkar',profile:'My profile',studio:'Studio',quranvideo:'Quran Video',azkarstudio:'Azkar Video',projects:'My projects',reciters:'Reciter library',appsettings:'Settings',settings:'Video settings'};
+const VIEW_TITLES={home:'Home',quran:'Quran',reader:'Quran',listen:'Listen',azkar:'Azkar',profile:'My profile',studio:'Studio',quranvideo:'Quran Video',azkarstudio:'Azkar Video',projects:'My projects',reciters:'Reciter library',appsettings:'Settings',settings:'Video settings'};
 function show(view){if(view!=='studio')stopContinuousPlayback();Object.keys(VIEW_TITLES).forEach(v=>$('#'+v+'-view')?.classList.toggle('hidden',v!==view));$('#editor-view').classList.add('hidden');$('#page-title').textContent=VIEW_TITLES[view];$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===view||(n.dataset.view==='studio'&&(view==='quranvideo'||view==='azkarstudio'))));document.body.dataset.view=view;document.dispatchEvent(new CustomEvent('viewchange',{detail:view}))}
 $$('.nav').forEach(n=>n.addEventListener('click',()=>n.dataset.view==='listen'?n.dispatchEvent(new CustomEvent('listen',{bubbles:true})):show(n.dataset.view)));
 // Android app only: the WebView cannot download blob links, so write the file natively, 1 MB at a time.
