@@ -132,13 +132,13 @@
       for (let j = i; j < Math.min(data.length, i + size); j++) peak = Math.max(peak, Math.abs(data[j]));
       levels.push(peak);
     }
-    const quiet = Math.min(.02, Math.max(...levels) * .04);
+    const quiet = Math.min(.045, Math.max(...levels) * .08);
     const first = levels.findIndex(v => v > quiet);
     if (first < 0) return { start: 0, end: null };
     let last = levels.length - 1;
     while (levels[last] <= quiet) last--;
     // Leave a small margin so no letter is ever clipped.
-    return { start: Math.max(0, first * .02 - .06), end: Math.min(decoded.duration, (last + 1) * .02 + .12) };
+    return { start: Math.max(0, first * .02 - .02), end: Math.min(decoded.duration, (last + 1) * .02) };
   }
   function loadClip(track) {
     const id = track.audioUrl;
@@ -201,18 +201,20 @@
     audio = spare; spare = old; clip = ready; prepared = null; prepareRun++;
     sources = [];
     audio.play().catch(() => { if (wantPlay) play(index); });
-    old.pause();
     select(index, true);
     remember(0);
     setMediaSession();
-    prepareNext();
+    // Let the echo of the last verse fade out before reusing its player.
+    const run = prepareRun;
+    setTimeout(() => { if (wantPlay && run === prepareRun) prepareNext(); }, 800);
     return true;
   }
   function watch() {
     clearInterval(monitor);
     monitor = setInterval(() => {
       if (!wantPlay || audio.paused) return;
-      if (clip?.end && audio.currentTime >= clip.end) handOver();
+      // A player needs about a tenth of a second to start, so call the next one that early.
+      if (clip?.end && audio.currentTime >= clip.end - .1) handOver();
     }, 25);
   }
   function status(message) { $('#player-status').textContent = message || ''; }
@@ -223,7 +225,7 @@
     document.body.classList.toggle('is-playing', playing);
   }
   function stop() { wantPlay = false; audio.pause(); audio.removeAttribute('src'); forgetNext(); clearInterval(monitor); tracksKey = ''; status(''); updatePlayButton(); }
-  function pause() { wantPlay = false; audio.pause(); clearInterval(monitor); if (verses.length && mode === 'listen') remember(audio.currentTime || pendingSeek); updatePlayButton(); }
+  function pause() { wantPlay = false; audio.pause(); spare.pause(); clearInterval(monitor); if (verses.length && mode === 'listen') remember(audio.currentTime || pendingSeek); updatePlayButton(); }
 
   async function play(index, time = 0) {
     if (!verses.length) return;
@@ -295,7 +297,7 @@
   function toggle() {
     if (wantPlay) return pause();
     if (audio.getAttribute('src') && tracksKey === surah + ':' + reciterId() && !audio.ended && !audio.error) {
-      wantPlay = true; updatePlayButton(); watch(); audio.play().catch(() => { wantPlay = false; updatePlayButton(); });
+      wantPlay = true; updatePlayButton(); watch(); if (!prepared) prepareNext(); audio.play().catch(() => { wantPlay = false; updatePlayButton(); });
     } else play(current, pendingSeek);
   }
   function step(by) {
