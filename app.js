@@ -169,7 +169,7 @@ async function toggleContinuous(mode){
   const hasVideo=activeBackgroundFiles.length>0||!!activeBackgroundFile,hasImages=activeBackgroundImages.length>0;if(!hasVideo&&!hasImages)return setStatus('Choose or reuse background media before previewing.',true);
   if(!reciterSelect.value)return setStatus('Choose a reciter before previewing.',true);
  }else if(!reciterSelect.value)return audioStatus('Choose a reciter first.',true);
- const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value),range=getVerseSelection();
+ const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);assertRecitationMatchesText(result);const range=getVerseSelection();
  const tracks=result.ayahs.filter(x=>x.numberInSurah>=range.start&&x.numberInSurah<=range.end);if(range.start===1&&result.bismillah)tracks.unshift(result.bismillah);
  if(!tracks.length)throw new Error('No recitation tracks found for this selection.');
  await startContinuousPlayback(tracks,mode);
@@ -245,8 +245,8 @@ async function loadSurahs(){
   const wanted=session&&Number(session.surah)===previous?Number(session.surah):previous;
   surahSelect.value=String(list.some(item=>Number(item.number)===wanted)?wanted:list[0].number);
   surahSelect.disabled=false;
-  await loadVerses();
-  if(generation!==surahLoadGeneration)return;
+  const loaded=await loadVerses();
+  if(generation!==surahLoadGeneration||!loaded)return;
   if(status)status.textContent=list.length+' Surahs available for '+(QuranData.availableReciters.find(r=>r.id===reciterSelect.value)?.name||'this reciter')+'.';
   setStatus('Quran text and English translation are connected.');
  }catch(e){
@@ -256,7 +256,14 @@ async function loadSurahs(){
   setStatus('Could not load available Surahs: '+e.message,true);
  }
 }
-async function loadVerses(){const start=$('#verse-start'),end=$('#verse-end'),status=$('#verse-range-status');start.disabled=true;end.disabled=true;if(status)status.textContent='Loading verses…';try{currentVerses=await QuranData.verses(Number(surahSelect.value));if(!currentVerses.length)throw new Error('No verses returned for this Surah.');const opts=currentVerses.map(v=>'<option value="'+v.numberInSurah+'">Verse '+v.numberInSurah+'</option>').join('');start.innerHTML=opts;end.innerHTML='<option value="0">End of Surah ('+currentVerses.length+')</option>'+opts;start.value='1';end.value='0';start.disabled=false;end.disabled=false;if(status)status.textContent=currentVerses.length+' verses available. Choose the starting and ending verse.';const saved=studioSession();if(saved&&saved.surah===Number(surahSelect.value)&&saved.start<=currentVerses.length){start.value=String(saved.start);end.value=String(saved.end<=currentVerses.length?saved.end:0)}renderVerse(Math.max(0,Number(start.value)-1));buildVerseTimings()}catch(e){if(status)status.textContent='Could not load verses. Check your internet connection and change Surah to retry.';setStatus('Unable to load this Surah: '+e.message,true)}}
+async function loadVerses(){const start=$('#verse-start'),end=$('#verse-end'),status=$('#verse-range-status');start.disabled=true;end.disabled=true;if(status)status.textContent='Loading verses…';try{currentVerses=await QuranData.verses(Number(surahSelect.value),reciterSelect.value);if(!currentVerses.length)throw new Error('No verses returned for this Surah.');const opts=currentVerses.map(v=>'<option value="'+v.numberInSurah+'">Verse '+v.numberInSurah+'</option>').join('');start.innerHTML=opts;end.innerHTML='<option value="0">End of Surah ('+currentVerses.length+')</option>'+opts;start.value='1';end.value='0';start.disabled=false;end.disabled=false;if(status)status.textContent=currentVerses.length+' verses available. Choose the starting and ending verse.';const saved=studioSession();if(saved&&saved.surah===Number(surahSelect.value)&&saved.start<=currentVerses.length){start.value=String(saved.start);end.value=String(saved.end<=currentVerses.length?saved.end:0)}renderVerse(Math.max(0,Number(start.value)-1));buildVerseTimings();document.body.dataset.textEdition=QuranData.textEditionForReciter(reciterSelect.value)||'unsupported';return true}catch(e){if(status){const mushafUrl=QuranData.mushafUrlForReciter(reciterSelect.value);status.innerHTML=e.code==='UNSUPPORTED_RIWAYAH_TEXT'&&mushafUrl?'This recitation has no verified digital text in the app. Hafs will not be substituted. <a href="'+mushafUrl+'" target="_blank" rel="noopener">Open scanned Khalaf Mushaf (PDF)</a>.':'Could not load the selected riwayah text. Check your connection and retry.';}setStatus('Unable to load selected riwayah text: '+e.message,true);return false}}
+function assertRecitationMatchesText(recitation){
+ const expected=currentVerses.filter(v=>Number(v.numberInSurah)>0).map(v=>Number(v.numberInSurah));
+ const actual=(recitation.ayahs||[]).map(v=>Number(v.numberInSurah));
+ if(expected.length!==actual.length||expected.some((number,index)=>number!==actual[index])){
+  throw new Error('This recitation audio timing uses a different ayah numbering or incomplete coverage than the selected riwayah text. To avoid pairing the wrong words with the audio, preview and video generation are stopped for this Surah.');
+ }
+}
 function getVerseSelection(){const start=Math.max(1,Number($('#verse-start').value||1)),last=Number($('#verse-end').value||0);return {start,end:last===0?currentVerses.length:Math.max(start,Math.min(currentVerses.length,last))}}
 
 let verseTimings=[];
@@ -381,6 +388,7 @@ async function startAutomaticRender(){
  if(!currentVerses.length)throw new Error('Wait for the selected Surah to load.');
  ensureExportPanel();stopContinuousPlayback();stopVisualPreview('Preparing render…');updateExportProgress('Preparing recitation',2,'Loading the selected ayah audio.');setStatus('Loading recitation tracks…');
  const recitation=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);
+ assertRecitationMatchesText(recitation);
  const range=getVerseSelection();const selectedVerses=currentVerses.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);const selectedAudio=recitation.ayahs.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);
  if(!selectedAudio.length)throw new Error('No recitation audio found for this selection.');
  const verses=selectedVerses.map(v=>({number:v.numberInSurah,arabic:v.arabic,english:v.english}));
@@ -406,7 +414,7 @@ $('#auto-create').onclick=async()=>{const b=$('#auto-create');b.disabled=true;b.
 $('#export-top').onclick=()=>$('#auto-create').click();
 
 // Everything that affects how text looks, shared by the preview and the export.
-function overlayOptions(){const p=readPreferences();return {subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size').value||36),arabicFontWeight:Number($('#arabic-weight').value||400),englishFontSize:Number($('#english-size').value||12),textColor:$('#text-color').value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position').value||72),surahTitle:surahTitle(activeSurahArabicName),reciterName:reciterBannerName(),surahBannerPosition:p.surahBannerPosition||'top',surahBannerFontSize:Number(p.surahBannerFontSize||42),sourceVolume:Number($('#source-volume').value||0)/100}}
+function overlayOptions(){const p=readPreferences(),textEdition=QuranData.textEditionForReciter(reciterSelect.value)||'hafs';return {textEdition,arabicFontFamily:'\"Quran '+textEdition+'\", Amiri, serif',subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size').value||36),arabicFontWeight:Number($('#arabic-weight').value||400),englishFontSize:Number($('#english-size').value||12),textColor:$('#text-color').value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position').value||72),surahTitle:surahTitle(activeSurahArabicName),reciterName:reciterBannerName(),surahBannerPosition:p.surahBannerPosition||'top',surahBannerFontSize:Number(p.surahBannerFontSize||42),sourceVolume:Number($('#source-volume').value||0)/100}}
 function drawPreview(){const canvas=$('#overlay-preview'),options=overlayOptions(),portrait=options.aspectRatio==='portrait';canvas.width=portrait?720:1280;canvas.height=portrait?1280:720;window.QuranLocalRenderer.drawText(canvas.getContext('2d'),canvas,{arabic:$('.arabic-preview').textContent,english:$('.translation-preview').textContent},options)}
 let previewQueued=false;
 function queuePreview(){if(previewQueued)return;previewQueued=true;requestAnimationFrame(()=>{previewQueued=false;drawPreview()})}
