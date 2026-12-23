@@ -57,15 +57,15 @@
     applyReaderSettings();
     const token = ++loading;
     const selectedTextEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported:' + reciterId();
-    if (number !== surah || loadedTextEdition !== selectedTextEdition) {
+    if (number !== surah || loadedTextEdition !== selectedTextEdition || loadedReciterId !== reciterId()) {
       stop();
-      surah = 0; verses = []; loadedTextEdition = '';
+      surah = 0; verses = []; loadedTextEdition = '', loadedReciterId = '';
       $('#verses').innerHTML = '<p class="reader-note">Loading the selected riwayah text…</p>';
       try {
         await surahs();
         const list = await cached('surah-' + selectedTextEdition + '-' + number, () => QuranData.verses(number, reciterId()));
         if (token !== loading) return;
-        surah = number; loadedTextEdition = selectedTextEdition; verses = QuranData.splitBismillah(list, number);
+        surah = number; loadedTextEdition = selectedTextEdition; loadedReciterId = reciterId(); verses = QuranData.splitBismillah(list, number);
         // The Bismillah stands on its own as "verse 0".
         if (QuranData.hasBismillah(number)) verses = [{ numberInSurah: 0, ...QuranData.BISMILLAH }, ...verses];
       } catch (e) {
@@ -82,7 +82,7 @@
           try {
             const audioOnly = await QuranData.recitation(number, reciterId());
             if (token !== loading) return;
-            surah = number; loadedTextEdition = selectedTextEdition;
+            surah = number; loadedTextEdition = selectedTextEdition; loadedReciterId = reciterId();
             verses = [
               ...(audioOnly.bismillah ? [{numberInSurah:0,arabic:'',english:'',audioOnly:true}] : []),
               ...(audioOnly.ayahs || []).map(track => ({numberInSurah:Number(track.numberInSurah),arabic:'',english:'',audioOnly:true}))
@@ -104,7 +104,7 @@
     const saved = profile()[mode === 'listen' ? 'listen' : 'read'];
     const target = ayah || (saved && saved.surah === surah ? saved.ayah : 1);
     // Starting at verse 1 starts with the Bismillah.
-    select(target <= 1 ? 0 : Math.max(0, verses.findIndex(v => v.numberInSurah === target)), true);
+    select(target <= 1 ? (verses[0]?.numberInSurah === 0 && verses[0].audioOnly === false ? 1 : 0) : Math.max(0, verses.findIndex(v => v.numberInSurah === target)), true);
     pendingSeek = mode === 'listen' && profile().listen?.surah === surah && profile().listen?.ayah === verses[current]?.numberInSurah ? profile().listen.time || 0 : 0;
     remember();
   }
@@ -124,7 +124,7 @@
     $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
     $('#surah-jump').value = surah;
     $('#verses').innerHTML = verses.map((v, i) => {
-      if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools"><button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button></div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p><p class="verse-english">' + esc(v.english) + '</p></article>';
+      if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button>') + '</div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p><p class="verse-english">' + esc(v.english) + '</p></article>';
       const marked = marks.some(m => m.surah === surah && m.ayah === v.numberInSurah && (m.textEdition || 'hafs') === currentTextEdition);
       return '<article class="verse" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span>' +
         '<button type="button" data-act="play" aria-label="Play from verse ' + v.numberInSurah + '">▶</button>' +
@@ -336,6 +336,11 @@
         const actual = (result.ayahs || []).map(v => Number(v.numberInSurah));
         if (expected.length !== actual.length || expected.some((number, index) => number !== actual[index])) {
           throw new Error('This audio uses different ayah numbering or incomplete coverage from the selected riwayah text. Playback is stopped to prevent incorrect text and audio alignment.');
+        }
+        if (verses[0]?.numberInSurah === 0) {
+          verses[0].audioOnly = !!result.bismillah;
+          if (!result.bismillah && current === 0 && verses.length > 1) current = 1;
+          renderVerses(); select(current, true);
         }
         tracks = result.bismillah ? [result.bismillah, ...result.ayahs] : result.ayahs; tracksKey = key; buffers.clear();
       }
@@ -604,7 +609,7 @@
       mode = t.dataset.mode; applyReaderSettings(); select(current, true); remember(mode === 'listen' ? 0 : undefined); return;
     }
     const index = Number(t.closest('.verse').dataset.index);
-    if (t.dataset.act === 'play') return play(verses[index].numberInSurah === 1 && verses[0].numberInSurah === 0 ? 0 : index);
+    if (t.dataset.act === 'play') return play(verses[index].numberInSurah === 1 && verses[0].numberInSurah === 0 && verses[0].audioOnly !== false ? 0 : index);
     const ayah = verses[index].numberInSurah, marks = profile().bookmarks;
     const textEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported';
     const without = marks.filter(m => !(m.surah === surah && m.ayah === ayah && (m.textEdition || 'hafs') === textEdition));
