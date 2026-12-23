@@ -46,7 +46,7 @@
     hisham_an_ibn_amir:'Hisham an Ibn Amir',ibn_dhakwan_an_ibn_amir:'Ibn Dhakwan an Ibn Amir',
     rawh_an_yakub:'Rawh an Yaqub',ruways_an_yakub:'Ruways an Yaqub'
   };
-  const normalizeReciterName=value=>String(value||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+  const normalizeReciterName=value=>String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
   async function loadMP3QuranReciters(){
     const additions=[];
     await Promise.all(requestedReciters.map(async target=>{
