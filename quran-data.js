@@ -168,9 +168,9 @@
       return null;
     }
     const name=String(edition.name||'').toLowerCase();
-    if(/\\bwarsh\\b/.test(name))return 'warsh';
-    if(/\\bqalun\\b/.test(name))return 'qalun';
-    if(/\\bshubah\\b/.test(name))return 'shubah';
+    if(/\bwarsh\b/.test(name))return 'warsh';
+    if(/\bqalun\b/.test(name))return 'qalun';
+    if(/\bshubah\b/.test(name))return 'shubah';
     return 'hafs';
   }
   function mushafUrlForReciter(editionId){
@@ -179,7 +179,7 @@
   }
   function parseHafsRefs(value){
     const text=String(value||'').trim();
-    const match=text.match(/^(\\d+):(\\d+)(?:-(?:(\\d+):)?(\\d+))?$/);
+    const match=text.match(/^(\d+):(\d+)(?:-(?:(\d+):)?(\d+))?$/);
     if(!match)return [];
     const surah=Number(match[1]),start=Number(match[2]),endSurah=Number(match[3]||match[1]),end=Number(match[4]||match[2]);
     if(surah!==endSurah||end<start||end-start>4)return [];
