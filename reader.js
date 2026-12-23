@@ -294,6 +294,11 @@
       if (tracksKey !== key) {
         const result = await QuranData.recitation(surah, reciterId());
         if (mine !== run) return;
+        const expected = verses.filter(v => Number(v.numberInSurah) > 0).map(v => Number(v.numberInSurah));
+        const actual = (result.ayahs || []).map(v => Number(v.numberInSurah));
+        if (expected.length !== actual.length || expected.some((number, index) => number !== actual[index])) {
+          throw new Error('This audio uses different ayah numbering or incomplete coverage from the selected riwayah text. Playback is stopped to prevent incorrect text and audio alignment.');
+        }
         tracks = result.bismillah ? [result.bismillah, ...result.ayahs] : result.ayahs; tracksKey = key; buffers.clear();
       }
       const batch = [];
@@ -361,6 +366,9 @@
   /* ---------- reader settings ---------- */
   function applyReaderSettings() {
     const p = profile(), view = $('#reader-view');
+    const textEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported';
+    document.body.dataset.textEdition = textEdition;
+    view.style.setProperty('--quran-riwayah-font', '"Quran ' + textEdition + '", Amiri, serif');
     view.dataset.mode = mode;
     view.dataset.translation = p.translation === false ? 'off' : 'on';
     view.dataset.verses = mode === 'listen' && p.showVerses === false ? 'off' : 'on';
