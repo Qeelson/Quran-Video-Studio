@@ -332,6 +332,7 @@
   }
   function toggle() {
     if (wantPlay) return pause();
+    mode = 'listen'; applyReaderSettings();
     const item = playingItem();
     if (item && tracksKey === surah + ':' + reciterId() && item.index === current) {
       wantPlay = true; ctx.resume(); updatePlayButton(); updateNativePlayback(true); clearInterval(monitor); monitor = setInterval(tick, 150);
