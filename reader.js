@@ -122,7 +122,7 @@
       return;
     }
     const marks = profile().bookmarks, currentTextEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported';
-    const readingLayout = profile().readingLayout === 'mushaf' ? 'mushaf' : 'translation';
+    const prefs = profile(), readingLayout = prefs.readingLayout === 'mushaf' || (!prefs.readingLayout && prefs.translation === false) ? 'mushaf' : 'translation';
     $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
     $('#surah-jump').value = surah;
     $('#verses').innerHTML = verses.map((v, i) => {
@@ -417,7 +417,7 @@
     document.body.dataset.textEdition = textEdition;
     view.style.setProperty('--quran-riwayah-font', '"Quran ' + textEdition + '", Amiri, serif');
     view.dataset.mode = mode;
-    const readingLayout = p.readingLayout === 'mushaf' ? 'mushaf' : 'translation';
+    const readingLayout = p.readingLayout === 'mushaf' || (!p.readingLayout && p.translation === false) ? 'mushaf' : 'translation';
     view.dataset.readingLayout = readingLayout;
     view.dataset.translation = readingLayout === 'translation' ? 'on' : 'off';
     document.querySelectorAll('[data-reading-layout]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.readingLayout === readingLayout)));
