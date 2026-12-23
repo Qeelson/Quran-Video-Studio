@@ -147,7 +147,7 @@
     $('#now-detail').textContent = (v.numberInSurah ? 'Verse ' + v.numberInSurah + ' of ' + verses[verses.length - 1].numberInSurah : 'Bismillah') + ' · ' + reciterName() + (textEdition ? ' · ' + (textLabels[textEdition]||textEdition) + ' text' : ' · printed Mushaf');
     const note = $('#riwayah-text-note');
     if (note) note.textContent = textEdition
-      ? 'Arabic text and waqf/reading signs are loaded from the ' + (textLabels[textEdition]||textEdition) + ' edition. Follow the signs as printed; route-specific saktah rules should be checked with a qualified teacher and the relevant printed Mushaf.'
+      ? 'Arabic text and waqf signs are loaded from the ' + (textLabels[textEdition]||textEdition) + ' edition. Saktah is a brief pause without breathing; its positions can vary by transmission route. Check route-specific saktah with a qualified teacher and the matching printed Mushaf.'
       : 'No verified digital text is available for this riwayah in the app. Hafs text is not substituted; use the printed Mushaf shown below.';
     $('#player-title').textContent = nameOf(surah) + ' · ' + label(v.numberInSurah);
     if (scroll) requestAnimationFrame(() => {
