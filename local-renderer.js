@@ -25,23 +25,25 @@ window.QuranLocalRenderer = {
   destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
   // Optional original sound of the background videos, only for the one on screen.
   const videoGains=options.sourceVolume>0?videos.map(video=>{video.muted=false;const gain=audioContext.createGain();gain.gain.value=0;audioContext.createMediaElementSource(video).connect(gain).connect(destination);return gain}):[];
-  const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
-  if(!mime)throw new Error('This browser cannot record WebM video. Please update Chrome.');
+  const mime=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+  if(!mime)throw new Error('This browser cannot record MP4 or WebM video. Please update Chrome.');
   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=e=>{failed=e.error||new Error('Browser video recorder failed.')};
   let current=0,elapsed=0,total=0,raf=0,failed=null;
-  const decodedTracks=[],decodedByUrl=new Map();for(const track of audioTracks){const urls=[track.audioUrl,...(track.audioSecondary||[])].filter((url,index,all)=>url&&all.indexOf(url)===index);let lastError;let buffer=null;for(const url of urls){try{if(decodedByUrl.has(url)){buffer=decodedByUrl.get(url);break}const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)throw new Error('Audio server returned HTTP '+response.status);const bytes=await response.arrayBuffer();buffer=await audioContext.decodeAudioData(bytes);decodedByUrl.set(url,buffer);break}catch(error){lastError=error}}if(!buffer)throw new Error('Could not load recitation audio for verse '+track.numberInSurah+'. '+(lastError?.message||'The audio server may be blocking browser access.'));const start=Number.isFinite(track.segmentStartMs)?track.segmentStartMs/1000:0;const end=Number.isFinite(track.segmentEndMs)?track.segmentEndMs/1000:buffer.duration;if(start<0||end<=start||end>buffer.duration+.25)throw new Error('Invalid verse timing data for verse '+track.numberInSurah+'.');decodedTracks.push({track,buffer,start,end,duration:end-start});onProgress?.(Math.round(decodedTracks.length/audioTracks.length*10))}
+  const decodedTracks=[],decodedByUrl=new Map();for(const track of audioTracks){const urls=[track.audioUrl,...(track.audioSecondary||[])].filter((url,index,all)=>url&&all.indexOf(url)===index);let lastError;let buffer=null;for(const url of urls){try{if(decodedByUrl.has(url)){buffer=decodedByUrl.get(url);break}const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)throw new Error('Audio server returned HTTP '+response.status);const bytes=await response.arrayBuffer();buffer=await audioContext.decodeAudioData(bytes);decodedByUrl.set(url,buffer);break}catch(error){lastError=error}}if(!buffer)throw new Error('Could not load recitation audio for verse '+track.numberInSurah+'. '+(lastError?.message||'The audio server may be blocking browser access.'));const start=Number.isFinite(track.segmentStartMs)?track.segmentStartMs/1000:0;const end=Number.isFinite(track.segmentEndMs)?track.segmentEndMs/1000:buffer.duration;if(start<0||end<=start||end>buffer.duration+.25)throw new Error('Invalid verse timing data for verse '+track.numberInSurah+'.');decodedTracks.push({track,buffer,start,end,duration:end-start});if(decodedTracks.reduce((a,b)=>a+b.duration,0)>900)throw new Error('Choose a shorter verse range: one export is limited to 15 minutes.');onProgress?.(Math.round(decodedTracks.length/audioTracks.length*10))}
   const durations=decodedTracks.map(item=>item.duration);if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations.');total=durations.reduce((a,b)=>a+b,0);
   const scheduledSources=[];let audioStart=0;
   await document.fonts?.ready;
   const draw=()=>{
    const elapsed=Math.max(0,audioContext.currentTime-audioStart);let offset=0;current=0;while(current<durations.length-1&&elapsed>=offset+durations[current]){offset+=durations[current];current++}
    const sequence=[...videos.map((element)=>({kind:'video',element})),...images.map((element)=>({kind:'image',element}))];const sequenceIndex=current%sequence.length;const selected=sequence[sequenceIndex];const background=selected?.element;videoGains.forEach((gain,i)=>{gain.gain.value=i===sequenceIndex?options.sourceVolume:0});const ready=selected?.kind==='image'?!!background?.naturalWidth:!!background&&background.readyState>=2;if(ready){const bw=selected.kind==='image'?background.naturalWidth:background.videoWidth,bh=selected.kind==='image'?background.naturalHeight:background.videoHeight;const scale=Math.max(canvas.width/bw,canvas.height/bh);const w=bw*scale,h=bh*scale;ctx.drawImage(background,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
-window.QuranLocalRenderer.drawText(ctx,canvas,verses[Math.min(current,verses.length-1)],options);
+let shown=verses[Math.min(current,verses.length-1)];const times=options.timings,first=times?times.findIndex(Boolean):-1;
+   if(first>=0){const t=elapsed-durations.slice(0,first).reduce((a,b)=>a+b,0);if(t>=0){const i=times.findIndex(x=>x&&t>=x.start-times[first].start&&t<x.end-times[first].start);shown=verses[i]}}
+   window.QuranLocalRenderer.drawText(ctx,canvas,shown,options);
    if(total>0)onProgress?.(Math.min(99,Math.max(0,Math.round(Math.max(0,elapsed)/total*100))));raf=requestAnimationFrame(draw);
   };
   const stop=()=>new Promise(resolve=>{recorder.onstop=resolve;recorder.stop()});
-  let wakeLock=null;
+  let wakeLock=null,onHidden=null;
   try{
    try{await Promise.all(videos.map(video=>video.play()))}catch(error){throw new Error('One of your background videos cannot be played by this browser. Convert it to MP4 (H.264) and select it again.')}
    await audioContext.resume();
@@ -50,16 +52,17 @@ window.QuranLocalRenderer.drawText(ctx,canvas,verses[Math.min(current,verses.len
    draw();recorder.start(1000);
    await new Promise((resolve,reject)=>{
     let cursor=audioStart;
+    onHidden=()=>{if(document.hidden)reject(new Error('Export stopped because the app left the screen. Keep it open and try again.'))};document.addEventListener('visibilitychange',onHidden);onHidden();
     decodedTracks.forEach((item,index)=>{const source=audioContext.createBufferSource();source.buffer=item.buffer;source.connect(destination);scheduledSources.push(source);if(index===decodedTracks.length-1)source.onended=resolve;source.start(cursor,item.start,item.duration);cursor+=item.duration});
     if(!scheduledSources.length)reject(new Error('No audio tracks were prepared.'));
    });
    await new Promise(resolve=>setTimeout(resolve,300));
    cancelAnimationFrame(raf);await stop();
    if(failed)throw failed;const blob=new Blob(chunks,{type:mime});if(!blob.size)throw new Error('The browser produced an empty video. Try a shorter verse range or use Chrome.');
-   const result={blob,filename:'quran-video.webm',mimeType:mime,duration:total};
+   const result={blob,filename:'quran-video.'+(mime.startsWith('video/mp4')?'mp4':'webm'),mimeType:mime,duration:total};
    return result;
   }catch(error){failed=error;cancelAnimationFrame(raf);if(recorder.state!=='inactive')await stop();throw failed}
-  finally{cancelAnimationFrame(raf);if(wakeLock){try{await wakeLock.release()}catch(error){}}videos.forEach(video=>video.pause());videoUrls.forEach(URL.revokeObjectURL);imageUrls.forEach(URL.revokeObjectURL);scheduledSources.forEach(source=>{try{source.stop()}catch(error){}});stream.getTracks().forEach(t=>t.stop());destination.stream.getTracks().forEach(t=>t.stop());await audioContext.close()}
+  finally{cancelAnimationFrame(raf);if(onHidden)document.removeEventListener('visibilitychange',onHidden);if(wakeLock){try{await wakeLock.release()}catch(error){}}videos.forEach(video=>video.pause());videoUrls.forEach(URL.revokeObjectURL);imageUrls.forEach(URL.revokeObjectURL);scheduledSources.forEach(source=>{try{source.stop()}catch(error){}});stream.getTracks().forEach(t=>t.stop());destination.stream.getTracks().forEach(t=>t.stop());await audioContext.close()}
  }
 };
 /* Draws the Surah header and subtitles. The live preview and the exported video both use this. */

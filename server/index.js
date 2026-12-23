@@ -19,7 +19,28 @@ const ALLOWED_AUDIO_HOSTS = new Set(['cdn.islamic.network', 'everyayah.com', 'cd
 
 fs.mkdirSync(ROOT, { recursive: true });
 app.use(express.json({ limit: '4mb' }));
-app.use(express.static(path.join(__dirname, '..')));
+const HOST = process.env.HOST || '127.0.0.1';
+const TOKEN = process.env.API_TOKEN || '';
+if (!TOKEN && HOST !== '127.0.0.1') throw new Error('Set API_TOKEN before listening on a public address.');
+const hits = new Map();
+app.use('/api', (req, res, next) => {
+  const now = Date.now();
+  const recent = (hits.get(req.ip) || []).filter(time => now - time < 60000);
+  recent.push(now);
+  hits.set(req.ip, recent);
+  if (recent.length > 120) return res.status(429).json({ error: 'Too many requests.' });
+  if (TOKEN && req.path !== '/health' && req.get('authorization') !== 'Bearer ' + TOKEN) return res.status(401).json({ error: 'Unauthorized.' });
+  next();
+});
+setInterval(() => {
+  const cutoff = Date.now() - 6 * 3600000;
+  for (const name of fs.readdirSync(ROOT)) {
+    const file = path.join(ROOT, name);
+    if (fs.statSync(file).mtimeMs < cutoff) fs.rmSync(file, { recursive: true, force: true });
+  }
+  for (const map of [jobs, projects]) for (const [id, item] of map) if (Date.parse(item.createdAt) < cutoff) map.delete(id);
+  hits.clear();
+}, 3600000).unref();
 
 const upload = multer({
   dest: ROOT,
@@ -114,6 +135,13 @@ async function downloadAudio(url, destination) {
   });
   await pipeline(Readable.fromWeb(response.body), limiter, fs.createWriteStream(destination));
 }
+app.use('/fonts', express.static(path.join(__dirname, '..', 'fonts')));
+app.use('/assets', express.static(path.join(__dirname, '..', 'assets')));
+app.get(['/', '/:file'], (req, res, next) => {
+  const file = req.params.file || 'index.html';
+  if (!/^[\w-]+\.(html|js|css|svg|webmanifest)$/.test(file)) return next();
+  res.sendFile(file, { root: path.join(__dirname, '..') }, error => { if (error) next(); });
+});
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, renderer: 'ffmpeg', projects: projects.size, jobs: jobs.size });
 });
@@ -160,6 +188,7 @@ app.post('/api/projects/:id/render', async (req, res) => {
       if (parsed.protocol !== 'https:' || !ALLOWED_AUDIO_HOSTS.has(parsed.hostname)) return res.status(400).json({ error: 'A recitation URL is not from an approved HTTPS host.' });
     }
 
+    if ([...jobs.values()].some(job => job.status === 'queued' || job.status === 'running')) return res.status(429).json({ error: 'A render is already running. Try again shortly.' });
     const jobId = makeId();
     const directory = path.join(ROOT, jobId);
     fs.mkdirSync(directory, { recursive: true });
@@ -211,7 +240,7 @@ app.post('/api/projects/:id/render', async (req, res) => {
         const showEnglish = body.showEnglish !== false;
         if (!showArabic && !showEnglish) throw new Error('Enable Arabic text, English translation, or both before exporting.');
         const assHeader = [
-          '[Script Info]', 'Title: Quran Video Studio', 'ScriptType: v4.00+', 'WrapStyle: 2',
+          '[Script Info]', 'Title: Quran Video Studio', 'ScriptType: v4.00+', 'WrapStyle: 0',
           'ScaledBorderAndShadow: yes', 'PlayResX: ' + width, 'PlayResY: ' + height, '',
           '[V4+ Styles]',
           'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
@@ -222,21 +251,25 @@ app.post('/api/projects/:id/render', async (req, res) => {
         ];
         const assEvents = [];
         renderVerses.forEach(verse => {
-          if (showArabic) assEvents.push('Dialogue: 0,' + assTime(verse.start) + ',' + assTime(verse.end) + ',Arabic,,0,0,0,,' + assText(verse.arabic));
-          if (showEnglish) assEvents.push('Dialogue: 1,' + assTime(verse.start) + ',' + assTime(verse.end) + ',English,,0,0,0,,' + assText(verse.english));
+          // One event for both languages, so they stack and never overlap.
+          const parts = [];
+          if (showArabic) parts.push(assText(verse.arabic));
+          if (showEnglish) parts.push((showArabic ? '{\\rEnglish}' : '') + assText(verse.english));
+          assEvents.push('Dialogue: 0,' + assTime(verse.start) + ',' + assTime(verse.end) + ',' + (showArabic ? 'Arabic' : 'English') + ',,0,0,0,,' + parts.join('\\N'));
         });
         fs.writeFileSync(subtitleFile, assHeader.concat(assEvents).join('\n') + '\n', 'utf8');
         const subtitleFilterPath = subtitleFile.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
         const filter = "scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":" + height + ",setsar=1,subtitles='" + subtitleFilterPath + "'";
         const sourceVolume = Math.min(1, Math.max(0, Number(body.sourceVolume) || 0));
         const backgroundHasAudio = sourceVolume > 0 && await probeHasAudio(item.background);
-        const ffmpegArgs = ['-y', '-i', item.background, '-i', audioOutput, '-map', '0:v:0', '-vf', filter];
+        const total = await probeDuration(audioOutput);
+        const ffmpegArgs = ['-y', '-stream_loop', '-1', '-i', item.background, '-i', audioOutput, '-map', '0:v:0', '-vf', filter];
         if (backgroundHasAudio) {
-          ffmpegArgs.push('-filter_complex', '[0:a:0]volume=' + sourceVolume.toFixed(2) + '[bg];[1:a:0][bg]amix=inputs=2:duration=first:dropout_transition=2[aout]', '-map', '[aout]');
+          ffmpegArgs.push('-filter_complex', '[0:a:0]volume=' + sourceVolume.toFixed(2) + '[bg];[1:a:0][bg]amix=inputs=2:duration=first:normalize=0[aout]', '-map', '[aout]');
         } else {
           ffmpegArgs.push('-map', '1:a:0');
         }
-        ffmpegArgs.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', output);
+        ffmpegArgs.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '192k', '-t', String(total), '-movflags', '+faststart', output);
         await runFfmpeg(ffmpegArgs);
         job.status = 'complete';
         job.progress = 100;
@@ -266,4 +299,4 @@ app.get('/api/jobs/:id/download', (req, res) => {
 app.use((error, req, res, next) => {
   res.status(error.status || 400).json({ error: error.message || 'Request failed.' });
 });
-app.listen(PORT, () => console.log('Quran Video Studio API listening on port ' + PORT));
+app.listen(PORT, HOST, () => console.log('Quran Video Studio API listening on port ' + PORT));

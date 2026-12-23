@@ -28,6 +28,8 @@ jobs:
           node --check azkar.js
           node --check azkar-studio.js
           node --check server/index.js
+      - name: Check Android file list
+        run: node check.js
       - name: Install backend dependencies
         run: npm install
       - name: Check server can load

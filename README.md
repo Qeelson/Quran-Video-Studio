@@ -2,6 +2,9 @@
 
 A web workspace for creating Quran recitation videos with Arabic text, English translation, a reciter library, automatic generation and a detailed manual editor.
 
+## How export works
+The app renders on the device and saves MP4 where the browser supports it, otherwise WebM. One export is limited to 15 minutes and stops if the app leaves the screen. The `server/` FFmpeg renderer is optional and not used by the app. It listens on localhost unless `HOST` and `API_TOKEN` are set.
+
 ## Current starter
 - Responsive studio dashboard and video preview
 - User background-video upload and local preview
