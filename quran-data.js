@@ -200,7 +200,7 @@
     if(!response.ok)throw new Error('Could not load the verified '+textEdition+' Quran text ('+response.status+').');
     const payload=await response.json();
     if(!Array.isArray(payload.ayahs)||!payload.ayahs.length)throw new Error('The '+textEdition+' text source returned no verses for this Surah.');
-    const refsByRow=payload.ayahs.map(row=>parseHafsRefs(row.hafs));
+    const refsByRow=payload.ayahs.map(row=>{const refs=parseHafsRefs(row.hafs);if(!refs.length&&textEdition==='hafs'&&Number(row.ayah)>0)refs.push({surah:Number(row.surah||surahNumber),ayah:Number(row.ayah)});return refs});
     const needed=[...new Set(refsByRow.flat().map(ref=>ref.surah))];
     const translations=new Map();
     await Promise.all(needed.map(async number=>{
