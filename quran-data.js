@@ -167,18 +167,21 @@
       if(edition.riwayahCodes?.length===1&&edition.riwayahCodes[0]==='hafs_an_asim')return 'hafs';
       return null;
     }
-    const name=String(edition.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const rawName=String(edition.name||'').toLowerCase();
+    const name=rawName.replace(/[^a-z0-9]/g,'');
     if(name.includes('warsh'))return 'warsh';
     if(name.includes('qalun'))return 'qalun';
     if(name.includes('shubah'))return 'shubah';
     if(name.includes('duri'))return 'duri';
     if(name.includes('susi'))return 'susi';
     if(name.includes('bazzi'))return 'bazzi';
+    if(['khalaf','qunbul','hisham','ibndhakwan','rawh','ruways'].some(key=>name.includes(key))||/\\[[^\\]]+\\]/.test(rawName))return null;
     return 'hafs';
   }
   function mushafUrlForReciter(editionId){
     const edition=availableReciters.find(item=>item.id===String(editionId));
-    return edition?.mushafUrl||((edition?.riwayahCodes||[]).includes('khalaf_an_hamzah')?KHALAF_MUSHAF_URL:null);
+    const name=String(edition?.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+    return edition?.mushafUrl||((edition?.riwayahCodes||[]).includes('khalaf_an_hamzah')||name.includes('khalaf')?KHALAF_MUSHAF_URL:null);
   }
   function parseHafsRefs(value){
     const text=String(value||'').trim();
