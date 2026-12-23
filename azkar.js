@@ -1,0 +1,39 @@
+(function(){
+const $=s=>document.querySelector(s);
+const STORE={prefs:"quranStudioAzkarPreferences",progress:"quranStudioAzkarProgress",favs:"quranStudioAzkarFavourites",last:"quranStudioAzkarLast"};
+const defaults={arabicSize:30,transliteration:true,translation:true,references:true,keepProgress:true};
+const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch(e){return fallback}};
+let prefs={...defaults,...read(STORE.prefs,{})},progress=read(STORE.progress,{}),favs=read(STORE.favs,[]),activeCategory=null,showFavourites=false;
+const today=()=>new Date().toISOString().slice(0,10);
+const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch(e){setStatus("Could not save Azkar data on this device.")}};
+const setStatus=message=>{const el=$("#azkar-status");if(el)el.textContent=message};
+const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function updateProgress(){const el=$("#azkar-progress-count");if(el)el.textContent=Object.values(progress).reduce((n,p)=>n+(p.date===today()?(p.count||0):0),0)}
+function applyPrefs(){document.documentElement.style.setProperty("--azkar-arabic-size",prefs.arabicSize+"px");const size=$("#azkar-arabic-size"),out=$("#azkar-arabic-size-out");if(size)size.value=prefs.arabicSize;if(out)out.textContent=prefs.arabicSize+" px";const ids={transliteration:"azkar-show-transliteration",translation:"azkar-show-translation",references:"azkar-show-references",keepProgress:"azkar-keep-progress"};Object.keys(ids).forEach(k=>{const el=$("#"+ids[k]);if(el)el.checked=!!prefs[k]})}
+function renderCategories(){const host=$("#azkar-categories");if(!host)return;host.classList.toggle("hidden",!!activeCategory||showFavourites);host.innerHTML=window.AzkarData.categories.map(c=>'<button class="azkar-category" data-category="'+c.id+'"><span class="azkar-category-icon">'+c.icon+'</span><span><b>'+esc(c.name)+'</b><small dir="rtl">'+esc(c.arabic)+'</small></span></button>').join("")}
+function renderEntries(){
+ const panel=$("#azkar-list-panel"),host=$("#azkar-entries");if(!panel||!host)return;panel.classList.remove("hidden");
+ const cat=window.AzkarData.categories.find(c=>c.id===activeCategory);$("#azkar-category-title").textContent=showFavourites?"Favourite Azkar":(cat?.name||"Search results");$("#azkar-category-subtitle").textContent=showFavourites?"Your saved remembrances":(cat?.description||"Matching remembrances");
+ const q=($("#azkar-search")?.value||"").trim().toLocaleLowerCase();
+ const items=window.AzkarData.entries.filter(e=>(showFavourites?favs.includes(e.id):(!activeCategory||e.categories.includes(activeCategory)))&&(!q||[e.title,e.arabic,e.transliteration,e.translation,e.reference].join(" ").toLocaleLowerCase().includes(q)));
+ if(!items.length){host.innerHTML='<div class="azkar-empty">'+(showFavourites?"You have not saved any favourites yet. Tap the heart on an Azkar to save it.":q?"No Azkar matched your search. Try another word.":"Verified entries for this category are being added. Only entries with a traceable source will be published.")+'</div>';return}
+ host.innerHTML=items.map(e=>{
+ const p=progress[e.id],n=p?.date===today()?p.count||0:0,done=n>=e.count;
+ return '<article class="azkar-entry"><div class="azkar-entry-top"><h4>'+esc(e.title)+'</h4><div class="azkar-actions"><button type="button" data-speak="'+e.id+'" aria-label="Speak Arabic">🔊</button><button type="button" data-fav="'+e.id+'" aria-label="Toggle favourite">'+(favs.includes(e.id)?"♥":"♡")+'</button></div></div><div class="azkar-arabic" dir="rtl" lang="ar">'+esc(e.arabic)+'</div>'+(prefs.transliteration?'<p class="azkar-transliteration"><b>Transliteration</b><br>'+esc(e.transliteration)+'</p>':'')+(prefs.translation?'<div class="azkar-translation"><b>Translation</b><br>'+esc(e.translation)+'</div>':'')+(prefs.references?'<div class="azkar-reference">Source: '+esc(e.reference)+' <a href="'+esc(e.url)+'" target="_blank" rel="noopener">Read source ↗</a></div>':'')+'<div class="azkar-counter"><strong>Repeated: '+n+' / '+e.count+'</strong><button type="button" data-count="'+e.id+'" '+(done?'disabled':'')+'>'+(done?'✓ Completed':'+ Add count')+'</button></div></article>'
+ }).join("");
+}
+function openCategory(id){activeCategory=id;showFavourites=false;save(STORE.last,id);renderCategories();renderEntries();$("#azkar-list-panel").scrollIntoView({behavior:"smooth",block:"start"})}
+function updatePrefs(){prefs={arabicSize:Number($("#azkar-arabic-size").value),transliteration:$("#azkar-show-transliteration").checked,translation:$("#azkar-show-translation").checked,references:$("#azkar-show-references").checked,keepProgress:$("#azkar-keep-progress").checked};save(STORE.prefs,prefs);applyPrefs();if(activeCategory||showFavourites)renderEntries();const s=$("#azkar-settings-status");if(s)s.textContent="Azkar preferences saved on this device."}
+document.addEventListener("click",event=>{
+ const cat=event.target.closest("[data-category]");if(cat){openCategory(cat.dataset.category);return}
+ const count=event.target.closest("[data-count]");if(count){const id=count.dataset.count,e=window.AzkarData.entries.find(x=>x.id===id);if(!e)return;const old=progress[id]?.date===today()?progress[id].count:0;progress[id]={date:today(),count:Math.min(e.count,old+1)};if(prefs.keepProgress)save(STORE.progress,progress);updateProgress();renderEntries();return}
+ const fav=event.target.closest("[data-fav]");if(fav){const id=fav.dataset.fav;favs=favs.includes(id)?favs.filter(x=>x!==id):[...favs,id];save(STORE.favs,favs);renderEntries();return}
+ const speak=event.target.closest("[data-speak]");if(speak){const e=window.AzkarData.entries.find(x=>x.id===speak.dataset.speak);if(!e)return;if(!("speechSynthesis"in window)){setStatus("Arabic speech is not supported by this browser.");return}window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(e.arabic);utterance.lang="ar";utterance.rate=.82;const voice=window.speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith("ar"));if(voice)utterance.voice=voice;window.speechSynthesis.speak(utterance);setStatus(voice?"Playing pronunciation using your device's Arabic voice.":"Using the device's default speech voice. Install an Arabic voice for better pronunciation.");return}
+});
+$("#azkar-back")?.addEventListener("click",()=>{activeCategory=null;showFavourites=false;$("#azkar-list-panel").classList.add("hidden");renderCategories()});
+$("#azkar-favourites")?.addEventListener("click",()=>{activeCategory=null;showFavourites=true;$("#azkar-categories").classList.add("hidden");renderEntries()});
+$("#azkar-search")?.addEventListener("input",()=>{const q=$("#azkar-search").value.trim();if(q){activeCategory=null;showFavourites=false;$("#azkar-categories").classList.add("hidden");renderEntries()}else if(!activeCategory&&!showFavourites){$("#azkar-list-panel").classList.add("hidden");renderCategories()}else renderEntries()});
+["azkar-arabic-size","azkar-show-transliteration","azkar-show-translation","azkar-show-references","azkar-keep-progress"].forEach(id=>$("#"+id)?.addEventListener("input",updatePrefs));
+document.addEventListener("viewchange",event=>{if(event.detail==="azkar"){updateProgress();if(!activeCategory&&!showFavourites){const last=read(STORE.last,null);renderCategories();if(last&&window.AzkarData.categories.some(c=>c.id===last))openCategory(last)}}});
+applyPrefs();renderCategories();updateProgress();
+})();
