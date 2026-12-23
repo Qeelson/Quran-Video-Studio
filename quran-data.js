@@ -259,7 +259,7 @@
       if(!ayahs.length)throw new Error('No timed verses are available for this recitation.');
       const firstStart=ayahs[0].segmentStartMs;
       const textEdition=textEditionForReciter(editionId);
-      const unnumberedFatihaBasmalah=Number(surahNumber)===1&&['warsh','qalun','duri','susi'].includes(textEdition);
+      const unnumberedFatihaBasmalah=Number(surahNumber)===1&&textEdition!=='hafs'&&firstStart>700;
       const hasSeparateBasmalah=Number(surahNumber)!==9&&(hasBismillah(surahNumber)||unnumberedFatihaBasmalah);
       const bismillah=hasSeparateBasmalah&&firstStart>700?{
         number:1,numberInSurah:0,audioUrl,audioSecondary:[],
