@@ -162,7 +162,12 @@
         return {numberInSurah:number,audioUrl,audioSecondary:[],segmentStartMs:start,segmentEndMs:end};
       }).filter(item=>item.numberInSurah>0&&Number.isFinite(item.segmentStartMs)&&Number.isFinite(item.segmentEndMs)&&item.segmentEndMs>item.segmentStartMs);
       if(!ayahs.length)throw new Error('No timed verses are available for this recitation.');
-      return {edition,surahNumber,ayahs,bismillah:null};
+      const firstStart=ayahs[0].segmentStartMs;
+      const bismillah=hasBismillah(surahNumber)&&firstStart>700?{
+        number:1,numberInSurah:0,audioUrl,audioSecondary:[],
+        segmentStartMs:0,segmentEndMs:firstStart
+      }:null;
+      return {edition,surahNumber,ayahs,bismillah};
     }
     const textData=await get('/surah/'+surahNumber);
     if(!/^\d+$/.test(String(editionId))){
