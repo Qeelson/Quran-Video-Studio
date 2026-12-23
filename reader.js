@@ -471,6 +471,7 @@
   }
   function go(view) {
     if (view === 'listen') {
+      if (wantPlay) pause();
       show('listen'); renderListenReciters();
     } else if (view === 'listen-surahs' || (view === 'quran' && mode === 'listen' && surah)) {
       show('listen'); renderListenSurahs(listenSelectedReciter || reciterId());
@@ -601,7 +602,7 @@
   fillReciters();
   QuranData.loadReciters().then(() => {
     fillReciters();
-    if (document.body.dataset.view === 'listen') renderListenReciters();
+    if (document.body.dataset.view === 'listen' && !$('#listen-reciter-grid').classList.contains('hidden')) renderListenReciters();
   });
   $('#listen-back-reciters')?.addEventListener('click', renderListenReciters);
   show('home');
