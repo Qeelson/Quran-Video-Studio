@@ -148,15 +148,16 @@
     if(edition.source==='everyayah'){
       const textData=await get('/surah/'+surahNumber);
       const pad=value=>String(value).padStart(3,'0');
-      const base='https://everyayah.com/data/'+edition.folder+'/';
+      const base='https://the-quran-project.github.io/Quran-Audio/Data/'+edition.folder+'/';
+      const fallback='https://everyayah.com/data/'+edition.folder+'/';
       const ayahs=(textData.ayahs||[]).map(ayah=>({
         number:ayah.number,numberInSurah:ayah.numberInSurah,
         audioUrl:base+pad(surahNumber)+pad(ayah.numberInSurah)+'.mp3',
-        audioSecondary:[]
+        audioSecondary:[fallback+pad(surahNumber)+pad(ayah.numberInSurah)+'.mp3']
       }));
       if(!ayahs.length)throw new Error('No verses are available for this Surah.');
       const bismillah=hasBismillah(surahNumber)?{
-        number:1,numberInSurah:0,audioUrl:base+'001001.mp3',audioSecondary:[]
+        number:1,numberInSurah:0,audioUrl:base+'001001.mp3',audioSecondary:[fallback+'001001.mp3']
       }:null;
       return {edition,surahNumber,ayahs,bismillah};
     }
