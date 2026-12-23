@@ -30,8 +30,8 @@ window.QuranLocalRenderer = {
   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=e=>{failed=e.error||new Error('Browser video recorder failed.')};
   let current=0,elapsed=0,total=0,raf=0,failed=null;
-  const decodedTracks=[];for(const track of audioTracks){const urls=[track.audioUrl,...(track.audioSecondary||[])].filter((url,index,all)=>url&&all.indexOf(url)===index);let lastError;let decoded=null;for(const url of urls){try{const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)throw new Error('Audio server returned HTTP '+response.status);const bytes=await response.arrayBuffer();const buffer=await audioContext.decodeAudioData(bytes);decoded={track,buffer};break}catch(error){lastError=error}}if(!decoded)throw new Error('Could not load recitation audio for verse '+track.numberInSurah+'. '+(lastError?.message||'The audio server may be blocking browser access.'));decodedTracks.push(decoded);onProgress?.(Math.round(decodedTracks.length/audioTracks.length*10))}
-  const durations=decodedTracks.map(item=>item.buffer.duration);if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations.');total=durations.reduce((a,b)=>a+b,0);
+  const decodedTracks=[],decodedByUrl=new Map();for(const track of audioTracks){const urls=[track.audioUrl,...(track.audioSecondary||[])].filter((url,index,all)=>url&&all.indexOf(url)===index);let lastError;let buffer=null;for(const url of urls){try{if(decodedByUrl.has(url)){buffer=decodedByUrl.get(url);break}const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)throw new Error('Audio server returned HTTP '+response.status);const bytes=await response.arrayBuffer();buffer=await audioContext.decodeAudioData(bytes);decodedByUrl.set(url,buffer);break}catch(error){lastError=error}}if(!buffer)throw new Error('Could not load recitation audio for verse '+track.numberInSurah+'. '+(lastError?.message||'The audio server may be blocking browser access.'));const start=Number.isFinite(track.segmentStartMs)?track.segmentStartMs/1000:0;const end=Number.isFinite(track.segmentEndMs)?track.segmentEndMs/1000:buffer.duration;if(start<0||end<=start||end>buffer.duration+.25)throw new Error('Invalid verse timing data for verse '+track.numberInSurah+'.');decodedTracks.push({track,buffer,start,end,duration:end-start});onProgress?.(Math.round(decodedTracks.length/audioTracks.length*10))}
+  const durations=decodedTracks.map(item=>item.duration);if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations.');total=durations.reduce((a,b)=>a+b,0);
   const scheduledSources=[];let audioStart=0;
   await document.fonts?.ready;
   const draw=()=>{
@@ -50,7 +50,7 @@ window.QuranLocalRenderer.drawText(ctx,canvas,verses[Math.min(current,verses.len
    draw();recorder.start(1000);
    await new Promise((resolve,reject)=>{
     let cursor=audioStart;
-    decodedTracks.forEach((item,index)=>{const source=audioContext.createBufferSource();source.buffer=item.buffer;source.connect(destination);scheduledSources.push(source);if(index===decodedTracks.length-1)source.onended=resolve;source.start(cursor);cursor+=item.buffer.duration});
+    decodedTracks.forEach((item,index)=>{const source=audioContext.createBufferSource();source.buffer=item.buffer;source.connect(destination);scheduledSources.push(source);if(index===decodedTracks.length-1)source.onended=resolve;source.start(cursor,item.start,item.duration);cursor+=item.duration});
     if(!scheduledSources.length)reject(new Error('No audio tracks were prepared.'));
    });
    await new Promise(resolve=>setTimeout(resolve,300));
