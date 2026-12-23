@@ -76,7 +76,7 @@
           if (fallback) {
             fallback.classList.remove('hidden');
             fallback.innerHTML = '<div class="riwayah-mushaf-fallback"><b>Printed Mushaf view required</b><p>This riwayah has no verified digital text in our collection. Hafs text is not substituted. The player can still use timed audio when available; the list below shows verse numbers only, not Arabic text.</p>' +
-              (e.mushafUrl ? '<a class="primary" href="' + esc(e.mushafUrl) + '" target="_blank" rel="noopener">Open scanned Khalaf ʿan Hamzah Mushaf (PDF)</a><p class="hint">Wikimedia Commons scan · 604 pages. It is not synchronised page-by-page with the audio; verify recitation with a qualified teacher.</p>' : '<p class="hint">Please use a printed Mushaf that matches this riwayah.</p>') +
+              (e.mushafUrl ? '<a class="primary" href="' + esc(e.mushafUrl) + '" target="_blank" rel="noopener">Open scanned Khalaf ʿan Hamzah Mushaf (PDF)</a><a class="secondary" href="./khalaf-ayah-extractor.html">Extract ayahs as transparent PNGs</a><p class="hint">Wikimedia Commons scan · 604 pages. The extractor lets you crop each ayah separately and remove the paper background. Crops must be checked against the Mushaf; they are not automatically verified or synchronised to audio.</p>' : '<p class="hint">Please use a printed Mushaf that matches this riwayah.</p>') +
               '<button class="secondary" id="retry-surah">Retry</button></div>';
             $('#retry-surah')?.addEventListener('click', () => open(number, ayah));
           }
