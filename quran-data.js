@@ -34,7 +34,7 @@
     // Check every reciter currently offered by the app, including the live
     // catalogue, rather than a hand-picked subset.
     const targets=[...new Map(availableReciters
-      .filter(item=>item.name&&!item.source)
+      .filter(item=>item.name)
       .map(item=>[normalizeReciterName(item.name),{query:item.name,aliases:[normalizeReciterName(item.name)]}])
     ).values()];
     const checked=new Set();
