@@ -66,4 +66,8 @@ if (!renderer.includes('textCanvas') || !renderer.includes('bg.currentTime=0') |
     !azkarStudio.includes("textCanvas:$('azkar-video-preview-overlay')")) {
   throw new Error('Creator preview is not using the same text renderer and background sequence as export.');
 }
-console.log('Static assets, Android bundle, shared creator preview/export, local projects, reciter timing, per-item audio and repeat checks passed.');
+if (!workflow.includes('ANDROID_KEYSTORE_BASE64') || !workflow.includes('assembleRelease') ||
+    !workflow.includes('versionCode') || !workflow.includes('versionName')) {
+  throw new Error('Android release signing or monotonically increasing version configuration is missing.');
+}
+console.log('Static assets, Android bundle, shared creator preview/export, local projects, reciter timing, per-item audio, repeats and Android release configuration passed.');
