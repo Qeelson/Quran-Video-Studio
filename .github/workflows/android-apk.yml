@@ -22,6 +22,12 @@ on:
       - 'dua-studio.js'
       - 'azkar.js'
       - 'azkar-data.js'
+      - 'hisnul-muslim-data.js'
+      - 'azkar-studio.js'
+      - 'khalaf-ayah-extractor.html'
+      - 'khalaf-ayah-extractor.js'
+      - 'sw.js'
+      - 'check.js'
       - 'assets/**'
       - 'fonts/**'
       - 'icon.svg'
@@ -49,7 +55,7 @@ jobs:
       - name: Prepare app web assets
         run: |
           mkdir -p www
-          cp index.html app.js preview-engine.js local-renderer.js local-store.js quran-data.js styles.css theme.css dua.css reader.js azkar.js azkar-data.js hisnul-muslim-data.js azkar-studio.js dua-data.js dua.js dua-studio.js toolbar.js mode.js noor.css khalaf-ayah-extractor.html khalaf-ayah-extractor.js icon.svg manifest.webmanifest www/
+          cp index.html app.js preview-engine.js local-renderer.js local-store.js quran-data.js styles.css theme.css dua.css reader.js azkar.js azkar-data.js hisnul-muslim-data.js azkar-studio.js dua-data.js dua.js dua-studio.js toolbar.js mode.js noor.css khalaf-ayah-extractor.html khalaf-ayah-extractor.js icon.svg manifest.webmanifest sw.js www/
           cp -r fonts assets www/
       - name: Install Capacitor
         run: npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/filesystem@^7 @capacitor/share@^7
@@ -299,18 +305,18 @@ jobs:
           from pathlib import Path
           p=Path("android/app/src/main/AndroidManifest.xml")
           s=p.read_text()
-          s=s.replace('<application', '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <application', 1)
-          s=s.replace('</application>', '<service android:name=".QuranPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-    </application>')
+          permissions = [
+            '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+            '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
+            '    <uses-permission android:name="android.permission.WAKE_LOCK" />'
+          ]
+          s=s.replace('<application', '\n'.join(permissions) + '\n    <application', 1)
+          service = '    <service android:name=".QuranPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>'
+          s=s.replace('</application>', service, 1)
           p.write_text(s)
           p=Path("android/app/build.gradle")
           s=p.read_text()
-          s += '
-dependencies { implementation "androidx.media:media:1.7.0" }
-'
+          s += '\ndependencies { implementation "androidx.media:media:1.7.0" }\n'
           p.write_text(s)
           PY
       - name: Sync Android app
