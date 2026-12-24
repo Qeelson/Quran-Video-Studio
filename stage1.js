@@ -80,9 +80,9 @@
     $('.main').append(section);
     let state={date:today(),count:0,target:33,dhikr:'سُبْحَانَ اللَّهِ'};try{const old=JSON.parse(localStorage.getItem(TASBIH_KEY)||'{}');if(old.date===today())state={...state,...old}}catch(e){}
     const persist=()=>{try{localStorage.setItem(TASBIH_KEY,JSON.stringify(state))}catch(e){};$('#s1-count-value').textContent=state.count;$('#s1-count-status').textContent=state.target?state.count+' of '+state.target+(state.count>=state.target?' · Target reached':''):' '+state.count+' repetitions';$('#s1-progress-bar').style.width=state.target?Math.min(100,state.count/state.target*100)+'%':'0%';};
-    $('#s1-dhikr').value=state.dhikr;document.querySelectorAll('[data-target]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.target)===state.target)));
+    $('#s1-dhikr').value=state.dhikr;section.querySelectorAll('[data-target]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.target)===state.target)));
     $('#s1-dhikr').addEventListener('input',e=>{state.dhikr=e.target.value;persist()});
-    document.querySelectorAll('[data-target]').forEach(b=>b.addEventListener('click',()=>{state.target=Number(b.dataset.target);document.querySelectorAll('[data-target]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));persist()}));
+    section.querySelectorAll('[data-target]').forEach(b=>b.addEventListener('click',()=>{state.target=Number(b.dataset.target);section.querySelectorAll('[data-target]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));persist()}));
     $('#s1-count').addEventListener('click',()=>{state.count++;persist()});
     $('#s1-count-reset').addEventListener('click',()=>{state.count=0;persist()});
     $('#s1-count-minus').addEventListener('click',()=>{state.count=Math.max(0,state.count-1);persist()});
@@ -102,7 +102,7 @@
   function openCustom(view){
     document.querySelectorAll('.main > section[id$="-view"]').forEach(s=>s.classList.add('hidden'));
     $('#editor-view')?.classList.add('hidden');$('#settings-view')?.classList.add('hidden');
-    const target=$('#'+view+'-view');if(target)target.classList.remove('hidden');
+    const target=view==='tasbih'?$('#s1-tasbih-view'):$('#explore-view');if(target)target.classList.remove('hidden');
     document.body.dataset.view=view;const title=view==='explore'?'Explore':'Tasbih';$('#page-title').textContent=title;
     document.dispatchEvent(new CustomEvent('viewchange',{detail:view}));
   }
