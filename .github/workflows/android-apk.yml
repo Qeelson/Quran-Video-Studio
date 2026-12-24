@@ -18,7 +18,8 @@ on:
       - 'noor.css'
       - 'dua.css'
       - 'dua-data.js'
-      - 'dua.js'\n      - 'dua-studio.js'
+      - 'dua.js'
+      - 'dua-studio.js'
       - 'azkar.js'
       - 'azkar-data.js'
       - 'assets/**'
@@ -298,12 +299,18 @@ jobs:
           from pathlib import Path
           p=Path("android/app/src/main/AndroidManifest.xml")
           s=p.read_text()
-          s=s.replace('<application', '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <application', 1)
-          s=s.replace('</application>', '<service android:name=".QuranPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>')
+          s=s.replace('<application', '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <application', 1)
+          s=s.replace('</application>', '<service android:name=".QuranPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+    </application>')
           p.write_text(s)
           p=Path("android/app/build.gradle")
           s=p.read_text()
-          s += '\ndependencies { implementation "androidx.media:media:1.7.0" }\n'
+          s += '
+dependencies { implementation "androidx.media:media:1.7.0" }
+'
           p.write_text(s)
           PY
       - name: Sync Android app
