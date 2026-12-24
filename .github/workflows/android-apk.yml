@@ -17,6 +17,8 @@ on:
       - 'stage1.css'
       - 'stage2.js'
       - 'stage2.css'
+      - 'stage3.js'
+      - 'stage3.css'
       - 'toolbar.js'
       - 'mode.js'
       - 'noor.css'
