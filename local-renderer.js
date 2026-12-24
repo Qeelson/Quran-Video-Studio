@@ -100,17 +100,17 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    if(!mime)throw new Error('This browser cannot record a supported MP4 or WebM video. Update Chrome and try again.');
    recorder=new MediaRecorder(canvasStream,{mimeType:mime,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
    const chunks=[];let recorderError=null;recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data)};recorder.onerror=event=>{recorderError=event.error||new Error('Video recording failed.')};
-   const boundaries=[];let cursor=0;for(const slide of slides){boundaries.push(cursor);cursor+=slide.duration}
+   const boundaries=[];let cursor=0;for(const slide of slides){boundaries.push(cursor);cursor+=slide.duration}let lastSlideIndex=-1;
    const draw=elapsed=>{
     let index=boundaries.findIndex((start,i)=>elapsed>=start&&elapsed<start+slides[i].duration);if(index<0)index=slides.length-1;
     const backgroundIndex=index%mediaFiles.length,bg=mediaType==='video'?videos[backgroundIndex]:images[backgroundIndex];
+    if(mediaType==='video'&&index!==lastSlideIndex){bg.pause();try{bg.currentTime=0}catch(error){};bg.play().catch(()=>{});lastSlideIndex=index}
     if(mediaType==='video'){if(bg.readyState>=2){const scale=Math.max(canvas.width/bg.videoWidth,canvas.height/bg.videoHeight),w=bg.videoWidth*scale,h=bg.videoHeight*scale;ctx.drawImage(bg,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}}
     else{const scale=Math.max(canvas.width/bg.naturalWidth,canvas.height/bg.naturalHeight),w=bg.naturalWidth*scale,h=bg.naturalHeight*scale;ctx.drawImage(bg,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}
     const slide=slides[index];this.drawText(ctx,canvas,{arabic:slide.arabic||'',english:slide.english||''},{...options,surahTitle:slide.title||options.surahTitle||'',showArabic:options.showArabic!==false,showEnglish:options.showEnglish!==false});
     if(slide.reference||slide.repeatCounter){ctx.save();ctx.fillStyle='#f1d99f';ctx.font='500 '+Math.round(canvas.width*.014)+'px sans-serif';ctx.textAlign='center';if(slide.reference)ctx.fillText(slide.reference,canvas.width/2,canvas.height*.94,canvas.width*.9);if(slide.repeatCounter){ctx.font='600 '+Math.round(canvas.width*.019)+'px sans-serif';ctx.fillText(slide.repeatCounter,canvas.width/2,canvas.height*.88,canvas.width*.9)}ctx.restore()}
     onProgress(Math.min(99,Math.max(0,Math.round(elapsed/total*100))));
    };
-   if(mediaType==='video')await Promise.all(videos.map(video=>video.play().catch(()=>{throw new Error('A background video could not start. Use MP4 (H.264).')})));
    if(audioContext)await audioContext.resume();
    if(navigator.wakeLock?.request){try{wakeLock=await navigator.wakeLock.request('screen')}catch(error){}}
    const started=performance.now();let hidden=false;
@@ -138,7 +138,7 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    if(wakeLock)await wakeLock.release().catch(()=>{});
   }
  },
- previewSlides({slides,mediaFiles,mediaType,canvas,backdrop,audioFile=null,onSlide=()=>{},onStatus=()=>{}}){
+ previewSlides({slides,mediaFiles,mediaType,canvas,backdrop,textCanvas=null,textOptions={},audioFile=null,onSlide=()=>{},onStatus=()=>{}}){
   if(!slides?.length)throw new Error('Choose at least one item to preview.');
   if(!mediaFiles?.length)throw new Error('Choose background media before previewing.');
   const urls=mediaFiles.map(file=>URL.createObjectURL(file)),audioUrls=new Map();let index=0,timer=null,video=null,audio=null,stopped=false;
@@ -146,14 +146,16 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    if(stopped)return;const fileIndex=index%mediaFiles.length;
    if(mediaType==='video'){
     if(!video){video=document.createElement('video');video.muted=true;video.loop=true;video.playsInline=true;video.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';canvas.prepend(video)}
-    video.src=urls[fileIndex];video.play().catch(()=>{});
+    video.src=urls[fileIndex];try{video.currentTime=0}catch(error){};video.play().catch(()=>{});
     if(backdrop)backdrop.style.backgroundImage='none';
    }else if(backdrop){backdrop.style.backgroundImage='url("'+urls[fileIndex]+'")'}
-   const slide=slides[index],slideAudio=slide.audioFile||(index===0?audioFile:null);if(slideAudio){if(audio){audio.pause();audio.currentTime=0}let audioUrl=audioUrls.get(slideAudio);if(!audioUrl){audioUrl=URL.createObjectURL(slideAudio);audioUrls.set(slideAudio,audioUrl)}audio=new Audio(audioUrl);audio.play().catch(()=>{})}onSlide(slide,index,slides.length);onStatus('Preview playing · '+(index+1)+' / '+slides.length);
+   const slide=slides[index],slideAudio=slide.audioFile||(index===0?audioFile:null);if(slideAudio){if(audio){audio.pause();audio.currentTime=0}let audioUrl=audioUrls.get(slideAudio);if(!audioUrl){audioUrl=URL.createObjectURL(slideAudio);audioUrls.set(slideAudio,audioUrl)}audio=new Audio(audioUrl);audio.play().catch(()=>{})}
+   if(textCanvas){const portrait=textOptions.aspectRatio==='portrait';textCanvas.width=portrait?720:1280;textCanvas.height=portrait?1280:720;textCanvas.style.position='absolute';textCanvas.style.inset='0';textCanvas.style.width='100%';textCanvas.style.height='100%';textCanvas.style.zIndex='2';textCanvas.style.pointerEvents='none';const ctx=textCanvas.getContext('2d');this.drawText(ctx,textCanvas,{arabic:slide.arabic||'',english:slide.english||''},{...textOptions,surahTitle:slide.title||textOptions.surahTitle||'',showArabic:textOptions.showArabic!==false,showEnglish:textOptions.showEnglish!==false});if(slide.reference||slide.repeatCounter){ctx.save();ctx.fillStyle='#f1d99f';ctx.font='500 '+Math.round(textCanvas.width*.014)+'px sans-serif';ctx.textAlign='center';if(slide.reference)ctx.fillText(slide.reference,textCanvas.width/2,textCanvas.height*.94,textCanvas.width*.9);if(slide.repeatCounter){ctx.font='600 '+Math.round(textCanvas.width*.019)+'px sans-serif';ctx.fillText(slide.repeatCounter,textCanvas.width/2,textCanvas.height*.88,textCanvas.width*.9)}ctx.restore()}}
+   onSlide(slide,index,slides.length);onStatus('Preview playing · '+(index+1)+' / '+slides.length);
    timer=setTimeout(()=>{index=(index+1)%slides.length;show()},Math.max(.1,slides[index].duration)*1000);
   };
   show();
-  return ()=>{stopped=true;if(timer)clearTimeout(timer);if(video){video.pause();video.remove()}if(audio){audio.pause();audio.currentTime=0}urls.forEach(url=>URL.revokeObjectURL(url));audioUrls.forEach(url=>URL.revokeObjectURL(url));if(backdrop)backdrop.style.backgroundImage='none';};
+  return ()=>{stopped=true;if(timer)clearTimeout(timer);if(video){video.pause();video.remove()}if(audio){audio.pause();audio.currentTime=0}urls.forEach(url=>URL.revokeObjectURL(url));audioUrls.forEach(url=>URL.revokeObjectURL(url));if(backdrop)backdrop.style.backgroundImage='none';if(textCanvas){const ctx=textCanvas.getContext('2d');ctx.clearRect(0,0,textCanvas.width,textCanvas.height);textCanvas.style.zIndex='0'}};
  }
 };
 /* Draws the Surah header and subtitles. The live preview and the exported video both use this. */
