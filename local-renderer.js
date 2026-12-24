@@ -113,14 +113,13 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    };
    if(audioContext)await audioContext.resume();
    if(navigator.wakeLock?.request){try{wakeLock=await navigator.wakeLock.request('screen')}catch(error){}}
-   const started=performance.now();let hidden=false;
-   visibilityHandler=()=>{if(document.hidden)hidden=true};document.addEventListener('visibilitychange',visibilityHandler);
+   const started=performance.now();
    const tick=()=>{const elapsed=(performance.now()-started)/1000;draw(Math.min(total-.001,elapsed));if(elapsed<total)raf=requestAnimationFrame(tick)};
    draw(0);recorder.start(1000);
    const scheduleAudio=(file,startAt)=>{const buffer=audioBuffers.get(file);if(!buffer)return;const source=audioContext.createBufferSource();source.buffer=buffer;source.connect(audioDestination);source.start(audioContext.currentTime+.15+startAt,0,Math.min(buffer.duration,Math.max(.01,total-startAt)));audioSources.push(source)};
    if(audioFile&&!slideHasAudio)scheduleAudio(audioFile,0);else{let slideStart=0;for(const slide of slides){if(slide.audioFile)scheduleAudio(slide.audioFile,slideStart);slideStart+=slide.duration}}
    tick();
-   await new Promise((resolve,reject)=>{const timer=setTimeout(resolve,total*1000+300);visibilityHandler=()=>{if(document.hidden){clearTimeout(timer);reject(new Error('Export stopped because the app left the screen. Keep it open until rendering finishes.'))}};document.addEventListener('visibilitychange',visibilityHandler)});
+   await new Promise((resolve,reject)=>{const timer=setTimeout(resolve,total*1000+300);const stopForBackground=()=>{clearTimeout(timer);reject(new Error('Export stopped because the app left the screen. Keep it open until rendering finishes.'))};visibilityHandler=()=>{if(document.hidden)stopForBackground()};document.addEventListener('visibilitychange',visibilityHandler);if(document.hidden)stopForBackground()});
    cancelAnimationFrame(raf);
    await new Promise(resolve=>{recorder.onstop=resolve;recorder.stop()});
    if(recorderError)throw recorderError;
