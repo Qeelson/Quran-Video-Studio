@@ -45,7 +45,7 @@ if (!renderer.includes('async renderSlides') || !renderer.includes('previewSlide
 if (!store.includes('quranstorechange') || !appJs.includes("window.addEventListener('quranstorechange'")) {
   throw new Error('My Projects is not notified when locally saved videos change.');
 }
-if (!appJs.includes("quran-studio-timings-'+surahSelect.value+'-'+(reciterSelect.value||'unselected')") ||
+if (!appJs.includes("quran-studio-timings-v2-'+surahSelect.value+'-'+(reciterSelect.value||'unselected')") ||
     !appJs.includes('loadVerseTimingOverrides()') || !renderer.includes('visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration')) {
   throw new Error('Reciter-specific, audio-duration-based subtitle timing is incomplete.');
 }
