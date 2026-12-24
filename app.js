@@ -61,6 +61,7 @@ async function refreshFootageLibrary(){
  render(host,all.filter(x=>x.kind==='footage'&&x.blob).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),'footage');
  render(imageHost,all.filter(x=>x.kind==='background-image'&&x.blob).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)),'image');
 }
+window.addEventListener('quranstorechange',()=>{refreshFootageLibrary().catch(error=>console.warn('Could not refresh saved project library',error))});
 $('#image-files').addEventListener('change',async e=>{
  stopContinuousPlayback();
  const files=Array.from(e.target.files||[]).filter(f=>['image/jpeg','image/png','image/webp'].includes(f.type));
