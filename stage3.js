@@ -33,9 +33,19 @@
     if (readout) readout.textContent = heading === null ? 'Compass not available' : 'Phone heading ' + Math.round(heading) + '°';
   }
   async function startCompass() {
-    if (!navigator.geolocation) { setStatus('Location is not supported by this browser.', true); return; }
+    const nativeGeo = window.Capacitor?.Plugins?.Geolocation || null;
+    if (!nativeGeo && !navigator.geolocation) { setStatus('Location is not supported by this browser.', true); return; }
     setStatus('Requesting your location…');
-    navigator.geolocation.getCurrentPosition(async position => {
+    try {
+      let position;
+      if (nativeGeo) {
+        let permission = await nativeGeo.checkPermissions();
+        if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') permission = await nativeGeo.requestPermissions();
+        if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') throw new Error('Location permission was not granted.');
+        position = await nativeGeo.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 });
+      } else {
+        position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }));
+      }
       location = { lat: position.coords.latitude, lon: position.coords.longitude };
       bearing = qiblaBearing(location.lat, location.lon);
       $('#s3-bearing').textContent = Math.round(bearing) + '° from true north';
@@ -48,7 +58,7 @@
         }
         stopCompass();
         orientationHandler = event => {
-          let value = Number.isFinite(event.webkitCompassHeading) ? event.webkitCompassHeading :
+          const value = Number.isFinite(event.webkitCompassHeading) ? event.webkitCompassHeading :
             (Number.isFinite(event.alpha) ? (360 - event.alpha + (screen.orientation?.angle || 0)) % 360 : null);
           if (value !== null) { heading = (value + 360) % 360; renderCompass(); }
         };
@@ -58,7 +68,7 @@
       } catch (error) {
         setStatus('Qibla bearing is ready, but compass access is unavailable: ' + error.message, true);
       }
-    }, error => setStatus('Could not get your location: ' + error.message, true), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    } catch (error) { setStatus('Could not get your location: ' + error.message, true); }
   }
   function nativeNotifications() { return window.Capacitor?.Plugins?.LocalNotifications || null; }
   async function saveReminders() {
