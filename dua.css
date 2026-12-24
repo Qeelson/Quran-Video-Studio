@@ -25,3 +25,11 @@
 .saved-background-picker label{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line,#d8d5c8);border-radius:9px;font-size:.86rem}
 .saved-background-picker label span{overflow-wrap:anywhere}
 .saved-background-picker small{color:var(--muted,#777)}
+
+.dua-video-entry-option,.azkar-video-entry-option{display:grid;gap:8px;padding:11px;border:1px solid var(--border,#dfe5dc);border-radius:10px}
+.creator-entry-choice{display:flex;align-items:flex-start;gap:10px;min-width:0;cursor:pointer}
+.creator-entry-choice>span{display:grid;gap:5px;min-width:0}
+.creator-entry-audio{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-left:28px}
+.creator-entry-audio small{font-size:11px;color:var(--muted,#718078)}
+.creator-entry-audio input{max-width:100%;font-size:12px}
+.creator-entry-audio button{padding:5px 9px;font-size:11px}
