@@ -16,7 +16,7 @@ Quran Studio is a device-first Quran reading and video creation app. The static 
 - Both creators use the shared local preview and export engine.
 - Attach one audio file to each Dua or remembrance. Audio files are saved locally on the device.
 - Text without audio is split into readable screens and receives a display duration estimated from text length. The base duration remains adjustable.
-- Azkar repeat counts repeat both the audio and the visual sequence, with a repeat counter.
+- Azkar video repeat counts are adjustable per item and repeat both the audio and visual sequence with a 1/3, 2/3, 3/3-style counter. The recommended remembrance count remains separate.
 - Saved background images and videos can be reused by the creators.
 - Creator settings and generated videos are saved locally.
 
