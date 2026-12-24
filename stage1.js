@@ -68,9 +68,11 @@
       $('#s1-daily-bookmark').textContent=saved?'★ Saved':'☆ Save ayah';
     }catch(error){$('#s1-daily-reference').textContent='Daily ayah';$('#s1-daily-en').textContent='Connect to the internet to load today’s verified Quran text.'}
   }
-  let playDailyAfterOpen=false;\n  function openReader(surah,ayah,play=false){playDailyAfterOpen=play;const b=document.createElement('button');b.hidden=true;b.dataset.surah=String(surah);b.dataset.ayah=String(ayah);document.body.append(b);b.click();b.remove()}
+  let playDailyAfterOpen=false;
+  function openReader(surah,ayah,play=false){playDailyAfterOpen=play;const b=document.createElement('button');b.hidden=true;b.dataset.surah=String(surah);b.dataset.ayah=String(ayah);document.body.append(b);b.click();b.remove()}
   function setupDailyActions(){
-    $('#s1-daily-read')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah)});\n    $('#s1-daily-listen')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah,true)});
+    $('#s1-daily-read')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah)});
+    $('#s1-daily-listen')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah,true)});
     $('#s1-daily-bookmark')?.addEventListener('click',()=>{if(!dailyVerse)return;const p=profile(),marks=p.bookmarks||[],exists=marks.some(m=>m.surah===dailyVerse.surah&&m.ayah===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition);const next=exists?marks.filter(m=>!(m.surah===dailyVerse.surah&&m.ayah===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition)):[{surah:dailyVerse.surah,ayah:dailyVerse.ayah,textEdition:dailyVerse.textEdition,reciterId:dailyVerse.reciterId},...marks];saveProfile({bookmarks:next});$('#s1-daily-bookmark').textContent=exists?'☆ Save ayah':'★ Saved';});
   }
   function addTasbih(){
@@ -110,7 +112,8 @@
     const open=e.target.closest('[data-s1-open]');if(open){openCustom(open.dataset.s1Open);return}
     if(e.target.closest('[data-s1-back]')){openCustom('home');return}
   });
-  document.addEventListener('quran:opened',e=>{if(!playDailyAfterOpen)return;playDailyAfterOpen=false;const modeButton=$('#reader-view [data-mode=listen]');modeButton?.click();setTimeout(()=>$('#player-play')?.click(),0)});\n  document.addEventListener('viewchange',e=>{if(e.detail==='reader')markReadingDay();if(e.detail==='home'){renderStreak();loadDailyAyah()}if(e.detail==='quran'&&$('#s1-quran-tabs [data-s1-tab=\"saved\"][aria-pressed=\"true\"]'))setQuranTab('saved')});
+  document.addEventListener('quran:opened',e=>{if(!playDailyAfterOpen)return;playDailyAfterOpen=false;const modeButton=$('#reader-view [data-mode=listen]');modeButton?.click();setTimeout(()=>$('#player-play')?.click(),0)});
+  document.addEventListener('viewchange',e=>{if(e.detail==='reader')markReadingDay();if(e.detail==='home'){renderStreak();loadDailyAyah()}if(e.detail==='quran'&&$('#s1-quran-tabs [data-s1-tab=\"saved\"][aria-pressed=\"true\"]'))setQuranTab('saved')});
   document.addEventListener('click',e=>{if(e.target.closest('[data-surah]')&&document.body.dataset.view==='reader')markReadingDay()});
   function init(){addHome();addQuranTabs();addTasbih();addExplore();setupDailyActions();addSleepTimer();renderStreak();loadDailyAyah();}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
