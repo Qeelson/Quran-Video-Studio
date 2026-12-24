@@ -344,7 +344,7 @@ function renderTimingRows(){
     const arabic=document.createElement('div');arabic.className='timing-arabic';arabic.dir='rtl';arabic.textContent=verse.arabic;
     const english=document.createElement('p');english.className='timing-english';english.textContent=verse.english;
     const controls=document.createElement('div');controls.className='timing-inputs';
-    [['Start (sec)','start'],['End (sec)','end']].forEach(([label,key])=>{
+    [['Start within ayah (sec)','start'],['End within ayah (sec)','end']].forEach(([label,key])=>{
       const wrap=document.createElement('label');wrap.className='timing-field';wrap.append(document.createTextNode(label));
       const input=document.createElement('input');input.type='number';input.min='0';input.step='0.1';input.value=Number.isFinite(timing[key])?timing[key].toFixed(1):'';input.placeholder='Auto';input.setAttribute('aria-label',label+' for verse '+timing.number);
       input.addEventListener('change',()=>{
@@ -358,13 +358,9 @@ function renderTimingRows(){
       wrap.append(input);controls.append(wrap);
     });
     const actions=document.createElement('div');actions.className='timing-actions';
-    const alignStart=document.createElement('button');alignStart.type='button';alignStart.className='secondary';alignStart.textContent='Align after previous';
-    alignStart.disabled=index===0;
-    alignStart.addEventListener('click',()=>{timing.start=verseTimings[index-1].end;if(timing.end<=timing.start)timing.end=timing.start+0.1;saveVerseTimings();renderTimingRows()});
-    const alignEnd=document.createElement('button');alignEnd.type='button';alignEnd.className='secondary';alignEnd.textContent='End at next verse';
-    alignEnd.disabled=index===verseTimings.length-1;
-    alignEnd.addEventListener('click',()=>{timing.end=verseTimings[index+1].start;if(timing.end<=timing.start)timing.start=Math.max(0,timing.end-0.1);saveVerseTimings();renderTimingRows()});
-    actions.append(alignStart,alignEnd);
+    const reset=document.createElement('button');reset.type='button';reset.className='secondary';reset.textContent='Use full audio';
+    reset.addEventListener('click',()=>{timing.start=null;timing.end=null;saveVerseTimings();renderTimingRows()});
+    actions.append(reset);
     row.append(top,arabic,english,controls,actions);host.append(row);
   });
 }
