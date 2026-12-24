@@ -202,10 +202,23 @@
     const url='https://text.quran.ws/download?edition='+encodeURIComponent(textEdition)+
       '&format=json&surah='+encodeURIComponent(String(surahNumber))+
       '&fields=surah,ayah,hafs&markers=none&waqf=1&sajdah=1&division=1&sah=1&raised_dot=1&header=0';
-    const response=await fetch(url,{cache:'force-cache',signal:AbortSignal.timeout?.(30000)});
-    if(!response.ok)throw new Error('Could not load the verified '+textEdition+' Quran text ('+response.status+').');
-    const payload=await response.json();
-    if(!Array.isArray(payload.ayahs)||!payload.ayahs.length)throw new Error('The '+textEdition+' text source returned no verses for this Surah.');
+    let payload;
+    try{
+      const response=await fetch(url,{cache:'force-cache',signal:AbortSignal.timeout?.(textEdition==='hafs'?10000:30000)});
+      if(!response.ok)throw new Error('Could not load the verified '+textEdition+' Quran text ('+response.status+').');
+      payload=await response.json();
+      if(!Array.isArray(payload.ayahs)||!payload.ayahs.length)throw new Error('The '+textEdition+' text source returned no verses for this Surah.');
+    }catch(error){
+      // Only Hafs has a second source. Another riwayah is never replaced with Hafs text.
+      if(textEdition!=='hafs')throw error;
+      console.warn('Using the backup Hafs text source',error);
+      const [arabic,translation]=await Promise.all([get('/surah/'+surahNumber+'/quran-uthmani'),get('/surah/'+surahNumber+'/'+ENGLISH_EDITION)]);
+      return arabic.ayahs.map((ayah,index)=>({
+        number:ayah.numberInSurah,numberInSurah:ayah.numberInSurah,
+        arabic:String(ayah.text||'').replace(/^\uFEFF/,''),english:translation.ayahs?.[index]?.text||'',
+        textEdition,juz:ayah.juz??null,page:ayah.page??null
+      }));
+    }
     const refsByRow=payload.ayahs.map(row=>{const refs=parseHafsRefs(row.hafs);if(!refs.length&&textEdition==='hafs'&&Number(row.ayah)>0)refs.push({surah:Number(row.surah||surahNumber),ayah:Number(row.ayah)});return refs});
     const needed=[...new Set(refsByRow.flat().map(ref=>ref.surah))];
     const translations=new Map();

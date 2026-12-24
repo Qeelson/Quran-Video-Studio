@@ -49,11 +49,11 @@
     select.value = reciterId();
   }
 
-  async function open(number, ayah, newMode) {
+  async function open(number, ayah, newMode, stay) {
     if (newMode === 'read' && mode === 'listen' && wantPlay) pause();
     mode = newMode || mode;
     number = Number(number) || 1;
-    show('reader');
+    if (!stay) show('reader');
     $('#riwayah-mushaf-fallback')?.classList.add('hidden');
     applyReaderSettings();
     const token = ++loading;
@@ -316,10 +316,10 @@
   async function finishSurah() {
     silence();
     if (surah >= 114 || profile().autoNext === false) { wantPlay = false; updatePlayButton(); stopNativePlayback(); return; }
-    const from = document.body.dataset.view;
-    await open(surah + 1, 1, 'listen');
-    if (from !== 'reader') show(from);
-    play(0);
+    const next = surah + 1;
+    await open(next, 1, 'listen', document.body.dataset.view !== 'reader');
+    if (surah === next) play(0);
+    else { wantPlay = false; updatePlayButton(); stopNativePlayback(); }
   }
 
   async function play(index, time = 0) {
@@ -429,7 +429,7 @@
   }
   function highlightNav() {
     const view = document.body.dataset.view;
-    const nav = view === 'reader' ? (mode === 'listen' ? 'listen' : 'quran') : view === 'settings' ? 'studio' : view;
+    const nav = view === 'reader' ? (mode === 'listen' ? 'listen' : 'quran') : ['settings', 'quranvideo', 'azkarstudio', 'editor'].includes(view) ? 'studio' : view;
     document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.view === nav));
     document.querySelectorAll('button[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   }
@@ -540,7 +540,7 @@
     } else show(view);
   }
   function resume(kind) {
-    if (kind === 'studio') return show('studio');
+    if (kind === 'studio') return show('quranvideo');
     const place = profile()[kind];
     if (kind === 'read') pause();
     const savedEdition = place.textEdition || 'hafs';
