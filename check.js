@@ -95,3 +95,8 @@ for (const feature of ['s1-sleep-minutes','s1-sleep-ayahs','s1-sleep-start','sle
 if (!reader.includes("new CustomEvent('quran:ayah-played'")) throw new Error('Reader must report ayah playback progress to the custom sleep timer.');
 if (!reader.includes("new CustomEvent('quran:profile-updated')")) throw new Error('Bookmark changes must notify the Stage 1 saved-ayah list.');
 console.log('Static assets, Android bundle, shared creator preview/export, local projects, reciter timing, per-item audio, repeats, Android release configuration and Stage 1 experience passed.');
+const stage2Updated = fs.readFileSync('stage2.js','utf8');
+for (const feature of ['Hide words','Reveal answer','repeat-ayah','repeat-surah','quran:repeat-mode','Your memorisation list','s2-plan-days','s2-pages-read']) if (!stage2Updated.includes(feature)) throw new Error('Stage 2 feature is missing: '+feature);
+const readerUpdated = fs.readFileSync('reader.js','utf8');
+if (!readerUpdated.includes("repeatMode === 'surah'") || !readerUpdated.includes("repeatMode === 'ayah'") || !readerUpdated.includes("quran:repeat-mode")) throw new Error('Ayah and Surah repeat modes are not wired into the reader.');
+if (!html.includes('data-go="stage2"')) throw new Error('Stage 2 home shortcut is missing.');
