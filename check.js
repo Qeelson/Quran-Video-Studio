@@ -21,4 +21,32 @@ const cached = [...coreMatch[1].matchAll(/['"]\.\/([^'"]+)['"]/g)].map(match => 
 const missingCache = cached.filter(file => !fs.existsSync(file));
 if (missingCache.length) throw new Error('Missing service-worker cache assets: ' + missingCache.join(', '));
 if (!copied.has('sw.js')) throw new Error('Service worker is missing from the Android build.');
-console.log('Static assets, scripts, service-worker cache and Android bundle checks passed.');
+const scriptOrder = ['local-renderer.js', 'dua-data.js', 'dua-studio.js'];
+const positions = scriptOrder.map(file => html.indexOf('<script src="./' + file + '"'));
+if (positions.some(position => position < 0) || positions.some((position, index) => index > 0 && position <= positions[index - 1])) {
+  throw new Error('Shared renderer and Dua data must load before Dua Studio.');
+}
+const duaStudio = fs.readFileSync('dua-studio.js', 'utf8');
+const azkarStudio = fs.readFileSync('azkar-studio.js', 'utf8');
+const renderer = fs.readFileSync('local-renderer.js', 'utf8');
+const store = fs.readFileSync('local-store.js', 'utf8');
+const appJs = fs.readFileSync('app.js', 'utf8');
+for (const [name, source] of [['Dua Studio', duaStudio], ['Azkar Studio', azkarStudio]]) {
+  if (!source.includes('QuranLocalRenderer.renderSlides') || !source.includes('QuranLocalRenderer.previewSlides')) {
+    throw new Error(name + ' is not using the shared preview and export engine.');
+  }
+  if (source.includes('new MediaRecorder') || source.includes('captureStream(')) {
+    throw new Error(name + ' still contains a separate video export implementation.');
+  }
+}
+if (!renderer.includes('async renderSlides') || !renderer.includes('previewSlides(')) {
+  throw new Error('Shared video preview/export engine is incomplete.');
+}
+if (!store.includes('quranstorechange') || !appJs.includes("window.addEventListener('quranstorechange'")) {
+  throw new Error('My Projects is not notified when locally saved videos change.');
+}
+if (!appJs.includes("quran-studio-timings-'+surahSelect.value+'-'+(reciterSelect.value||'unselected')") ||
+    !appJs.includes('loadVerseTimingOverrides()') || !renderer.includes('visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration')) {
+  throw new Error('Reciter-specific, audio-duration-based subtitle timing is incomplete.');
+}
+console.log('Static assets, Android bundle, shared creator engine, project refresh and audio-based timing checks passed.');
