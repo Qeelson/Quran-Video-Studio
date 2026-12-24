@@ -2,7 +2,8 @@
 const fs = require('node:fs');
 const html = fs.readFileSync('index.html', 'utf8');
 const workflow = fs.readFileSync('.github/workflows/android-apk.yml', 'utf8');
-const copyLine = workflow.split('\n').find(line => line.includes('cp index.html'));
+const copyLine = workflow.split('
+').find(line => line.includes('cp index.html'));
 if (!copyLine) throw new Error('Android asset copy command is missing.');
 const copied = new Set(copyLine.trim().split(/\s+/));
 const refs = [...html.matchAll(/(?:src|href)=["']\.\/([^"'?#]+)["']/g)]
@@ -84,7 +85,8 @@ if (!workflow.includes('ANDROID_KEYSTORE_BASE64') || !workflow.includes('assembl
   throw new Error('Android release signing or monotonically increasing version configuration is missing.');
 }
 if (!html.includes('stage1.css') || !html.includes('stage1.js') || !workflow.includes('stage1.js') || !sw.includes('./stage1.js') || !sw.includes('./stage1.css')) throw new Error('Stage 1 assets are not wired into web, Android and offline builds.');
-if (!html.includes('stage2.css') || !html.includes('stage2.js') || !workflow.includes('stage2.js') || !workflow.includes('stage2.css') || !sw.includes('./stage2.js') || !sw.includes('./stage2.css')) throw new Error('Stage 2 assets are not wired into web, Android and offline builds.');\nif (!html.includes('stage3.css') || !html.includes('stage3.js') || !workflow.includes('stage3.js') || !workflow.includes('stage3.css') || !sw.includes('./stage3.js') || !sw.includes('./stage3.css') || !workflow.includes('@capacitor/local-notifications')) throw new Error('Stage 3 assets or Android notifications are not wired into web, Android and offline builds.');
+if (!html.includes('stage2.css') || !html.includes('stage2.js') || !workflow.includes('stage2.js') || !workflow.includes('stage2.css') || !sw.includes('./stage2.js') || !sw.includes('./stage2.css')) throw new Error('Stage 2 assets are not wired into web, Android and offline builds.');
+if (!html.includes('stage3.css') || !html.includes('stage3.js') || !workflow.includes('stage3.js') || !workflow.includes('stage3.css') || !sw.includes('./stage3.js') || !sw.includes('./stage3.css') || !workflow.includes('@capacitor/local-notifications')) throw new Error('Stage 3 assets or Android notifications are not wired into web, Android and offline builds.');
 const stage3 = fs.readFileSync('stage3.js', 'utf8');
 for (const feature of ['Qibla compass','Friday · Surah Al-Kahf','LocalNotifications','Geolocation','QuranLocalStore.put','stage3-audio','playOffline']) if (!stage3.includes(feature)) throw new Error('Stage 3 feature is missing: ' + feature);
 if (!workflow.includes('@capacitor/geolocation')) throw new Error('Android geolocation plugin is missing from the build.');
