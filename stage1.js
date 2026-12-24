@@ -79,7 +79,7 @@
     if($('#s1-tasbih-view'))return;
     const section=document.createElement('section');section.id='s1-tasbih-view';section.className='hidden';
     section.innerHTML='<div class="intro"><div><span class="eyebrow">DAILY REMEMBRANCE</span><h2>Tasbih</h2><p>A simple counter for your dhikr.</p></div><button class="secondary" data-s1-back>← Back</button></div><div class="panel s1-tasbih"><label for="s1-dhikr">Dhikr</label><input id="s1-dhikr" maxlength="80" value="سُبْحَانَ اللَّهِ"><div class="s1-targets"><button type="button" data-target="33" aria-pressed="true">33</button><button type="button" data-target="100" aria-pressed="false">100</button><button type="button" data-target="0" aria-pressed="false">No target</button></div><button type="button" class="s1-count" id="s1-count" aria-label="Count one repetition"><b id="s1-count-value">0</b><span>Tap to count</span></button><div class="s1-progress"><span id="s1-progress-bar"></span></div><p id="s1-count-status" aria-live="polite">0 of 33</p><div class="s1-actions"><button type="button" class="secondary" id="s1-count-reset">Reset count</button><button type="button" class="secondary" id="s1-count-minus">Undo one</button></div></div>';
-    $('.main').append(section);
+    const footer=$('.main footer');if(footer)footer.before(section);else $('.main').append(section);
     let state={date:today(),count:0,target:33,dhikr:'سُبْحَانَ اللَّهِ'};try{const old=JSON.parse(localStorage.getItem(TASBIH_KEY)||'{}');if(old.date===today())state={...state,...old}}catch(e){}
     const persist=()=>{try{localStorage.setItem(TASBIH_KEY,JSON.stringify(state))}catch(e){};$('#s1-count-value').textContent=state.count;$('#s1-count-status').textContent=state.target?state.count+' of '+state.target+(state.count>=state.target?' · Target reached':''):' '+state.count+' repetitions';$('#s1-progress-bar').style.width=state.target?Math.min(100,state.count/state.target*100)+'%':'0%';};
     $('#s1-dhikr').value=state.dhikr;section.querySelectorAll('[data-target]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.target)===state.target)));
@@ -93,7 +93,7 @@
   function addExplore(){
     if($('#explore-view'))return;
     const section=document.createElement('section');section.id='explore-view';section.className='hidden';section.innerHTML='<div class="intro"><div><span class="eyebrow">NOOR QURAN</span><h2>Explore</h2><p>Your Quran tools, listening and creative space.</p></div></div><div class="s1-explore-grid"><button data-go="quran"><b>📖 Read Quran</b><small>Surahs, Juz and saved ayahs</small></button><button data-go="listen"><b>♫ Listen</b><small>Choose a reciter and Surah</small></button><button data-go="reciters"><b>Reciter library</b><small>Explore available recitations</small></button><button data-go="azkar"><b>📿 Azkar</b><small>Daily remembrance</small></button><button data-go="dua"><b>🤲 Dua</b><small>Browse supplications</small></button><button data-go="studio"><b>✧ Video Studio</b><small>Create Quran, Dua and Azkar videos</small></button><button data-go="projects"><b>My Projects</b><small>Open your saved videos</small></button><button data-s1-open="tasbih"><b>Tasbih</b><small>Count your dhikr</small></button></div>';
-    $('.main').append(section);
+    const footer=$('.main footer');if(footer)footer.before(section);else $('.main').append(section);
   }
   let sleepTimer=null;
   function addSleepTimer(){
