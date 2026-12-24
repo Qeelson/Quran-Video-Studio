@@ -49,4 +49,16 @@ if (!appJs.includes("quran-studio-timings-'+surahSelect.value+'-'+(reciterSelect
     !appJs.includes('loadVerseTimingOverrides()') || !renderer.includes('visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration')) {
   throw new Error('Reciter-specific, audio-duration-based subtitle timing is incomplete.');
 }
-console.log('Static assets, Android bundle, shared creator engine, project refresh and audio-based timing checks passed.');
+if (!duaStudio.includes("kind:'creator-audio'") || !azkarStudio.includes("kind:'creator-audio'") ||
+    !duaStudio.includes('function splitWords') || !azkarStudio.includes('function splitWords') ||
+    !duaStudio.includes('getAudioDuration') || !azkarStudio.includes('getAudioDuration') ||
+    !azkarStudio.includes('repeatCounter') || !renderer.includes('slide.audioFile')) {
+  throw new Error('Per-item audio, text splitting, duration estimation or repeat handling is incomplete.');
+}
+if (html.includes('id="dua-video-audio"') || html.includes('id="azkar-video-audio"')) {
+  throw new Error('Legacy single-track audio inputs remain in the Dua or Azkar creator.');
+}
+if (!html.includes('dua-video-saved-backgrounds') || !html.includes('azkar-video-saved-backgrounds')) {
+  throw new Error('Saved background selectors are missing from a creator.');
+}
+console.log('Static assets, Android bundle, shared creator engine, local projects, audio-based timing, per-item audio and repeat checks passed.');
