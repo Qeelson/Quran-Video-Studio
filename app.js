@@ -152,11 +152,11 @@ async function startContinuousPlayback(tracks,mode){
  });
  continuousPaused=false;previewPlaying=mode==='preview';if(mode==='preview')$('#play-preview').textContent='Ⅱ Pause preview';else $('#play-recitation').textContent='Ⅱ Pause recitation';
  if(mode==='preview'&&previewSequence.length){QuranPreviewEngine.show(0,previewSequence);$('#preview-state').textContent='Preview ready · Playing';}
- let cumulative=[];let sum=0;buffers.forEach(item=>{cumulative.push(sum);sum+=item.duration});let lastPreviewMediaStep=0;
+ let cumulative=[];let sum=0;buffers.forEach(item=>{cumulative.push(sum);sum+=item.duration});const previewTimings=loadVerseTimingOverrides();let lastPreviewMediaStep=0;
  clearInterval(continuousTimer);continuousTimer=setInterval(()=>{
   if(generation!==continuousGeneration||!continuousContext)return;
   const elapsed=Math.max(0,continuousContext.currentTime-continuousStart);let index=cumulative.findIndex((v,i)=>elapsed>=v&&elapsed<v+buffers[i].duration);if(index<0)index=buffers.length-1;
-  const track=tracks[index],verseIndex=currentVerses.findIndex(v=>v.numberInSurah===track.numberInSurah);if(verseIndex>=0)renderVerse(verseIndex);else if(track.numberInSurah===0)showBismillah();
+  const track=tracks[index],verseIndex=currentVerses.findIndex(v=>v.numberInSurah===track.numberInSurah),override=previewTimings.find(item=>Number(item.number)===Number(track.numberInSurah)),localElapsed=elapsed-cumulative[index],visibleStart=Number.isFinite(override?.start)?override.start:0,visibleEnd=Number.isFinite(override?.end)?override.end:buffers[index].duration;if(localElapsed>=visibleStart&&localElapsed<visibleEnd){if(verseIndex>=0)renderVerse(verseIndex);else if(track.numberInSurah===0)showBismillah()}else{$('.arabic-preview').textContent='';$('.translation-preview').textContent=''}
   if(mode==='preview'){$('#preview-state').textContent=ayahLabel(track.numberInSurah);$('#preview-clock').textContent=clock(elapsed)+' / '+clock(continuousDuration);if(previewSequence.length&&index!==lastPreviewMediaStep){lastPreviewMediaStep=index;QuranPreviewEngine.show(index,previewSequence);$('#preview-state').textContent='Playing '+ayahLabel(track.numberInSurah)+' · Background '+((index%previewSequence.length)+1)+' of '+previewSequence.length}}
   else audioStatus('Playing '+ayahLabel(track.numberInSurah)+'…');
  },100);
@@ -278,12 +278,26 @@ function getVerseSelection(){const start=Math.max(1,Number($('#verse-start').val
 
 let verseTimings=[];
 function formatSeconds(value){const n=Math.max(0,Number(value)||0);const mins=Math.floor(n/60);const secs=(n%60).toFixed(1).padStart(4,'0');return String(mins).padStart(2,'0')+':'+secs}
-function timingStorageKey(){return 'quran-studio-timings-'+surahSelect.value+'-'+(QuranData.textEditionForReciter(reciterSelect.value)||'unsupported')}
-function saveVerseTimings(){try{localStorage.setItem(timingStorageKey(),JSON.stringify(verseTimings))}catch(error){console.warn('Could not save timing draft in this browser.',error)}}
+function timingStorageKey(){return 'quran-studio-timings-'+surahSelect.value+'-'+(reciterSelect.value||'unselected')}
+function cleanLegacyPlaceholderTimings(){
+  const prefix='quran-studio-timings-'+surahSelect.value+'-';
+  const remove=[];
+  for(let i=0;i<localStorage.length;i++){
+    const key=localStorage.key(i);if(!key||!key.startsWith(prefix)||key===timingStorageKey())continue;
+    try{const rows=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(rows)&&rows.length&&rows.every((row,index)=>Number(row.end)-Number(row.start)===5&&Number(row.start)===index*5))remove.push(key)}catch(error){remove.push(key)}
+  }
+  remove.forEach(key=>localStorage.removeItem(key));
+}
+function saveVerseTimings(){
+  try{localStorage.setItem(timingStorageKey(),JSON.stringify(verseTimings.filter(item=>Number.isFinite(item.start)||Number.isFinite(item.end))))}
+  catch(error){console.warn('Could not save timing draft in this browser.',error)}
+}
+function loadVerseTimingOverrides(){
+  try{const rows=JSON.parse(localStorage.getItem(timingStorageKey())||'[]');return Array.isArray(rows)?rows.filter(row=>Number(row.number)>0&&((Number.isFinite(row.start)&&row.start>=0)||(Number.isFinite(row.end)&&row.end>0))):[]}catch(error){return []}
+}
 function buildVerseTimings(){
-  selectedTimingIndex=0;
-  let saved=[];try{saved=JSON.parse(localStorage.getItem(timingStorageKey())||'[]')}catch(error){saved=[]}
-  verseTimings=currentVerses.filter(verse=>Number(verse.numberInSurah)>0).map((verse,index)=>{const prior=saved.find(item=>item.number===verse.numberInSurah);return prior&&Number.isFinite(prior.start)&&Number.isFinite(prior.end)&&prior.start>=0&&prior.end>prior.start?{number:verse.numberInSurah,start:prior.start,end:prior.end}:{number:verse.numberInSurah,start:index*5,end:(index+1)*5}});
+  selectedTimingIndex=0;cleanLegacyPlaceholderTimings();const saved=loadVerseTimingOverrides();
+  verseTimings=currentVerses.filter(verse=>Number(verse.numberInSurah)>0).map(verse=>{const prior=saved.find(item=>Number(item.number)===Number(verse.numberInSurah));return {number:verse.numberInSurah,start:Number.isFinite(prior?.start)?prior.start:null,end:Number.isFinite(prior?.end)?prior.end:null}});
   renderTimingRows();
 }
 let selectedTimingIndex=0;
@@ -297,9 +311,9 @@ function renderTimingRows(){
       const segment=document.createElement('button');
       segment.type='button';
       segment.className='verse-segment'+(index===selectedTimingIndex?' active':'');
-      segment.style.flexBasis=Math.max(26,(timing.end-timing.start)*22)+'px';
+      segment.style.flexBasis=Number.isFinite(timing.start)&&Number.isFinite(timing.end)?Math.max(26,(timing.end-timing.start)*22)+'px':'40px';
       segment.textContent=String(timing.number);
-      segment.title='Verse '+timing.number+' · '+formatSeconds(timing.start)+'–'+formatSeconds(timing.end);
+      segment.title='Verse '+timing.number+' · '+(Number.isFinite(timing.start)||Number.isFinite(timing.end)?'Custom timing':'Automatic full audio duration');
       segment.setAttribute('aria-label','Select verse '+timing.number);
       segment.setAttribute('aria-pressed',String(index===selectedTimingIndex));
       segment.addEventListener('click',()=>{
@@ -316,7 +330,7 @@ function renderTimingRows(){
     const last=verseTimings[verseTimings.length-1];
     const total=last?last.end:0;
     const valid=verseTimings.every((t,i)=>t.end>t.start&&(!i||t.start>=verseTimings[i-1].end));
-    summary.textContent=verseTimings.length+' verses · '+(verseTimings.length?formatSeconds(verseTimings[0].start)+' to '+formatSeconds(total)+' · '+formatSeconds(total)+' total':'No verses loaded')+' · '+(valid?'No overlaps':'Timing overlap detected')+' · Draft timing only';
+    const edited=verseTimings.filter(t=>Number.isFinite(t.start)||Number.isFinite(t.end)).length;summary.textContent=verseTimings.length+' verses · '+edited+' custom timing edits · all other verses use their actual recitation audio duration';
     summary.style.color=valid?'':'#e3a18f';
   }
   verseTimings.forEach((timing,index)=>{
@@ -332,12 +346,13 @@ function renderTimingRows(){
     const controls=document.createElement('div');controls.className='timing-inputs';
     [['Start (sec)','start'],['End (sec)','end']].forEach(([label,key])=>{
       const wrap=document.createElement('label');wrap.className='timing-field';wrap.append(document.createTextNode(label));
-      const input=document.createElement('input');input.type='number';input.min='0';input.step='0.1';input.value=timing[key].toFixed(1);input.setAttribute('aria-label',label+' for verse '+timing.number);
+      const input=document.createElement('input');input.type='number';input.min='0';input.step='0.1';input.value=Number.isFinite(timing[key])?timing[key].toFixed(1):'';input.placeholder='Auto';input.setAttribute('aria-label',label+' for verse '+timing.number);
       input.addEventListener('change',()=>{
         const value=Number(input.value);
-        if(!Number.isFinite(value)||value<0){input.value=timing[key].toFixed(1);return}
+        if(input.value.trim()===''){timing[key]=null;saveVerseTimings();renderTimingRows();return}
+        if(!Number.isFinite(value)||value<0){input.value=Number.isFinite(timing[key])?timing[key].toFixed(1):'';return}
         timing[key]=Math.round(value*10)/10;
-        if(timing.end<=timing.start){if(key==='start')timing.end=timing.start+0.1;else timing.start=Math.max(0,timing.end-0.1)}
+        if(Number.isFinite(timing.start)&&Number.isFinite(timing.end)&&timing.end<=timing.start){if(key==='start')timing.end=null;else timing.start=null}
         saveVerseTimings();renderTimingRows();
       });
       wrap.append(input);controls.append(wrap);
@@ -405,8 +420,7 @@ async function startAutomaticRender(){
  const verses=selectedVerses.map(v=>({number:v.numberInSurah,arabic:v.arabic,english:v.english}));
  if(range.start===1&&recitation.bismillah){selectedAudio.unshift(recitation.bismillah);const basmalah=currentVerses.find(v=>Number(v.numberInSurah)===0)||QuranData.BISMILLAH;verses.unshift({number:0,arabic:basmalah.arabic,english:basmalah.english})}
  else if(range.start===1&&(QuranData.hasBismillah(Number(surahSelect.value))||currentVerses.some(v=>Number(v.numberInSurah)===0))&&verses.length){const basmalah=currentVerses.find(v=>Number(v.numberInSurah)===0)||QuranData.BISMILLAH;verses[0].arabic=basmalah.arabic+' '+verses[0].arabic;verses[0].english=basmalah.english+' '+verses[0].english}
- let draft=[];try{draft=JSON.parse(localStorage.getItem(timingStorageKey())||'[]')}catch(error){}
- const timings=draft.length?verses.map(v=>v.number?draft.find(t=>t.number===v.number&&t.end>t.start)||null:null):null;
+ const timings=loadVerseTimingOverrides();
  updateExportProgress('Rendering video',10,'Preparing video frames and audio. Keep the app open.');setStatus('Rendering on this device. Keep Quran Studio open while it works…');
  const result=await QuranLocalRenderer.render({
   videoFile:backgroundType==='image'?null:activeBackgroundFile,videoFiles:backgroundType==='image'?[]:activeBackgroundFiles,backgroundImages:backgroundType==='video'?[]:activeBackgroundImages,audioTracks:selectedAudio,verses,
