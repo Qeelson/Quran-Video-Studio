@@ -481,3 +481,6 @@ body[data-text-edition="bazzi"]{--quran-riwayah-font:"Quran bazzi"}
   .sleep-timer-custom > div { flex-wrap:wrap; }
   .sleep-timer-custom button { flex:1 1 100%; }
 }
+
+/* Keep the native sleep timer dialog hidden until explicitly opened. */
+.sleep-timer-dialog:not([open]) { display: none !important; }
