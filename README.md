@@ -1,70 +1,84 @@
 # Quran Studio
 
-A web workspace for creating Quran recitation videos with Arabic text, English translation, a reciter library, automatic generation and a detailed manual editor.
+Quran Studio is a device-first Quran reading and video creation app. The static website is published with GitHub Pages; video rendering, saved projects and user media run locally in the browser or Android app.
 
-## How export works
-The app renders on the device and saves MP4 where the browser supports it, otherwise WebM. One export is limited to 15 minutes and stops if the app leaves the screen. The `server/` FFmpeg renderer is optional and not used by the app. It listens on localhost unless `HOST` and `API_TOKEN` are set.
+## Video creators
 
-## Current starter
-- Responsive studio dashboard and video preview
-- User background-video upload and local preview
-- Original footage audio defaults to 0% (muted)
-- Reciter selection interface with verse-by-verse audio streaming preview
-- Arabic and English verse preview advances as recitation audio plays
-- Video canvas preview plays background footage together with the selected recitation
-- Preview pause and resume controls
-- Classic, minimal and cinematic subtitle preview styles
-- Export applies selected subtitle visibility, colour, font sizing and style
-- Original footage audio can be mixed at the selected volume; 0% remains the default
-- Automatic video generation is the primary workflow: upload footage, choose a reciter and Surah, then generate without manually timing verses
-- Automatic subtitle timing is calculated from measured audio-file durations; manual timing remains an optional advanced-editor override
-- Pause, resume and stop controls for recitation preview
-- Surah selection and Arabic/English subtitle controls
-- Manual subtitle styling and editable per-verse start/end timing rows
-- Timing drafts saved in the current browser per Surah
-- Verse preview controls inside the manual timeline editor
+### Quran Video
+- Select a reciter, Surah and ayah range.
+- Preview recitation and subtitles together.
+- The default subtitle window follows each actual recitation audio segment.
+- Optional custom start/end overrides are stored separately for each reciter and Surah. Blank fields keep the real audio boundary.
+- Preview and exported video use the same per-ayah timing rules.
+- Manual timing controls are in the advanced editor.
 
-## Important integration work
-The automatic workflow is designed so users do not need to open the manual editor: choose footage, reciter, Surah and output format, then generate. The advanced editor remains optional. The browser frontend and initial FFmpeg backend are both present. The backend can accept uploaded footage, download and join selected verse recitation files, derive automatic subtitle timings from measured audio durations or use manual timings, burn Arabic and English subtitles, optionally mix original footage audio, and return an MP4 download. The browser also supports a recitation-aware video preview with pause and resume. This renderer is still an early single-process implementation and has not yet passed a complete real-media end-to-end test. It requires a running Node.js/FFmpeg environment; GitHub Pages alone cannot execute the renderer. Reciter audio must not be redistributed until the provider's terms and permissions are confirmed. Quran text and translation must be checked against authoritative sources and their attribution requirements.
+### Dua Video and Azkar Video
+- Both creators use the shared local preview and export engine.
+- Attach one audio file to each Dua or remembrance. Audio files are saved locally on the device.
+- Text without audio is split into readable screens and receives a display duration estimated from text length. The base duration remains adjustable.
+- Azkar repeat counts repeat both the audio and the visual sequence, with a repeat counter.
+- Saved background images and videos can be reused by the creators.
+- Creator settings and generated videos are saved locally.
 
-## GitHub-first development
+## Rendering and storage
 
-The canonical project and all source changes remain in this GitHub repository. No Railway migration or deployment is part of this workflow. GitHub Pages can publish the static interface, but it cannot run the Node.js API or FFmpeg process; rendering therefore requires running the included backend on a machine or compute environment when you are ready to generate MP4 files. The repository remains the source of truth either way.
+- The browser records the video canvas on-device.
+- MP4 is selected when the browser supports it; otherwise the export uses WebM.
+- Individual exports are limited to 15 minutes.
+- Keep the app open during rendering. Leaving the screen stops the export.
+- Generated videos and user media are stored in the browser's IndexedDB on that device. Clearing site/app data can remove them; download important videos and keep backups.
+- GitHub Pages cannot run the optional Node.js/FFmpeg server. The local browser renderer does not require that server.
+- Reciter audio and background media must only be used in public exports when their usage terms permit it.
 
-A GitHub Actions workflow checks JavaScript syntax and verifies that the backend dependencies load on pushes and pull requests.
+## Android APK
 
-## Run locally
+The Android workflow creates a debug APK until all permanent signing secrets are configured. To enable repeatable signed release APKs:
 
-Requirements: Node.js 20+, FFmpeg, and fonts with Arabic glyph support (Noto Naskh Arabic is recommended).
+1. Generate a release keystore and keep a secure backup. Do not commit it to this repository.
+2. Add these four repository Actions secrets under **Settings → Secrets and variables → Actions**:
+   - `ANDROID_KEYSTORE_BASE64`: the keystore file encoded as one Base64 string.
+   - `ANDROID_KEYSTORE_PASSWORD`: the keystore password.
+   - `ANDROID_KEY_ALIAS`: the key alias.
+   - `ANDROID_KEY_PASSWORD`: the key password.
+3. Push a change or run **Build Android APK** manually. When all four secrets are present, the workflow builds and publishes the signed release APK. If they are missing, it builds a debug APK.
+
+Example keystore creation command:
+
+```bash
+keytool -genkeypair -v -keystore quran-studio-release.jks -alias quran-studio -keyalg RSA -keysize 2048 -validity 10000
+```
+
+To encode the keystore on Linux:
+
+```bash
+base64 -w 0 quran-studio-release.jks
+```
+
+On macOS, use `base64 quran-studio-release.jks`. On PowerShell, use:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("quran-studio-release.jks"))
+```
+
+**Important:** keep the same keystore and passwords for every future release. Losing the key prevents signing compatible updates. Moving from a previously installed debug APK to the release-signed APK requires uninstalling the debug app first; uninstalling can erase locally saved projects and media. Download important videos before that one-time switch.
+
+## Local development
+
+Requirements: Node.js 20+.
 
 ```bash
 npm install
 npm start
 ```
 
-Open `http://localhost:3000`. The API health check is `/api/health`.
+Open `http://localhost:3000`. The optional backend health check is `/api/health`. FFmpeg is required only for the optional server-side renderer.
 
-The repository includes a Dockerfile that installs FFmpeg and Noto fonts. The current job registry and project metadata are in memory, and rendered files are stored in the container temporary directory; a restart clears them. This is not production-grade persistent project storage. This is an initial single-instance renderer, not yet a production distributed queue.
+## Validation
 
-## Planned architecture
-- Frontend: React/Next.js migration as the editor grows
-- Rendering: FFmpeg worker service
-- Data: Quran text, English translation and verse timing provider
-- Storage: object storage for uploaded media and rendered exports
-- Jobs: asynchronous render queue with progress reporting
+GitHub Actions checks JavaScript syntax, local asset references, Android asset inclusion, service-worker cache references, the shared Dua/Azkar renderer, local project refresh and audio-based subtitle timing.
 
-## Roadmap
-1. Validate Quran text and English translation against authoritative sources and preserve attribution.
-2. Verify reciter editions, audio availability and permissions for public exports.
-3. Run full end-to-end MP4 tests, including Arabic shaping, subtitle layout, video/audio duration and background-audio mixing.
-4. Add persistent project storage, authenticated render jobs and a production render queue.
+Real media playback, browser codec support, IndexedDB persistence and Android hardware behaviour still require testing on supported browsers and a physical Android device. A passing GitHub Actions run does not replace those device tests.
 
+## Quran text and riwayah
 
-## GitHub Pages and on-device rendering
-
-The frontend is being prepared for GitHub Pages. The first browser-local renderer records the video canvas and recitation audio with the browser MediaRecorder API and currently exports WebM. It does not require the Node.js backend for this local recording path. MP4 conversion, full manual timing support, robust mobile memory handling, and offline reciter audio caching are still future work. Device footage and exports are stored in the browser's IndexedDB and can be removed by clearing site data; users should keep backups.
-
-
-## Riwayah-specific Arabic text
-
-Quran Studio loads source-backed text and printed reading signs for the seven supported digital editions. Unsupported riwayat are never silently shown as Hafs; see [RIWAYAH_TEXT_SOURCES.md](./RIWAYAH_TEXT_SOURCES.md) for sources, limitations, the Khalaf Mushaf fallback and saktah handling.
+Quran Studio must not silently substitute one riwayah's text for another. Unsupported text editions should remain clearly marked and use an appropriate verified Mushaf source. Quran text, translations, recitations and tafsir require source attribution and permission checks before redistribution.
