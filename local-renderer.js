@@ -116,8 +116,7 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    visibilityHandler=()=>{if(document.hidden)hidden=true};document.addEventListener('visibilitychange',visibilityHandler);
    const tick=()=>{const elapsed=(performance.now()-started)/1000;draw(Math.min(total-.001,elapsed));if(elapsed<total)raf=requestAnimationFrame(tick)};
    draw(0);recorder.start(1000);if(audioSource)audioSource.start(0,0,Math.min(audioSource.buffer.duration,total));tick();
-   await new Promise(resolve=>setTimeout(resolve,total*1000+300));
-   if(hidden)throw new Error('Export stopped because the app left the screen. Keep it open until rendering finishes.');
+   await new Promise((resolve,reject)=>{const timer=setTimeout(resolve,total*1000+300);visibilityHandler=()=>{if(document.hidden){clearTimeout(timer);reject(new Error('Export stopped because the app left the screen. Keep it open until rendering finishes.'))}};document.addEventListener('visibilitychange',visibilityHandler)});
    cancelAnimationFrame(raf);
    await new Promise(resolve=>{recorder.onstop=resolve;recorder.stop()});
    if(recorderError)throw recorderError;
@@ -135,10 +134,10 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    if(wakeLock)await wakeLock.release().catch(()=>{});
   }
  },
- previewSlides({slides,mediaFiles,mediaType,canvas,backdrop,onSlide=()=>{},onStatus=()=>{}}){
+ previewSlides({slides,mediaFiles,mediaType,canvas,backdrop,audioFile=null,onSlide=()=>{},onStatus=()=>{}}){
   if(!slides?.length)throw new Error('Choose at least one item to preview.');
   if(!mediaFiles?.length)throw new Error('Choose background media before previewing.');
-  const urls=mediaFiles.map(file=>URL.createObjectURL(file));let index=0,timer=null,video=null,stopped=false;
+  const urls=mediaFiles.map(file=>URL.createObjectURL(file)),audioUrl=audioFile?URL.createObjectURL(audioFile):null;let index=0,timer=null,video=null,audio=null,stopped=false;
   const show=()=>{
    if(stopped)return;const fileIndex=index%mediaFiles.length;
    if(mediaType==='video'){
@@ -149,8 +148,8 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    onSlide(slides[index],index,slides.length);onStatus('Preview playing · '+(index+1)+' / '+slides.length);
    timer=setTimeout(()=>{index=(index+1)%slides.length;show()},Math.max(.1,slides[index].duration)*1000);
   };
-  show();
-  return ()=>{stopped=true;if(timer)clearTimeout(timer);if(video){video.pause();video.remove()}urls.forEach(url=>URL.revokeObjectURL(url));if(backdrop)backdrop.style.backgroundImage='none';};
+  show();if(audioUrl){audio=new Audio(audioUrl);audio.play().catch(()=>{});}
+  return ()=>{stopped=true;if(timer)clearTimeout(timer);if(video){video.pause();video.remove()}if(audio){audio.pause();audio.currentTime=0}urls.forEach(url=>URL.revokeObjectURL(url));if(audioUrl)URL.revokeObjectURL(audioUrl);if(backdrop)backdrop.style.backgroundImage='none';};
  }
 };
 /* Draws the Surah header and subtitles. The live preview and the exported video both use this. */
