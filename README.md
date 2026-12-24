@@ -40,7 +40,7 @@ The Android workflow creates a debug APK until all permanent signing secrets are
    - `ANDROID_KEYSTORE_PASSWORD`: the keystore password.
    - `ANDROID_KEY_ALIAS`: the key alias.
    - `ANDROID_KEY_PASSWORD`: the key password.
-3. Push a change or run **Build Android APK** manually. When all four secrets are present, the workflow builds and publishes the signed release APK. If they are missing, it builds a debug APK.
+3. Push a change or run **Build Android APK** manually. When all four secrets are present, the workflow builds and publishes the signed release APK and increments Android versionCode/versionName for updates. If they are missing, it builds a debug APK.
 
 Example keystore creation command:
 
