@@ -99,7 +99,29 @@
 <div class="studio-category-grid">
 <button type="button" class="studio-category-card" data-go="quranvideo"><span class="studio-category-icon">📖</span><span class="eyebrow">01 · QURAN</span><h3>Quran Video</h3><p>Use the existing Quran video creator with recitation, Arabic verses, translations and backgrounds.</p><span class="studio-category-action">Open Quran Video →</span></button>
 <button type="button" class="studio-category-card" data-go="azkarstudio"><span class="studio-category-icon">📿</span><span class="eyebrow">02 · REMEMBRANCE</span><h3>Azkar Video</h3><p>Select remembrances, customize the scene, preview and generate a video.</p><span class="studio-category-action">Open Azkar Video →</span></button>
+<button type="button" class="studio-category-card" data-go="duastudio"><span class="studio-category-icon">🤲</span><span class="eyebrow">03 · SUPPLICATIONS</span><h3>Dua Video</h3><p>Select Qur’anic and Prophetic duas, add a background, preview and generate a video.</p><span class="studio-category-action">Open Dua Video →</span></button>
 </div></section>
+<section id="duastudio-view" class="hidden">
+<div class="intro"><div><span class="eyebrow">STUDIO · DUA VIDEO</span><h2>Create a Dua video.</h2><p>Choose sourced supplications, add your own background and create a shareable video.</p></div><button type="button" class="secondary" data-go="studio">← Studio</button></div>
+<div class="dua-video-grid">
+<section class="panel"><div class="panel-heading"><div><span class="eyebrow">01 · CONTENT</span><h3>Choose your duas</h3></div></div>
+<div class="field-group"><label for="dua-video-category">COLLECTION</label><select id="dua-video-category"><option value="all">All duas</option></select></div>
+<div class="dua-video-selection-summary" id="dua-video-selection-summary" aria-live="polite">0 duas selected</div>
+<div class="azkar-video-selection-actions"><button type="button" class="secondary" id="dua-video-select-all">Select all shown</button><button type="button" class="secondary" id="dua-video-clear">Clear selection</button></div>
+<div id="dua-video-entries" class="dua-video-entries"></div>
+<div class="field-group"><label for="dua-video-audio">OPTIONAL AUDIO TRACK</label><input id="dua-video-audio" type="file" accept="audio/*"><p class="hint">Add a recording of the dua if you have permission to use it. Without audio, the exported video will be silent.</p></div></section>
+<section class="panel"><div class="panel-heading"><div><span class="eyebrow">LIVE PREVIEW</span><h3>Your video canvas</h3></div><span class="preview-tag" id="dua-video-aspect-label">16:9</span></div>
+<div class="dua-video-canvas" id="dua-video-canvas"><div class="dua-video-backdrop" id="dua-video-backdrop"></div><div class="dua-video-caption"><div class="dua-video-title" id="dua-video-title-preview"></div><div class="dua-video-arabic" id="dua-video-arabic" dir="rtl" lang="ar">اختر دعاءً للبدء</div><div class="dua-video-translation" id="dua-video-translation"></div><small id="dua-video-counter">0 / 0</small></div></div>
+<div class="transport"><button type="button" id="dua-video-preview">▶ Preview video</button><span id="dua-video-preview-status" class="muted">Choose duas and a background.</span></div><div id="dua-video-export-status" class="hint" role="status" aria-live="polite"></div><div id="dua-video-download"></div></section>
+<section class="panel"><div class="panel-heading"><div><span class="eyebrow">02 · VIDEO SETUP</span><h3>Build your scene</h3></div></div>
+<div class="field-group"><label for="dua-video-aspect">VIDEO FORMAT</label><select id="dua-video-aspect"><option value="landscape">Landscape · 16:9</option><option value="portrait">Portrait · 9:16</option></select></div>
+<div class="field-group"><label for="dua-video-background">BACKGROUND TYPE</label><select id="dua-video-background"><option value="image">Images · Slideshow</option><option value="video">Video · Moving footage</option></select></div>
+<div class="field-group"><label for="dua-video-media">BACKGROUND MEDIA</label><input id="dua-video-media" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="hint" id="dua-video-media-label">Choose one or more images.</p></div>
+<div class="field-group"><label for="dua-video-seconds">SECONDS PER DUA</label><input id="dua-video-seconds" type="number" min="3" max="30" value="7"></div>
+<div class="field-group"><label for="dua-video-style">TEXT STYLE</label><select id="dua-video-style"><option value="classic">Classic</option><option value="minimal">Minimal</option><option value="cinematic">Cinematic</option></select></div>
+<div class="field-group"><label for="dua-video-arabic-size">ARABIC TEXT SIZE</label><input id="dua-video-arabic-size" type="range" min="24" max="72" value="42"></div>
+<div class="field-group"><label><input type="checkbox" id="dua-video-show-title" checked> Show dua title</label></div><div class="field-group"><label><input type="checkbox" id="dua-video-show-translation" checked> Show English meaning</label></div>
+<button type="button" class="primary full" id="dua-video-generate">✦ Generate Dua video</button><p class="fine-print">Rendering happens on your device. Keep this page open until it finishes.</p></section></div></section>
 <section id="azkarstudio-view" class="hidden">
 <div class="intro"><div><span class="eyebrow">STUDIO · AZKAR VIDEO</span><h2>Create an Azkar video.</h2><p>Select remembrances from the Azkar library, add your background and preview the sequence.</p></div><button type="button" class="secondary" data-go="studio">← Studio</button></div>
 <div class="azkar-video-grid">
@@ -202,6 +224,7 @@
   <script src="./hisnul-muslim-data.js"></script>
   <script src="./azkar.js"></script>
   <script src="./azkar-studio.js"></script>
+  <script src="./dua-studio.js"></script>
   <script src="./dua-data.js"></script>
   <script src="./dua.js"></script>
   <script src="./toolbar.js"></script>
