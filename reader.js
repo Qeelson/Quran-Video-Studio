@@ -281,10 +281,16 @@
   function status(message) { $('#player-status').textContent = message || ''; }
   function renderSleepTimer() {
     const summary = $('#sleep-timer-summary');
+    const state = $('.sleep-timer-state');
     if (!summary) return;
-    if (!sleepTimer) { summary.textContent = 'Off'; return; }
+    if (!sleepTimer) {
+      summary.textContent = '';
+      state?.classList.add('hidden');
+      return;
+    }
+    state?.classList.remove('hidden');
     summary.textContent = sleepTimer.type === 'time'
-      ? 'Stops in ' + Math.ceil(sleepTimer.remainingMs / 60000) + ' min'
+      ? 'Stops in ' + Math.ceil(Math.max(0, sleepTimer.remainingMs - (sleepTimer.interval ? Date.now() - sleepTimer.startedAt : 0)) / 60000) + ' min'
       : sleepTimer.count + ' / ' + sleepTimer.targetAyahs + ' ayahs';
   }
   function clearSleepTimer() {
@@ -744,8 +750,23 @@
   $('#text-smaller').onclick = () => resize(-3);
   $('#text-larger').onclick = () => resize(3);
   $('#player-play').onclick = toggle;
-  $('#sleep-timer-open').onclick = () => $('#sleep-timer-dialog').showModal();
-  $('#sleep-timer-cancel').onclick = () => $('#sleep-timer-dialog').close();
+  const sleepTimerDialog = $('#sleep-timer-dialog');
+  const sleepTimerTrigger = $('#sleep-timer-open');
+  function closeSleepTimerPanel() {
+    if (sleepTimerDialog?.open) sleepTimerDialog.close();
+  }
+  sleepTimerTrigger.onclick = () => {
+    if (sleepTimerDialog.open) closeSleepTimerPanel();
+    else {
+      $('#sleep-timer-error').textContent = '';
+      sleepTimerDialog.showModal();
+      sleepTimerTrigger.setAttribute('aria-expanded', 'true');
+    }
+  };
+  $('#sleep-timer-cancel').onclick = closeSleepTimerPanel;
+  sleepTimerDialog.addEventListener('click', event => {
+    if (event.target === sleepTimerDialog) closeSleepTimerPanel();
+  });
   $('#sleep-timer-off').onclick = () => { clearSleepTimer(); $('#sleep-timer-dialog').close(); status('Sleep timer turned off.'); };
   document.querySelectorAll('[data-sleep-minutes]').forEach(button => button.addEventListener('click', () => startSleepTimer('time', Number(button.dataset.sleepMinutes))));
   $('#sleep-timer-start-time').onclick = () => {
@@ -758,7 +779,10 @@
     if (!Number.isSafeInteger(count) || count <= 0) { $('#sleep-timer-error').textContent = 'Enter a whole ayah count greater than zero.'; return; }
     startSleepTimer('ayah', count);
   };
-  $('#sleep-timer-dialog').addEventListener('close', () => { $('#sleep-timer-error').textContent = ''; });
+  sleepTimerDialog.addEventListener('close', () => {
+    sleepTimerTrigger.setAttribute('aria-expanded', 'false');
+    $('#sleep-timer-error').textContent = '';
+  });
   document.addEventListener('quran:ayah-played', event => recordSleepAyah(event.detail));
   $('#player-prev').onclick = () => step(-1);
   $('#player-next').onclick = () => step(1);
