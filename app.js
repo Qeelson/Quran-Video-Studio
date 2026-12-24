@@ -280,13 +280,16 @@ function getVerseSelection(){const start=Math.max(1,Number($('#verse-start').val
 
 let verseTimings=[];
 function formatSeconds(value){const n=Math.max(0,Number(value)||0);const mins=Math.floor(n/60);const secs=(n%60).toFixed(1).padStart(4,'0');return String(mins).padStart(2,'0')+':'+secs}
-function timingStorageKey(){return 'quran-studio-timings-'+surahSelect.value+'-'+(reciterSelect.value||'unselected')}
+function timingStorageKey(){return 'quran-studio-timings-v2-'+surahSelect.value+'-'+(reciterSelect.value||'unselected')}
 function cleanLegacyPlaceholderTimings(){
-  const prefix='quran-studio-timings-'+surahSelect.value+'-';
   const remove=[];
   for(let i=0;i<localStorage.length;i++){
-    const key=localStorage.key(i);if(!key||!key.startsWith(prefix)||key===timingStorageKey())continue;
-    try{const rows=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(rows)&&rows.length&&rows.every((row,index)=>Number(row.end)-Number(row.start)===5&&Number(row.start)===index*5))remove.push(key)}catch(error){remove.push(key)}
+    const key=localStorage.key(i);if(!key||!key.startsWith('quran-studio-timings-')||key.startsWith('quran-studio-timings-v2-'))continue;
+    try{
+      const rows=JSON.parse(localStorage.getItem(key)||'[]');
+      const hasPlaceholder=Array.isArray(rows)&&rows.some((row,index)=>Number(row.end)-Number(row.start)===5&&Number(row.start)===index*5);
+      if(hasPlaceholder)remove.push(key);
+    }catch(error){remove.push(key)}
   }
   remove.forEach(key=>localStorage.removeItem(key));
 }
