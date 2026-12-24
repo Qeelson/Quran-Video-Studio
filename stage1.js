@@ -15,7 +15,7 @@
   function addHome(){
     const home=$('#home-view'); if(!home||$('#stage1-home'))return;
     const node=document.createElement('section');node.id='stage1-home';
-    node.innerHTML='<div class="s1-welcome"><div><span class="eyebrow">YOUR DAILY QURAN</span><h2>Make room for the words of Allah.</h2><p>Pick up where you left off, or begin with today’s ayah.</p></div><div class="s1-streak" id="s1-streak"><b>0</b><span>day streak</span></div></div><article class="s1-daily panel" id="s1-daily"><div class="s1-card-head"><span class="eyebrow">DAILY AYAH</span><span id="s1-daily-reference">Preparing…</span></div><p class="s1-daily-ar" id="s1-daily-ar" dir="rtl" lang="ar"></p><p class="s1-daily-en" id="s1-daily-en"></p><div class="s1-actions"><button class="primary" id="s1-daily-read">Read this ayah</button><button class="secondary" id="s1-daily-bookmark">☆ Save ayah</button></div></article><div class="s1-tools"><button type="button" data-s1-open="tasbih"><span>📿</span><b>Tasbih</b><small>Keep count of your dhikr</small></button><button type="button" data-s1-open="explore"><span>✧</span><b>Explore</b><small>Discover Quran tools</small></button></div>';
+    node.innerHTML='<div class="s1-welcome"><div><span class="eyebrow">YOUR DAILY QURAN</span><h2>Make room for the words of Allah.</h2><p>Pick up where you left off, or begin with today’s ayah.</p></div><div class="s1-streak" id="s1-streak"><b>0</b><span>day streak</span></div></div><article class="s1-daily panel" id="s1-daily"><div class="s1-card-head"><span class="eyebrow">DAILY AYAH</span><span id="s1-daily-reference">Preparing…</span></div><p class="s1-daily-ar" id="s1-daily-ar" dir="rtl" lang="ar"></p><p class="s1-daily-en" id="s1-daily-en"></p><div class="s1-actions"><button class="primary" id="s1-daily-read">Read this ayah</button><button class="secondary" id="s1-daily-listen">▶ Listen</button><button class="secondary" id="s1-daily-bookmark">☆ Save ayah</button></div></article><div class="s1-tools"><button type="button" data-s1-open="tasbih"><span>📿</span><b>Tasbih</b><small>Keep count of your dhikr</small></button><button type="button" data-s1-open="explore"><span>✧</span><b>Explore</b><small>Discover Quran tools</small></button></div>';
     const quick=home.querySelector('.quick-grid');quick?.insertAdjacentElement('beforebegin',node);
   }
   function addQuranTabs(){
@@ -68,9 +68,9 @@
       $('#s1-daily-bookmark').textContent=saved?'★ Saved':'☆ Save ayah';
     }catch(error){$('#s1-daily-reference').textContent='Daily ayah';$('#s1-daily-en').textContent='Connect to the internet to load today’s verified Quran text.'}
   }
-  function openReader(surah,ayah){const b=document.createElement('button');b.hidden=true;b.dataset.surah=String(surah);b.dataset.ayah=String(ayah);document.body.append(b);b.click();b.remove()}
+  let playDailyAfterOpen=false;\n  function openReader(surah,ayah,play=false){playDailyAfterOpen=play;const b=document.createElement('button');b.hidden=true;b.dataset.surah=String(surah);b.dataset.ayah=String(ayah);document.body.append(b);b.click();b.remove()}
   function setupDailyActions(){
-    $('#s1-daily-read')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah)});
+    $('#s1-daily-read')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah)});\n    $('#s1-daily-listen')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah,true)});
     $('#s1-daily-bookmark')?.addEventListener('click',()=>{if(!dailyVerse)return;const p=profile(),marks=p.bookmarks||[],exists=marks.some(m=>m.surah===dailyVerse.surah&&m.ayah===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition);const next=exists?marks.filter(m=>!(m.surah===dailyVerse.surah&&m.ayah===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition)):[{surah:dailyVerse.surah,ayah:dailyVerse.ayah,textEdition:dailyVerse.textEdition,reciterId:dailyVerse.reciterId},...marks];saveProfile({bookmarks:next});$('#s1-daily-bookmark').textContent=exists?'☆ Save ayah':'★ Saved';});
   }
   function addTasbih(){
@@ -110,7 +110,7 @@
     const open=e.target.closest('[data-s1-open]');if(open){openCustom(open.dataset.s1Open);return}
     if(e.target.closest('[data-s1-back]')){openCustom('home');return}
   });
-  document.addEventListener('viewchange',e=>{if(e.detail==='reader')markReadingDay();if(e.detail==='home'){renderStreak();loadDailyAyah()}});
+  document.addEventListener('quran:opened',e=>{if(!playDailyAfterOpen)return;playDailyAfterOpen=false;const modeButton=$('#reader-view [data-mode=listen]');modeButton?.click();setTimeout(()=>$('#player-play')?.click(),0)});\n  document.addEventListener('viewchange',e=>{if(e.detail==='reader')markReadingDay();if(e.detail==='home'){renderStreak();loadDailyAyah()}if(e.detail==='quran'&&$('#s1-quran-tabs [data-s1-tab=\"saved\"][aria-pressed=\"true\"]'))setQuranTab('saved')});
   document.addEventListener('click',e=>{if(e.target.closest('[data-surah]')&&document.body.dataset.view==='reader')markReadingDay()});
   function init(){addHome();addQuranTabs();addTasbih();addExplore();setupDailyActions();addSleepTimer();renderStreak();loadDailyAyah();}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
