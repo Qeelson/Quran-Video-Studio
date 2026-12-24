@@ -92,7 +92,15 @@
     }catch(error){$('#s1-daily-reference').textContent='Daily ayah';$('#s1-daily-en').textContent='Connect to the internet to load today’s verified Quran text.'}
   }
   let playDailyAfterOpen=false;
-  function openReader(surah,ayah,play=false){playDailyAfterOpen=play;const b=document.createElement('button');b.hidden=true;b.dataset.surah=String(surah);b.dataset.ayah=String(ayah);document.body.append(b);b.click();b.remove()}
+  function openReader(surah,ayah,play=false){
+    playDailyAfterOpen=play;
+    const b=document.createElement('button');b.type='button';b.hidden=true;b.dataset.surah=String(surah);b.dataset.ayah=String(ayah);
+    if(dailyVerse&&dailyVerse.surah===surah&&dailyVerse.ayah===ayah){
+      b.dataset.textEdition=dailyVerse.textEdition;
+      b.dataset.reciterId=dailyVerse.reciterId;
+    }
+    document.body.append(b);b.click();b.remove();
+  }
   function setupDailyActions(){
     $('#s1-daily-read')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah)});
     $('#s1-daily-listen')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah,true)});
