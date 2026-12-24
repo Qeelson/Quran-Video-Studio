@@ -72,7 +72,7 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
   if(total>900)throw new Error('One export is limited to 15 minutes. Shorten the video or export fewer items.');
   if(!('MediaRecorder'in window)||!HTMLCanvasElement.prototype.captureStream)throw new Error('This browser does not support on-device video recording. Update Chrome and try again.');
   const urls=mediaFiles.map(file=>URL.createObjectURL(file)),videos=[],images=[];
-  let canvasStream=null,audioContext=null,audioSource=null,audioDestination=null,recorder=null,raf=0,wakeLock=null,visibilityHandler=null;
+  let canvasStream=null,audioContext=null,audioDestination=null,recorder=null,raf=0,wakeLock=null,visibilityHandler=null;const audioSources=[];
   try{
    if(mediaType==='video'){
     for(let i=0;i<mediaFiles.length;i++){
@@ -88,13 +88,14 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    }
    const portrait=options.aspectRatio==='portrait',canvas=document.createElement('canvas');canvas.width=portrait?720:1280;canvas.height=portrait?1280:720;
    const ctx=canvas.getContext('2d');canvasStream=canvas.captureStream(30);
-   if(audioFile){
+   const slideHasAudio=slides.some(slide=>slide.audioFile),hasAudio=!!audioFile||slideHasAudio,audioBuffers=new Map();
+   if(hasAudio){
     audioContext=new (window.AudioContext||window.webkitAudioContext)();
-    const buffer=await audioContext.decodeAudioData(await audioFile.arrayBuffer());
     audioDestination=audioContext.createMediaStreamDestination();audioDestination.stream.getAudioTracks().forEach(track=>canvasStream.addTrack(track));
-    audioSource=audioContext.createBufferSource();audioSource.buffer=buffer;audioSource.connect(audioDestination);
+    const files=[...new Set([...(audioFile?[audioFile]:[]),...slides.map(slide=>slide.audioFile).filter(Boolean)])];
+    for(const file of files)audioBuffers.set(file,await audioContext.decodeAudioData(await file.arrayBuffer()));
    }
-   const mimeCandidates=audioFile?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1.42E01E','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+   const mimeCandidates=hasAudio?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1.42E01E','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
    const mime=mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type));
    if(!mime)throw new Error('This browser cannot record a supported MP4 or WebM video. Update Chrome and try again.');
    recorder=new MediaRecorder(canvasStream,{mimeType:mime,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
@@ -106,7 +107,7 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
     if(mediaType==='video'){if(bg.readyState>=2){const scale=Math.max(canvas.width/bg.videoWidth,canvas.height/bg.videoHeight),w=bg.videoWidth*scale,h=bg.videoHeight*scale;ctx.drawImage(bg,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}}
     else{const scale=Math.max(canvas.width/bg.naturalWidth,canvas.height/bg.naturalHeight),w=bg.naturalWidth*scale,h=bg.naturalHeight*scale;ctx.drawImage(bg,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}
     const slide=slides[index];this.drawText(ctx,canvas,{arabic:slide.arabic||'',english:slide.english||''},{...options,surahTitle:slide.title||options.surahTitle||'',showArabic:options.showArabic!==false,showEnglish:options.showEnglish!==false});
-    if(slide.reference){ctx.save();ctx.fillStyle='#f1d99f';ctx.font='500 '+Math.round(canvas.width*.014)+'px sans-serif';ctx.textAlign='center';ctx.fillText(slide.reference,canvas.width/2,canvas.height*.94,canvas.width*.9);ctx.restore()}
+    if(slide.reference||slide.repeatCounter){ctx.save();ctx.fillStyle='#f1d99f';ctx.font='500 '+Math.round(canvas.width*.014)+'px sans-serif';ctx.textAlign='center';if(slide.reference)ctx.fillText(slide.reference,canvas.width/2,canvas.height*.94,canvas.width*.9);if(slide.repeatCounter){ctx.font='600 '+Math.round(canvas.width*.019)+'px sans-serif';ctx.fillText(slide.repeatCounter,canvas.width/2,canvas.height*.88,canvas.width*.9)}ctx.restore()}
     onProgress(Math.min(99,Math.max(0,Math.round(elapsed/total*100))));
    };
    if(mediaType==='video')await Promise.all(videos.map(video=>video.play().catch(()=>{throw new Error('A background video could not start. Use MP4 (H.264).')})));
@@ -115,7 +116,10 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    const started=performance.now();let hidden=false;
    visibilityHandler=()=>{if(document.hidden)hidden=true};document.addEventListener('visibilitychange',visibilityHandler);
    const tick=()=>{const elapsed=(performance.now()-started)/1000;draw(Math.min(total-.001,elapsed));if(elapsed<total)raf=requestAnimationFrame(tick)};
-   draw(0);recorder.start(1000);if(audioSource)audioSource.start(0,0,Math.min(audioSource.buffer.duration,total));tick();
+   draw(0);recorder.start(1000);
+   const scheduleAudio=(file,startAt)=>{const buffer=audioBuffers.get(file);if(!buffer)return;const source=audioContext.createBufferSource();source.buffer=buffer;source.connect(audioDestination);source.start(audioContext.currentTime+.15+startAt,0,Math.min(buffer.duration,Math.max(.01,total-startAt)));audioSources.push(source)};
+   if(audioFile&&!slideHasAudio)scheduleAudio(audioFile,0);else{let slideStart=0;for(const slide of slides){if(slide.audioFile)scheduleAudio(slide.audioFile,slideStart);slideStart+=slide.duration}}
+   tick();
    await new Promise((resolve,reject)=>{const timer=setTimeout(resolve,total*1000+300);visibilityHandler=()=>{if(document.hidden){clearTimeout(timer);reject(new Error('Export stopped because the app left the screen. Keep it open until rendering finishes.'))}};document.addEventListener('visibilitychange',visibilityHandler)});
    cancelAnimationFrame(raf);
    await new Promise(resolve=>{recorder.onstop=resolve;recorder.stop()});
@@ -127,7 +131,7 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    cancelAnimationFrame(raf);if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);
    if(recorder&&recorder.state!=='inactive'){try{recorder.stop()}catch(error){}}
    videos.forEach(video=>video.pause());urls.forEach(url=>URL.revokeObjectURL(url));
-   if(audioSource){try{audioSource.stop()}catch(error){}}
+   audioSources.forEach(source=>{try{source.stop()}catch(error){}});
    if(canvasStream)canvasStream.getTracks().forEach(track=>track.stop());
    if(audioDestination)audioDestination.stream.getTracks().forEach(track=>track.stop());
    if(audioContext)await audioContext.close().catch(()=>{});
@@ -137,7 +141,7 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
  previewSlides({slides,mediaFiles,mediaType,canvas,backdrop,audioFile=null,onSlide=()=>{},onStatus=()=>{}}){
   if(!slides?.length)throw new Error('Choose at least one item to preview.');
   if(!mediaFiles?.length)throw new Error('Choose background media before previewing.');
-  const urls=mediaFiles.map(file=>URL.createObjectURL(file)),audioUrl=audioFile?URL.createObjectURL(audioFile):null;let index=0,timer=null,video=null,audio=null,stopped=false;
+  const urls=mediaFiles.map(file=>URL.createObjectURL(file)),audioUrls=new Map();let index=0,timer=null,video=null,audio=null,stopped=false;
   const show=()=>{
    if(stopped)return;const fileIndex=index%mediaFiles.length;
    if(mediaType==='video'){
@@ -145,11 +149,11 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
     video.src=urls[fileIndex];video.play().catch(()=>{});
     if(backdrop)backdrop.style.backgroundImage='none';
    }else if(backdrop){backdrop.style.backgroundImage='url("'+urls[fileIndex]+'")'}
-   onSlide(slides[index],index,slides.length);onStatus('Preview playing · '+(index+1)+' / '+slides.length);
+   const slide=slides[index],slideAudio=slide.audioFile||(index===0?audioFile:null);if(slideAudio){if(audio){audio.pause();audio.currentTime=0}let audioUrl=audioUrls.get(slideAudio);if(!audioUrl){audioUrl=URL.createObjectURL(slideAudio);audioUrls.set(slideAudio,audioUrl)}audio=new Audio(audioUrl);audio.play().catch(()=>{})}onSlide(slide,index,slides.length);onStatus('Preview playing · '+(index+1)+' / '+slides.length);
    timer=setTimeout(()=>{index=(index+1)%slides.length;show()},Math.max(.1,slides[index].duration)*1000);
   };
-  show();if(audioUrl){audio=new Audio(audioUrl);audio.play().catch(()=>{});}
-  return ()=>{stopped=true;if(timer)clearTimeout(timer);if(video){video.pause();video.remove()}if(audio){audio.pause();audio.currentTime=0}urls.forEach(url=>URL.revokeObjectURL(url));if(audioUrl)URL.revokeObjectURL(audioUrl);if(backdrop)backdrop.style.backgroundImage='none';};
+  show();
+  return ()=>{stopped=true;if(timer)clearTimeout(timer);if(video){video.pause();video.remove()}if(audio){audio.pause();audio.currentTime=0}urls.forEach(url=>URL.revokeObjectURL(url));audioUrls.forEach(url=>URL.revokeObjectURL(url));if(backdrop)backdrop.style.backgroundImage='none';};
  }
 };
 /* Draws the Surah header and subtitles. The live preview and the exported video both use this. */
