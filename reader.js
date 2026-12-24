@@ -9,7 +9,10 @@
     catch (e) { return { bookmarks: [] }; }
   }
   function save(changes) {
-    try { localStorage.setItem(KEY, JSON.stringify({ ...profile(), ...changes })); } catch (e) { console.warn('Could not save profile', e); }
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ ...profile(), ...changes }));
+      document.dispatchEvent(new CustomEvent('quran:profile-updated'));
+    } catch (e) { console.warn('Could not save profile', e); }
   }
 
   // The Quran text does not change, so anything opened once is kept for offline reading.
