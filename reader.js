@@ -337,7 +337,10 @@
   function tick() {
     if (!wantPlay || !timeline.length) return;
     const item = playingItem();
-    if (item.index !== current) { select(item.index, true); remember(0); setMediaSession(); updateNativePlayback(true); }
+    if (item.index !== current) {
+      select(item.index, true); remember(0); setMediaSession(); updateNativePlayback(true);
+      if(mode==='listen')document.dispatchEvent(new CustomEvent('quran:ayah-played',{detail:{surah,ayah:Number(verses[item.index]?.numberInSurah)||0}}));
+    }
     while (timeline.length > 1 && timeline[0] !== item && timeline[0].over < ctx.currentTime) timeline.shift();
     if (Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(positionIn(item)); }
     const last = timeline[timeline.length - 1];
@@ -362,7 +365,8 @@
     // Must happen during the tap, or phones keep the sound blocked.
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     ctx.resume();
-    wantPlay = true; select(index, true); updatePlayButton(); status('Preparing recitation…');
+    wantPlay = true; select(index, true);
+    updatePlayButton(); status('Preparing recitation…');
     const mine = run, key = surah + ':' + reciterId();
     try {
       if (tracksKey !== key) {
@@ -408,6 +412,7 @@
     setMediaSession();
     updateNativePlayback(true, true);
     monitor = setInterval(tick, 150);
+    if(mode==='listen')document.dispatchEvent(new CustomEvent('quran:ayah-played',{detail:{surah,ayah:Number(verses[index]?.numberInSurah)||0}}));
   }
   // Drop what is queued after the current verse, for example when repeat is switched.
   function requeue() {
