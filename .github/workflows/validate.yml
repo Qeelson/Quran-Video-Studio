@@ -29,6 +29,8 @@ jobs:
           node --check hisnul-muslim-data.js
           node --check azkar.js
           node --check azkar-studio.js
+          node --check dua-data.js
+          node --check dua.js
           node --check server/index.js
       - name: Check Android file list
         run: node check.js
