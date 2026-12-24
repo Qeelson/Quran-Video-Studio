@@ -37,7 +37,7 @@
   /* ---------- reader state ---------- */
   let surah = 0, verses = [], mode = 'read', current = 0, loading = 0;
   let loadedTextEdition = '', loadedReciterId = '';
-  let tracks = [], tracksKey = '', wantPlay = false, repeat = false, lastSaved = 0, pendingSeek = 0;
+  let tracks = [], tracksKey = '', wantPlay = false, repeatMode = 'off', lastSaved = 0, pendingSeek = 0;
 
   const reciterId = () => profile().reciter || readStudioReciter() || 'abu-bakr-shatri';
   function readStudioReciter() {
@@ -317,13 +317,13 @@
     const until=when+(data.end-offset);
     timeline.push({ index, source, when, offset, end:data.end, until, over:data.segment?until:when+(data.buffer.duration-offset) });
   }
-  const following = index => repeat ? index : index + 1;
+  const following = index => repeatMode === 'ayah' ? index : repeatMode === 'surah' && index + 1 >= verses.length ? 0 : index + 1;
   async function fill() {
     if (filling) return;
     filling = true;
     const mine = run;
     try {
-      while (mine === run && nextIndex < verses.length && (!timeline.length || timeline[timeline.length - 1].until - ctx.currentTime < AHEAD_SECONDS) && timeline.length < 30) {
+      while (mine === run && (repeatMode === 'surah' || nextIndex < verses.length) && (!timeline.length || timeline[timeline.length - 1].until - ctx.currentTime < AHEAD_SECONDS) && timeline.length < 30) {
         const index = nextIndex, data = await loadVerse(index);
         if (mine !== run || index !== nextIndex) break;
         schedule(index, data);
@@ -344,7 +344,7 @@
     while (timeline.length > 1 && timeline[0] !== item && timeline[0].over < ctx.currentTime) timeline.shift();
     if (Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(positionIn(item)); }
     const last = timeline[timeline.length - 1];
-    if (nextIndex >= verses.length && ctx.currentTime >= last.over) return finishSurah();
+    if (repeatMode !== 'surah' && nextIndex >= verses.length && ctx.currentTime >= last.over) return finishSurah();
     status(ctx.currentTime > last.over ? 'Loading the next verses…' : '');
     fill();
   }
@@ -385,7 +385,7 @@
         tracks = result.bismillah ? [result.bismillah, ...result.ayahs] : result.ayahs; tracksKey = key; buffers.clear();
       }
       const batch = [];
-      for (let i = current; batch.length < FIRST_BATCH && i < verses.length; i++) { batch.push(i); if (repeat) break; }
+      for (let i = current; batch.length < FIRST_BATCH && i < verses.length; i++) { batch.push(i); if (repeatMode === 'ayah') break; }
       let done = 0, cursor = 0;
       const worker = async () => {
         while (cursor < batch.length && mine === run) {
@@ -682,7 +682,7 @@
   $('#player-play').onclick = toggle;
   $('#player-prev').onclick = () => step(-1);
   $('#player-next').onclick = () => step(1);
-  $('#player-repeat').onclick = e => { repeat = !repeat; e.currentTarget.setAttribute('aria-pressed', String(repeat)); requeue(); };
+  $('#player-repeat').onclick = e => { repeatMode = repeatMode === 'ayah' ? 'off' : 'ayah'; e.currentTarget.setAttribute('aria-pressed', String(repeatMode === 'ayah')); e.currentTarget.setAttribute('aria-label', repeatMode === 'ayah' ? 'Repeat this ayah' : 'Repeat off'); requeue(); };\n  document.addEventListener('quran:repeat-mode', event => { const mode = event.detail?.mode; if (!['off','ayah','surah'].includes(mode)) return; repeatMode = mode; $('#player-repeat')?.setAttribute('aria-pressed', String(mode === 'ayah')); $('#player-repeat')?.setAttribute('aria-label', mode === 'ayah' ? 'Repeat this ayah' : mode === 'surah' ? 'Repeat this Surah' : 'Repeat off'); requeue(); });
   $('#listen-reciter').addEventListener('change', async e => {
     const selected = e.target.value, playing = wantPlay;
     save({ reciter: selected });
