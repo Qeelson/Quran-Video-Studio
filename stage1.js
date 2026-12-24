@@ -104,7 +104,7 @@
   function openCustom(view){
     document.querySelectorAll('.main > section[id$="-view"]').forEach(s=>s.classList.add('hidden'));
     $('#editor-view')?.classList.add('hidden');$('#settings-view')?.classList.add('hidden');
-    const target=view==='tasbih'?$('#s1-tasbih-view'):$('#explore-view');if(target)target.classList.remove('hidden');
+    const target=view==='tasbih'?$('#s1-tasbih-view'):view==='home'?$('#home-view'):$('#explore-view');if(target)target.classList.remove('hidden');
     document.body.dataset.view=view;const title=view==='explore'?'Explore':'Tasbih';$('#page-title').textContent=title;
     document.dispatchEvent(new CustomEvent('viewchange',{detail:view}));
   }
