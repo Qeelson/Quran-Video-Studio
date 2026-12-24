@@ -338,7 +338,7 @@ jobs:
               default_start = source.find("defaultConfig {")
               if default_start < 0:
                   raise SystemExit("Android defaultConfig block is missing.")
-              default_end = source.find("\\n    }", default_start)
+              default_end = source.find("\n    }", default_start)
               if default_end < 0:
                   raise SystemExit("Could not locate the end of Android defaultConfig.")
               additions = []
@@ -346,7 +346,7 @@ jobs:
                   additions.append(f"        versionCode {run_number}")
               if name_count != 1:
                   additions.append(f'        versionName "1.0.{run_number}"')
-              source = source[:default_end] + "\\n" + "\\n".join(additions) + source[default_end:]
+              source = source[:default_end] + "\n" + "\n".join(additions) + source[default_end:]
           path.write_text(source)
           print(f"Android version set to 1.0.{run_number} ({run_number}).")
           PY
