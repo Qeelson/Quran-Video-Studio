@@ -30,7 +30,8 @@ jobs:
           node --check azkar.js
           node --check azkar-studio.js
           node --check dua-data.js
-          node --check dua.js\n          node --check dua-studio.js
+          node --check dua.js
+          node --check dua-studio.js
           node --check server/index.js
       - name: Check Android file list
         run: node check.js
