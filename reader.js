@@ -38,6 +38,7 @@
   let surah = 0, verses = [], mode = 'read', current = 0, loading = 0;
   let loadedTextEdition = '', loadedReciterId = '';
   let tracks = [], tracksKey = '', wantPlay = false, repeatMode = 'off', lastSaved = 0, pendingSeek = 0;
+  let sleepTimer = null;
 
   const reciterId = () => profile().reciter || readStudioReciter() || 'abu-bakr-shatri';
   function readStudioReciter() {
@@ -278,6 +279,69 @@
   }
 
   function status(message) { $('#player-status').textContent = message || ''; }
+  function renderSleepTimer() {
+    const summary = $('#sleep-timer-summary');
+    if (!summary) return;
+    if (!sleepTimer) { summary.textContent = 'Off'; return; }
+    summary.textContent = sleepTimer.type === 'time'
+      ? 'Stops in ' + Math.ceil(sleepTimer.remainingMs / 60000) + ' min'
+      : sleepTimer.count + ' / ' + sleepTimer.targetAyahs + ' ayahs';
+  }
+  function clearSleepTimer() {
+    if (sleepTimer?.interval) clearInterval(sleepTimer.interval);
+    sleepTimer = null;
+    renderSleepTimer();
+  }
+  function pauseSleepTimer() {
+    if (!sleepTimer || sleepTimer.type !== 'time' || !sleepTimer.interval) return;
+    sleepTimer.remainingMs = Math.max(0, sleepTimer.remainingMs - (Date.now() - sleepTimer.startedAt));
+    clearInterval(sleepTimer.interval);
+    sleepTimer.interval = null;
+    renderSleepTimer();
+  }
+  function runSleepTimer() {
+    if (!sleepTimer || !wantPlay) return;
+    if (sleepTimer.type === 'ayah') return;
+    if (sleepTimer.interval) clearInterval(sleepTimer.interval);
+    sleepTimer.startedAt = Date.now();
+    sleepTimer.interval = setInterval(() => {
+      if (!sleepTimer) return;
+      const left = sleepTimer.remainingMs - (Date.now() - sleepTimer.startedAt);
+      if (left <= 0) {
+        clearSleepTimer();
+        stop();
+        status('Sleep timer finished.');
+      } else renderSleepTimer();
+    }, 500);
+  }
+  function startSleepTimer(type, amount) {
+    clearSleepTimer();
+    if (type === 'time') {
+      sleepTimer = { type, remainingMs: amount * 60000, startedAt: 0, interval: null };
+      if (wantPlay) runSleepTimer();
+    } else {
+      const currentAyah = Number(verses[current]?.numberInSurah) || 0;
+      sleepTimer = { type, targetAyahs: amount, count: currentAyah ? 1 : 0,
+        seen: new Set(currentAyah ? [surah + ':' + currentAyah] : []) };
+      renderSleepTimer();
+      if (sleepTimer.count >= amount) { clearSleepTimer(); stop(); }
+    }
+    renderSleepTimer();
+    $('#sleep-timer-dialog')?.close();
+    status(type === 'time' ? 'Sleep timer set.' : 'Ayah timer set.');
+  }
+  function recordSleepAyah(detail) {
+    if (!sleepTimer || sleepTimer.type !== 'ayah' || !detail) return;
+    const key = Number(detail.surah) + ':' + Number(detail.ayah);
+    if (!detail.ayah || sleepTimer.seen.has(key)) return;
+    sleepTimer.seen.add(key);
+    sleepTimer.count++;
+    if (sleepTimer.count >= sleepTimer.targetAyahs) {
+      clearSleepTimer();
+      stop();
+      status('Ayah count reached. Recitation stopped.');
+    } else renderSleepTimer();
+  }
   function updatePlayButton() {
     $('#player-play').textContent = wantPlay ? '❚❚' : '▶';
     $('#player-play').setAttribute('aria-label', wantPlay ? 'Pause' : 'Play');
@@ -288,7 +352,7 @@
     timeline.forEach(item => { try { item.source.stop(); } catch (e) {} });
     timeline = []; filling = false;
   }
-  function stop() { silence(); wantPlay = false; buffers.clear(); tracksKey = ''; status(''); updatePlayButton(); stopNativePlayback(); }
+  function stop() { pauseSleepTimer(); clearSleepTimer(); silence(); wantPlay = false; buffers.clear(); tracksKey = ''; status(''); updatePlayButton(); stopNativePlayback(); }
   function pause() {
     if (!wantPlay) return;
     const item = playingItem();
@@ -296,7 +360,7 @@
     // Still loading: drop it. Already playing: freeze the clock, keeping everything loaded.
     if (item) { ctx.suspend(); if (mode === 'listen') remember(positionIn(item)); }
     else silence();
-    status(''); updatePlayButton(); updateNativePlayback(false);
+    status(''); pauseSleepTimer(); updatePlayButton(); updateNativePlayback(false);
   }
   function playingItem() {
     if (!ctx) return null;
@@ -365,7 +429,7 @@
     // Must happen during the tap, or phones keep the sound blocked.
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     ctx.resume();
-    wantPlay = true; select(index, true);
+    wantPlay = true; runSleepTimer(); select(index, true);
     updatePlayButton(); status('Preparing recitation…');
     const mine = run, key = surah + ':' + reciterId();
     try {
@@ -437,7 +501,7 @@
     mode = 'listen'; applyReaderSettings();
     const item = playingItem();
     if (item && tracksKey === surah + ':' + reciterId() && item.index === current) {
-      wantPlay = true; ctx.resume(); updatePlayButton(); updateNativePlayback(true); clearInterval(monitor); monitor = setInterval(tick, 150);
+      wantPlay = true; ctx.resume(); runSleepTimer(); updatePlayButton(); updateNativePlayback(true); clearInterval(monitor); monitor = setInterval(tick, 150);
     } else play(current, pendingSeek);
   }
   function step(by) {
@@ -680,6 +744,22 @@
   $('#text-smaller').onclick = () => resize(-3);
   $('#text-larger').onclick = () => resize(3);
   $('#player-play').onclick = toggle;
+  $('#sleep-timer-open').onclick = () => $('#sleep-timer-dialog').showModal();
+  $('#sleep-timer-cancel').onclick = () => $('#sleep-timer-dialog').close();
+  $('#sleep-timer-off').onclick = () => { clearSleepTimer(); $('#sleep-timer-dialog').close(); status('Sleep timer turned off.'); };
+  document.querySelectorAll('[data-sleep-minutes]').forEach(button => button.addEventListener('click', () => startSleepTimer('time', Number(button.dataset.sleepMinutes))));
+  $('#sleep-timer-start-time').onclick = () => {
+    const minutes = Number($('#sleep-timer-custom-minutes').value);
+    if (!Number.isFinite(minutes) || minutes <= 0) { $('#sleep-timer-error').textContent = 'Enter a time greater than zero.'; return; }
+    startSleepTimer('time', minutes);
+  };
+  $('#sleep-timer-start-ayahs').onclick = () => {
+    const count = Number($('#sleep-timer-custom-ayahs').value);
+    if (!Number.isSafeInteger(count) || count <= 0) { $('#sleep-timer-error').textContent = 'Enter a whole ayah count greater than zero.'; return; }
+    startSleepTimer('ayah', count);
+  };
+  $('#sleep-timer-dialog').addEventListener('close', () => { $('#sleep-timer-error').textContent = ''; });
+  document.addEventListener('quran:ayah-played', event => recordSleepAyah(event.detail));
   $('#player-prev').onclick = () => step(-1);
   $('#player-next').onclick = () => step(1);
   $('#player-repeat').onclick = e => { repeatMode = repeatMode === 'ayah' ? 'off' : 'ayah'; e.currentTarget.setAttribute('aria-pressed', String(repeatMode === 'ayah')); e.currentTarget.setAttribute('aria-label', repeatMode === 'ayah' ? 'Repeat this ayah' : 'Repeat off'); requeue(); };
