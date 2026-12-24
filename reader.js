@@ -494,16 +494,21 @@
   function studioSession() {
     try { return JSON.parse(localStorage.getItem('quranStudioSession') || 'null'); } catch (e) { return null; }
   }
+  // How far through the Surah the person stopped.
+  function progress(place) {
+    const total = place && info(place.surah)?.numberOfAyahs;
+    return total ? '<span class="continue-progress" aria-hidden="true"><u style="width:' + Math.min(100, Math.round(100 * place.ayah / total)) + '%"></u></span>' : '';
+  }
   function continueCards() {
     const p = profile(), studio = studioSession(), cards = [];
     if (p.read) cards.push({ go: 'read', icon: 'quran', title: 'Continue reading', text: nameOf(p.read.surah) + ' · ' + label(p.read.ayah), at: p.read.at });
     if (p.listen) cards.push({ go: 'listen', icon: 'listen', title: 'Continue listening', text: nameOf(p.listen.surah) + ' · ' + label(p.listen.ayah), at: p.listen.at });
     if (studio) cards.push({ go: 'studio', icon: 'studio', title: 'Continue your video', text: nameOf(studio.surah) + ' · from verse ' + studio.start + (Number(studio.end) ? ' to ' + studio.end : ''), at: studio.at });
-    return cards.sort((a, b) => b.at - a.at).map(c => '<button type="button" class="continue-card" data-continue="' + c.go + '"><svg><use href="#i-' + c.icon + '"/></svg><span><b>' + c.title + '</b><small>' + esc(c.text) + '</small></span><i>→</i></button>').join('');
+    return cards.sort((a, b) => b.at - a.at).map(c => '<button type="button" class="continue-card" data-continue="' + c.go + '"><svg><use href="#i-' + c.icon + '"/></svg><span><b>' + c.title + '</b><small>' + esc(c.text) + '</small></span><i>→</i>' + progress(c.go === 'studio' ? null : p[c.go]) + '</button>').join('');
   }
   function renderCards() {
     const cards = continueCards();
-    $('#home-continue').innerHTML = cards || '<p class="reader-note">Start reading or listening, and your place will be kept here.</p>';
+    $('#home-continue').innerHTML = cards || '<div class="empty-continue"><b>Begin with Al-Fatihah</b><p>Your place is kept here as you read and listen.</p><button type="button" class="secondary" data-surah="1">Start reading</button></div>';
     $('#profile-continue').innerHTML = cards || '<p class="reader-note">Nothing yet.</p>';
   }
   function renderProfile() {

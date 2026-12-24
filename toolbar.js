@@ -1,8 +1,9 @@
 /* The bottom bar shows what the current screen needs, instead of the same menu everywhere. */
 (() => {
   const $ = s => document.querySelector(s);
-  const COLOURS = [['cream', 'Cream', '#fbf5e4'], ['white', 'White', '#ffffff'], ['green', 'Green', '#e8f3e6'], ['sepia', 'Sepia', '#f1e2c4'], ['night', 'Night', '#0c1310']];
-  const COLOUR_KEY = 'quranStudioPageColour';
+  const COLOURS = [['auto', 'Auto', 'linear-gradient(90deg,#fbf5e4 50%,#0c1310 50%)'], ['cream', 'Cream', '#fbf5e4'], ['white', 'White', '#ffffff'], ['green', 'Green', '#e8f3e6'], ['sepia', 'Sepia', '#f1e2c4'], ['night', 'Night', '#0c1310']];
+  const COLOUR_KEY = 'quranStudioPageColour2';
+  let choice = 'auto';
   const profile = () => { try { return JSON.parse(localStorage.getItem('quranStudioProfile') || '{}'); } catch (e) { return {}; } };
 
   const bar = document.createElement('nav');
@@ -13,11 +14,13 @@
   document.body.append(panel, bar);
 
   function setColour(id) {
-    if (!COLOURS.some(c => c[0] === id)) id = 'cream';
-    document.body.dataset.page = id;
-    panel.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.colour === id)));
-    try { localStorage.setItem(COLOUR_KEY, id); } catch (e) {}
+    choice = COLOURS.some(c => c[0] === id) ? id : 'auto';
+    // Auto: a cream page by day, a night page after dark.
+    document.body.dataset.page = choice !== 'auto' ? choice : document.documentElement.dataset.theme === 'dark' ? 'night' : 'cream';
+    panel.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.colour === choice)));
+    try { localStorage.setItem(COLOUR_KEY, choice); } catch (e) {}
   }
+  document.addEventListener('themechange', () => setColour(choice));
 
   // Reuse the app's own buttons and links, so each action behaves as it does elsewhere.
   const press = selector => () => $(selector)?.click();
@@ -103,8 +106,11 @@
   watch.observe($('#reader-view'), { attributes: true, attributeFilter: ['data-reading-layout'] });
   watch.observe($('#listen-surah-panel'), { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('viewchange', () => setTimeout(draw, 0));
-  let saved = 'cream';
-  try { saved = localStorage.getItem(COLOUR_KEY) || 'cream'; } catch (e) {}
+  let saved = 'auto';
+  try {
+    const earlier = localStorage.getItem('quranStudioPageColour');
+    saved = localStorage.getItem(COLOUR_KEY) || (earlier && earlier !== 'cream' ? earlier : 'auto');
+  } catch (e) {}
   setColour(saved);
   draw();
 })();
