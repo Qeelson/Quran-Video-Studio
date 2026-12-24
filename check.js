@@ -21,7 +21,7 @@ const cached = [...coreMatch[1].matchAll(/['"]\.\/([^'"]+)['"]/g)].map(match => 
 const missingCache = cached.filter(file => !fs.existsSync(file));
 if (missingCache.length) throw new Error('Missing service-worker cache assets: ' + missingCache.join(', '));
 if (!copied.has('sw.js')) throw new Error('Service worker is missing from the Android build.');
-const scriptOrder = ['local-store.js', 'local-renderer.js', 'azkar-data.js', 'hisnul-muslim-data.js', 'azkar-studio.js', 'dua-data.js', 'dua-studio.js'];
+const scriptOrder = ['local-store.js', 'local-renderer.js', 'azkar-data.js', 'hisnul-muslim-data.js', 'azkar-studio.js', 'dua-data.js', 'dua.js', 'dua-studio.js'];
 const positions = scriptOrder.map(file => html.indexOf('<script src="./' + file + '"'));
 if (positions.some(position => position < 0) || positions.some((position, index) => index > 0 && position <= positions[index - 1])) {
   throw new Error('Shared renderer and Dua data must load before Dua Studio.');
@@ -44,6 +44,18 @@ if (!renderer.includes('async renderSlides') || !renderer.includes('previewSlide
 }
 if (!store.includes('quranstorechange') || !appJs.includes("window.addEventListener('quranstorechange'")) {
   throw new Error('My Projects is not notified when locally saved videos change.');
+}
+if (!appJs.includes("id='generated-video-library'") && !html.includes('id="generated-video-library"')) {
+  throw new Error('My Projects video library container is missing.');
+}
+if (!appJs.includes("records.filter(x=>x.kind==='export'") ||
+    !duaStudio.includes("kind:'export'") || !azkarStudio.includes("kind:'export'")) {
+  throw new Error('Quran, Dua and Azkar exports are not all stored in the My Projects library.');
+}
+if (!renderer.includes('const stream=canvas.captureStream(30)') ||
+    !renderer.includes('stream.getTracks().forEach') ||
+    duaStudio.includes('new MediaRecorder') || azkarStudio.includes('new MediaRecorder')) {
+  throw new Error('Shared recording stream scope or creator engine integration is invalid.');
 }
 if (!appJs.includes("quran-studio-timings-v2-'+surahSelect.value+'-'+(reciterSelect.value||'unselected')") ||
     !appJs.includes('loadVerseTimingOverrides()') || !renderer.includes('visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration')) {
