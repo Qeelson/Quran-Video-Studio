@@ -232,7 +232,9 @@
       return {
         number:Number(row.ayah),numberInSurah:Number(row.ayah),
         arabic:String(row.text||''),english:english||(Number(row.ayah)===0?BISMILLAH.english:''),
-        textEdition,juz:null,page:null
+        textEdition,
+        juz:textEdition==='hafs'?(translations.get(refs[0]?.surah)?.find(item=>Number(item.numberInSurah)===refs[0]?.ayah)?.juz??null):null,
+        page:textEdition==='hafs'?(translations.get(refs[0]?.surah)?.find(item=>Number(item.numberInSurah)===refs[0]?.ayah)?.page??null):null
       };
     });
   }

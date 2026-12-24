@@ -432,13 +432,18 @@ body[data-text-edition="bazzi"]{--quran-riwayah-font:"Quran bazzi"}
 .reading-layout-switch{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .reading-layout-switch button{border:0;background:transparent;color:var(--muted);padding:9px 12px;border-radius:7px;font:inherit;font-weight:600;cursor:pointer}
 .reading-layout-switch button[aria-pressed="true"]{background:#344638;color:#f1dfb8}
-#reader-view[data-reading-layout="mushaf"] #verses{max-width:920px;margin:22px auto;padding:clamp(16px,4vw,42px);background:#f6f0df;color:#242017;border:1px solid #d5c9a9;border-radius:8px;box-shadow:0 8px 30px #0002}
-#reader-view[data-reading-layout="mushaf"] #verses .verse{padding:8px 0;margin:0;border:0;border-bottom:1px solid #d9cfb9;background:transparent;text-align:justify}
-#reader-view[data-reading-layout="mushaf"] #verses .verse:last-of-type{border-bottom:0}
-#reader-view[data-reading-layout="mushaf"] #verses .verse-arabic{margin:0;color:#211d16;font-size:calc(var(--reading-size,30px) * 1.22);line-height:2.05;text-align:justify}
-#reader-view[data-reading-layout="mushaf"] #verses .verse-english,
-#reader-view[data-reading-layout="mushaf"] #verses .verse-tools{display:none}
-#reader-view[data-reading-layout="mushaf"] #verses .bismillah .verse-arabic{text-align:center;font-size:calc(var(--reading-size,30px) * 1.35)}
-.mushaf-ayah-marker{display:inline-block;color:#866b36;font-size:.72em;white-space:nowrap;margin-inline:.12em}
+#reader-view[data-reading-layout="mushaf"] #verses{max-width:720px;margin:18px auto}
+#reader-view[data-reading-layout="mushaf"] #verses .mushaf-page{background:#fbf5e4;color:#1f1a10;padding:7px;margin:0 0 18px;border:2px solid #2f6b4f;border-radius:6px;box-shadow:0 8px 28px #0005}
+#reader-view[data-reading-layout="mushaf"] #verses .mushaf-frame{border:3px double #b58b45;border-radius:3px;padding:10px clamp(9px,3vw,30px) 12px}
+#reader-view[data-reading-layout="mushaf"] #verses .mushaf-head{display:flex;justify-content:space-between;gap:10px;font:15px "Amiri",serif;color:#6d5524;border-bottom:1px solid #cdb87f;padding-bottom:4px;margin-bottom:10px}
+#reader-view[data-reading-layout="mushaf"] #verses .mushaf-surah{margin:6px 0 10px;padding:4px 10px;text-align:center;font:700 24px/1.8 "Amiri",serif;color:#1f4a36;background:#efe3bd;border:2px solid #b58b45;border-radius:999px;box-shadow:inset 0 0 0 3px #fbf5e4,inset 0 0 0 4px #2f6b4f}
+#reader-view[data-reading-layout="mushaf"] #verses .verse{padding:0;margin:0;border:0;border-radius:4px;background:none;box-shadow:none;scroll-margin:130px 0 150px}
+#reader-view[data-reading-layout="mushaf"] #verses .verse-arabic{font-size:var(--reading-size,30px);margin:0;color:inherit}
+#reader-view[data-reading-layout="mushaf"] #verses .bismillah .verse-arabic{text-align:center;line-height:2;margin:2px 0 6px;font-size:calc(var(--reading-size,30px) / 30 * clamp(22px,5.8vw,32px))}
+#reader-view[data-reading-layout="mushaf"] #verses .mushaf-text{margin:0;text-align:justify;text-align-last:center;line-height:2.15;font-size:calc(var(--reading-size,30px) / 30 * clamp(20px,5.3vw,30px));font-family:var(--quran-riwayah-font,"Quran hafs"),"Amiri",serif}
+#reader-view[data-reading-layout="mushaf"] #verses .mushaf-text .verse-arabic{font:inherit;line-height:inherit}
+#reader-view[data-reading-layout="mushaf"] #verses .ayah-end{display:inline-grid;place-items:center;vertical-align:middle;min-width:1.2em;height:1.2em;font:700 .62em/1 "Amiri",serif;color:#1f4a36;border:2px solid #b58b45;border-radius:50%;box-shadow:0 0 0 2px #fbf5e4,0 0 0 3px #2f6b4f;background:#f6ebc8;margin:0 .25em}
+#reader-view[data-reading-layout="mushaf"] #verses .mushaf-foot{text-align:center;font:700 16px "Amiri",serif;color:#6d5524;border-top:1px solid #cdb87f;margin-top:10px;padding-top:4px}
+#reader-view[data-mode="listen"][data-reading-layout="mushaf"] #verses .verse.active{background:#ecd99a;box-shadow:none}
 #reader-view[data-reading-layout="translation"] #verses .verse-english{display:block}
 @media(max-width:640px){.reader-options{flex-wrap:wrap}.reading-layout-switch{width:100%;order:-1}.reading-layout-switch button{flex:1}}

@@ -64,7 +64,7 @@
       $('#verses').innerHTML = '<p class="reader-note">Loading the selected riwayah text…</p>';
       try {
         await surahs();
-        const list = await cached('surah-' + selectedTextEdition + '-' + number, () => QuranData.verses(number, reciterId()));
+        const list = await cached('surah-pages-' + selectedTextEdition + '-' + number, () => QuranData.verses(number, reciterId()));
         if (token !== loading) return;
         surah = number; loadedTextEdition = selectedTextEdition; loadedReciterId = reciterId(); verses = QuranData.splitBismillah(list, number);
         // The Bismillah stands on its own as "verse 0".
@@ -110,6 +110,32 @@
     remember();
   }
 
+  // Verses run on as they do in a printed Mushaf, split at the Madani page breaks when they are known.
+  const arabicNumber = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+  function mushafPages() {
+    const pages = [];
+    verses.forEach((v, i) => {
+      const page = v.numberInSurah ? v.page || 0 : verses[i + 1]?.page || 0;
+      let sheet = pages[pages.length - 1];
+      if (!sheet || sheet.page !== page) pages.push(sheet = { page, juz: v.juz || verses[i + 1]?.juz, items: [] });
+      sheet.items.push({ v, i });
+    });
+    const name = esc(info(surah)?.name || '');
+    return pages.map((sheet, n) => {
+      let title = '', text = '';
+      sheet.items.forEach(({ v, i }) => {
+        if (!v.numberInSurah) title += '<div class="verse bismillah" data-index="' + i + '"><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p></div>';
+        else text += '<span class="verse" data-index="' + i + '"><span class="verse-arabic">' + esc(v.arabic) + '</span>\u00a0<span class="ayah-end" aria-label="Ayah ' + v.numberInSurah + '">' + arabicNumber(v.numberInSurah) + '</span></span> ';
+      });
+      return '<section class="mushaf-page" dir="rtl" lang="ar"><div class="mushaf-frame">' +
+        '<header class="mushaf-head"><span>' + name + '</span><span>' + (sheet.juz ? 'الجزء ' + arabicNumber(sheet.juz) : '') + '</span></header>' +
+        (n === 0 ? '<h3 class="mushaf-surah">' + name + '</h3>' : '') + title +
+        '<p class="mushaf-text">' + text + '</p>' +
+        (sheet.page ? '<footer class="mushaf-foot">' + arabicNumber(sheet.page) + '</footer>' : '') +
+        '</div></section>';
+    }).join('');
+  }
+
   function renderVerses() {
     if (loadedTextEdition.startsWith('unsupported:')) {
       $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
@@ -125,16 +151,18 @@
     const prefs = profile(), readingLayout = prefs.readingLayout === 'mushaf' || (!prefs.readingLayout && prefs.translation === false) ? 'mushaf' : 'translation';
     $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
     $('#surah-jump').value = surah;
-    $('#verses').innerHTML = verses.map((v, i) => {
+    const nextButton = surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '';
+    if (readingLayout === 'mushaf') $('#verses').innerHTML = mushafPages() + nextButton;
+    else $('#verses').innerHTML = verses.map((v, i) => {
       if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button>') + '</div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p>' + (readingLayout === 'translation' ? '<p class="verse-english">' + esc(v.english) + '</p>' : '') + '</article>';
       const marked = marks.some(m => m.surah === surah && m.ayah === v.numberInSurah && (m.textEdition || 'hafs') === currentTextEdition);
       return '<article class="verse" data-index="' + i + '">' +
-        (readingLayout === 'translation' ? '<div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span>' +
+        '<div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span>' +
         '<button type="button" data-act="play" aria-label="Play from verse ' + v.numberInSurah + '">▶</button>' +
-        '<button type="button" data-act="mark" aria-pressed="' + marked + '" aria-label="Bookmark verse ' + v.numberInSurah + '">' + (marked ? '★' : '☆') + '</button></div>' : '') +
-        '<p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + (readingLayout === 'mushaf' ? ' <span class="mushaf-ayah-marker" aria-label="Ayah ' + v.numberInSurah + '">۝' + v.numberInSurah + '</span>' : '') + '</p>' +
-        (readingLayout === 'translation' ? '<p class="verse-english">' + esc(v.english) + '</p>' : '') + '</article>';
-    }).join('') + (surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '');
+        '<button type="button" data-act="mark" aria-pressed="' + marked + '" aria-label="Bookmark verse ' + v.numberInSurah + '">' + (marked ? '★' : '☆') + '</button></div>' +
+        '<p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p>' +
+        '<p class="verse-english">' + esc(v.english) + '</p></article>';
+    }).join('') + nextButton;
     $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1));
   }
 
