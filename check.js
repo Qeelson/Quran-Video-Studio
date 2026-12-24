@@ -83,4 +83,7 @@ if (!workflow.includes('ANDROID_KEYSTORE_BASE64') || !workflow.includes('assembl
     !workflow.includes('versionCode') || !workflow.includes('versionName')) {
   throw new Error('Android release signing or monotonically increasing version configuration is missing.');
 }
-console.log('Static assets, Android bundle, shared creator preview/export, local projects, reciter timing, per-item audio, repeats and Android release configuration passed.');
+if (!html.includes('stage1.css') || !html.includes('stage1.js') || !workflow.includes('stage1.js') || !sw.includes('./stage1.js') || !sw.includes('./stage1.css')) throw new Error('Stage 1 assets are not wired into web, Android and offline builds.');
+const stage1 = fs.readFileSync('stage1.js', 'utf8');
+for (const feature of ['DAILY AYAH','data-s1-tab="juz"','data-s1-tab="saved"','STREAK_KEY','TASBIH_KEY','Sleep timer','Explore']) if (!stage1.includes(feature)) throw new Error('Stage 1 feature is missing: ' + feature);
+console.log('Static assets, Android bundle, shared creator preview/export, local projects, reciter timing, per-item audio, repeats, Android release configuration and Stage 1 experience passed.');
