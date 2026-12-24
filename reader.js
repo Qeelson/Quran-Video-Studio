@@ -366,7 +366,6 @@
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     ctx.resume();
     wantPlay = true; select(index, true);
-    if(mode==='listen')document.dispatchEvent(new CustomEvent('quran:ayah-played',{detail:{surah,ayah:Number(verses[index]?.numberInSurah)||0}}));
     updatePlayButton(); status('Preparing recitation…');
     const mine = run, key = surah + ':' + reciterId();
     try {
@@ -413,6 +412,7 @@
     setMediaSession();
     updateNativePlayback(true, true);
     monitor = setInterval(tick, 150);
+    if(mode==='listen')document.dispatchEvent(new CustomEvent('quran:ayah-played',{detail:{surah,ayah:Number(verses[index]?.numberInSurah)||0}}));
   }
   // Drop what is queued after the current verse, for example when repeat is switched.
   function requeue() {
