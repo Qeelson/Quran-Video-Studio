@@ -43,10 +43,30 @@
   function markReadingDay(){
     const date=today();let data={};try{data=JSON.parse(localStorage.getItem(STREAK_KEY)||'{}')}catch(e){}
     if(data.last===date)return;
-    const yesterday=new Date(Date.now()-86400000).toLocaleDateString('en-CA');
+    const previous=new Date();previous.setDate(previous.getDate()-1);
+    const yesterday=previous.toLocaleDateString('en-CA');
     data.count=data.last===yesterday?Number(data.count||0)+1:1;data.last=date;
     try{localStorage.setItem(STREAK_KEY,JSON.stringify(data))}catch(e){}
     renderStreak();
+  }
+  let readingClock=null,readingElapsed=0,readingStartedAt=0;
+  function stopReadingClock(){
+    if(readingClock){clearInterval(readingClock);readingClock=null}
+    if(readingStartedAt){readingElapsed+=Date.now()-readingStartedAt;readingStartedAt=0}
+  }
+  function runReadingClock(){
+    if(readingClock)return;
+    readingStartedAt=Date.now();
+    readingClock=setInterval(()=>{
+      if(document.visibilityState==='hidden'){stopReadingClock();return}
+      if(readingStartedAt&&Date.now()-readingStartedAt+readingElapsed>=60000){
+        stopReadingClock();markReadingDay();
+      }
+    },1000);
+  }
+  function startReadingClock(){
+    stopReadingClock();readingElapsed=0;
+    if(document.body.dataset.view==='reader'&&document.visibilityState!=='hidden')runReadingClock();
   }
   let dailyVerse=null;
   async function loadDailyAyah(){
@@ -57,7 +77,9 @@
       let offset=Math.floor(new Date().setHours(0,0,0,0)/86400000)%total,chosen=null;
       for(const s of catalog){const count=Number(s.numberOfAyahs||0);if(offset<count){chosen={surah:Number(s.number),ayah:offset+1};break}offset-=count}
       if(!chosen)chosen={surah:1,ayah:1};
-      const p=profile(),reciter=p.reciter||'abu-bakr-shatri';
+      const p=profile();
+      let reciter=p.reciter||'abu-bakr-shatri';
+      if(!QuranData.textEditionForReciter(reciter))reciter='abu-bakr-shatri';
       const list=await QuranData.verses(chosen.surah,reciter);
       const verse=list.find(v=>Number(v.numberInSurah)===chosen.ayah);
       if(!verse)throw new Error('Daily ayah unavailable');
@@ -95,11 +117,23 @@
     const section=document.createElement('section');section.id='explore-view';section.className='hidden';section.innerHTML='<div class="intro"><div><span class="eyebrow">NOOR QURAN</span><h2>Explore</h2><p>Your Quran tools, listening and creative space.</p></div></div><div class="s1-explore-grid"><button data-go="quran"><b>📖 Read Quran</b><small>Surahs, Juz and saved ayahs</small></button><button data-go="listen"><b>♫ Listen</b><small>Choose a reciter and Surah</small></button><button data-go="reciters"><b>Reciter library</b><small>Explore available recitations</small></button><button data-go="azkar"><b>📿 Azkar</b><small>Daily remembrance</small></button><button data-go="dua"><b>🤲 Dua</b><small>Browse supplications</small></button><button data-go="studio"><b>✧ Video Studio</b><small>Create Quran, Dua and Azkar videos</small></button><button data-go="projects"><b>My Projects</b><small>Open your saved videos</small></button><button data-s1-open="tasbih"><b>Tasbih</b><small>Count your dhikr</small></button></div>';
     const footer=$('.main footer');if(footer)footer.before(section);else $('.main').append(section);
   }
-  let sleepTimer=null;
+  let sleepTimer=null,sleepDeadline=0,sleepSelect=null;
+  function checkSleepDeadline(){
+    if(!sleepDeadline||Date.now()<sleepDeadline)return;
+    clearTimeout(sleepTimer);sleepTimer=null;sleepDeadline=0;
+    if($('#player-play')?.getAttribute('aria-label')==='Pause')$('#player-play').click();
+    if(sleepSelect)sleepSelect.value='0';
+  }
+  function scheduleSleepCheck(){
+    clearTimeout(sleepTimer);if(!sleepDeadline)return;
+    sleepTimer=setTimeout(checkSleepDeadline,Math.max(50,sleepDeadline-Date.now()));
+  }
   function addSleepTimer(){
     const bar=$('.reader-options');if(!bar||$('#s1-sleep-timer'))return;
     const wrap=document.createElement('label');wrap.id='s1-sleep-timer';wrap.className='s1-sleep';wrap.innerHTML='Sleep <select aria-label="Sleep timer"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select>';
-    bar.append(wrap);wrap.querySelector('select').addEventListener('change',e=>{clearTimeout(sleepTimer);const mins=Number(e.target.value);if(mins){sleepTimer=setTimeout(()=>{if($('#player-play')?.getAttribute('aria-label')==='Pause')$('#player-play').click();e.target.value='0';},mins*60000)}});
+    bar.append(wrap);sleepSelect=wrap.querySelector('select');
+    sleepSelect.addEventListener('change',e=>{const mins=Number(e.target.value);sleepDeadline=mins?Date.now()+mins*60000:0;scheduleSleepCheck()});
+    document.addEventListener('visibilitychange',checkSleepDeadline);
   }
   function openCustom(view){
     document.querySelectorAll('.main > section[id$="-view"]').forEach(s=>s.classList.add('hidden'));
@@ -112,9 +146,24 @@
     const open=e.target.closest('[data-s1-open]');if(open){openCustom(open.dataset.s1Open);return}
     if(e.target.closest('[data-s1-back]')){openCustom('home');return}
   });
-  document.addEventListener('quran:opened',e=>{if(!playDailyAfterOpen)return;playDailyAfterOpen=false;const modeButton=$('#reader-view [data-mode=listen]');modeButton?.click();setTimeout(()=>$('#player-play')?.click(),0)});
-  document.addEventListener('viewchange',e=>{if(e.detail==='reader')markReadingDay();if(e.detail==='home'){renderStreak();loadDailyAyah()}if(e.detail==='quran'&&$('#s1-quran-tabs [data-s1-tab=\"saved\"][aria-pressed=\"true\"]'))setQuranTab('saved')});
-  document.addEventListener('click',e=>{if(e.target.closest('[data-surah]')&&document.body.dataset.view==='reader')markReadingDay()});
+  document.addEventListener('quran:opened',e=>{
+    if(e.detail?.mode==='read')startReadingClock();
+    if(!playDailyAfterOpen)return;
+    playDailyAfterOpen=false;const modeButton=$('#reader-view [data-mode=listen]');modeButton?.click();setTimeout(()=>$('#player-play')?.click(),0);
+  });
+  document.addEventListener('viewchange',e=>{
+    if(e.detail!=='reader')stopReadingClock();
+    if(e.detail==='home'){renderStreak();loadDailyAyah()}
+    if(e.detail==='quran'&&$('#s1-quran-tabs [data-s1-tab="saved"][aria-pressed="true"]'))setQuranTab('saved');
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='hidden')stopReadingClock();
+    else if(document.body.dataset.view==='reader'&&readingElapsed<60000&&readingStartedAt===0)runReadingClock();
+  });
+  document.addEventListener('quran:profile-updated',()=>{
+    if(document.body.dataset.view==='quran'&&$('#s1-quran-tabs [data-s1-tab="saved"][aria-pressed="true"]'))setQuranTab('saved');
+    if(dailyVerse){const p=profile(),saved=(p.bookmarks||[]).some(m=>Number(m.surah)===dailyVerse.surah&&Number(m.ayah)===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition);$('#s1-daily-bookmark').textContent=saved?'★ Saved':'☆ Save ayah'}
+  });
   function init(){addHome();addQuranTabs();addTasbih();addExplore();setupDailyActions();addSleepTimer();renderStreak();loadDailyAyah();}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
   window.addEventListener('storage',e=>{if(e.key===PROFILE_KEY&&$('#s1-quran-tabs')&&document.body.dataset.view==='quran'&&$('#s1-quran-tabs [data-s1-tab="saved"][aria-pressed="true"]'))setQuranTab('saved')});
