@@ -9,18 +9,20 @@
   const write=data=>{try{localStorage.setItem(KEY,JSON.stringify(data));document.dispatchEvent(new CustomEvent('quran:stage2-updated'))}catch(e){console.warn('Stage 2 progress could not be saved',e)}};
   const dateKey=(date=new Date())=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
   const today=()=>dateKey();
-  const edition=()=>{try{const p=JSON.parse(localStorage.getItem('quranStudioProfile')||'{}');return p.reciter||'hafs'}catch(e){return 'hafs'}};
+  const edition=()=>{try{const p=JSON.parse(localStorage.getItem('quranStudioProfile')||'{}');return window.QuranData?.textEditionForReciter(p.reciter||'abu-bakr-shatri')||p.reciter||'hafs'}catch(e){return 'hafs'}};
   const key=(s,a,e=edition())=>e+':'+Number(s)+':'+Number(a);
   const currentAyah=()=>{
-    const active=$('#verses .verse.active')||$('#verses .verse[data-index]');
-    if(!active)return null;
-    const index=Number(active.dataset.index||0);
-    const article=$('#verses .verse.active')||$('#verses .verse[data-index="'+index+'"]');
-    const title=$('#player-title')?.textContent||'';
+    const all=[...document.querySelectorAll('#verses .verse[data-index]')];
+    if(!all.length)return null;
+    let active=document.querySelector('#verses .verse.active')||all[0];
+    const readNumber=node=>Number(node?.querySelector('.verse-number')?.textContent||node?.querySelector('.ayah-end')?.getAttribute('aria-label')?.match(/\\d+/)?.[0]||0);
+    let ayah=readNumber(active),arabic=active?.querySelector('.verse-arabic')?.textContent?.trim()||'';
+    if(!ayah){
+      const index=Number(active?.dataset.index||0);
+      const next=all.find(node=>Number(node.dataset.index)>index&&readNumber(node)>0);
+      if(next){active=next;ayah=readNumber(next);arabic=next.querySelector('.verse-arabic')?.textContent?.trim()||''}
+    }
     const surah=Number($('#surah-jump')?.value||0);
-    let ayah=Number(article?.querySelector('.verse-number')?.textContent||article?.querySelector('.ayah-end')?.getAttribute('aria-label')?.match(/\d+/)?.[0]||title.match(/(?:Verse|Ayah)\s+(\d+)/i)?.[1]||0);
-    if(!ayah){const all=[...document.querySelectorAll('#verses .verse')];const i=all.indexOf(article);if(i>=0)ayah=Number(article.dataset.index||i)}
-    const arabic=article?.querySelector('.verse-arabic')?.textContent?.trim()||'';
     if(!surah||!ayah||!arabic)return null;
     return {surah,ayah,arabic,textEdition:edition()};
   };
