@@ -84,6 +84,9 @@ if (!workflow.includes('ANDROID_KEYSTORE_BASE64') || !workflow.includes('assembl
   throw new Error('Android release signing or monotonically increasing version configuration is missing.');
 }
 if (!html.includes('stage1.css') || !html.includes('stage1.js') || !workflow.includes('stage1.js') || !sw.includes('./stage1.js') || !sw.includes('./stage1.css')) throw new Error('Stage 1 assets are not wired into web, Android and offline builds.');
+if (!html.includes('stage2.css') || !html.includes('stage2.js') || !workflow.includes('stage2.js') || !workflow.includes('stage2.css') || !sw.includes('./stage2.js') || !sw.includes('./stage2.css')) throw new Error('Stage 2 assets are not wired into web, Android and offline builds.');
+const stage2 = fs.readFileSync('stage2.js', 'utf8');
+for (const feature of ['MEMORISATION MODE','SPACED REVISION','s2-plan-days','s2-pages-read','dueAt','quran:opened']) if (!stage2.toLowerCase().includes(feature.toLowerCase())) throw new Error('Stage 2 feature is missing: ' + feature);
 const stage1 = fs.readFileSync('stage1.js', 'utf8');
 for (const feature of ['DAILY AYAH','data-s1-tab="juz"','data-s1-tab="saved"','STREAK_KEY','TASBIH_KEY','Sleep timer','Explore','60000','quran:profile-updated','sleepDeadline','textEditionForReciter']) if (!stage1.includes(feature)) throw new Error('Stage 1 feature is missing: ' + feature);
 if (stage1.includes("if(e.detail==='reader')markReadingDay()") || stage1.includes("dataset.view==='reader')markReadingDay()")) throw new Error('Reading streak must not be awarded just for opening the reader.');

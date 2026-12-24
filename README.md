@@ -30,7 +30,7 @@ Quran Studio is a device-first Quran reading and video creation app. The static 
 - GitHub Pages cannot run the optional Node.js/FFmpeg server. The local browser renderer does not require that server.
 - Reciter audio and background media must only be used in public exports when their usage terms permit it.
 
-## Android APK
+## Hifz and reading plans (Stage 2)\n\n- Memorise selected ayahs from the Quran reader with a hide-words practice view and reveal control.\n- Mark ayahs as memorised or needing another review.\n- Review reminders use spaced intervals of 1, 3, 7, 14 and 30 days.\n- Start a 30-, 60- or 90-day Khatmah plan and log daily pages against the 604-page Madinah Mushaf reference.\n- Hifz records and reading-plan progress are stored locally on the device.\n\n## Android APK
 
 The Android workflow creates a debug APK until all permanent signing secrets are configured. To enable repeatable signed release APKs:
 
