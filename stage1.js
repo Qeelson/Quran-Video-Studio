@@ -6,7 +6,8 @@
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const profile=()=>{try{return JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}')}catch(e){return {}}};
   const saveProfile=patch=>{try{localStorage.setItem(PROFILE_KEY,JSON.stringify({...profile(),...patch}))}catch(e){}};
-  const today=()=>new Date().toLocaleDateString('en-CA');
+  const dateKey=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  const today=()=>dateKey();
   const JUZ=[
     [1,1,1],[2,2,142],[3,2,253],[4,3,93],[5,4,24],[6,4,148],[7,5,82],[8,6,111],[9,7,88],[10,8,41],
     [11,9,93],[12,11,6],[13,12,53],[14,15,1],[15,17,1],[16,18,75],[17,21,1],[18,23,1],[19,25,21],[20,27,56],
@@ -44,7 +45,7 @@
     const date=today();let data={};try{data=JSON.parse(localStorage.getItem(STREAK_KEY)||'{}')}catch(e){}
     if(data.last===date)return;
     const previous=new Date();previous.setDate(previous.getDate()-1);
-    const yesterday=previous.toLocaleDateString('en-CA');
+    const yesterday=dateKey(previous);
     data.count=data.last===yesterday?Number(data.count||0)+1:1;data.last=date;
     try{localStorage.setItem(STREAK_KEY,JSON.stringify(data))}catch(e){}
     renderStreak();
@@ -159,6 +160,11 @@
   document.addEventListener('visibilitychange',()=>{
     if(document.visibilityState==='hidden')stopReadingClock();
     else if(document.body.dataset.view==='reader'&&readingElapsed<60000&&readingStartedAt===0)runReadingClock();
+  });
+  document.addEventListener('click',e=>{
+    const mode=e.target.closest('#reader-view [data-mode]')?.dataset.mode;
+    if(mode==='listen')stopReadingClock();
+    else if(mode==='read'&&document.body.dataset.view==='reader'){readingElapsed=0;startReadingClock()}
   });
   document.addEventListener('quran:profile-updated',()=>{
     if(document.body.dataset.view==='quran'&&$('#s1-quran-tabs [data-s1-tab="saved"][aria-pressed="true"]'))setQuranTab('saved');
