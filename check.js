@@ -61,4 +61,9 @@ if (html.includes('id="dua-video-audio"') || html.includes('id="azkar-video-audi
 if (!html.includes('dua-video-saved-backgrounds') || !html.includes('azkar-video-saved-backgrounds')) {
   throw new Error('Saved background selectors are missing from a creator.');
 }
-console.log('Static assets, Android bundle, shared creator engine, local projects, audio-based timing, per-item audio and repeat checks passed.');
+if (!renderer.includes('textCanvas') || !renderer.includes('bg.currentTime=0') ||
+    !duaStudio.includes("textCanvas:$('dua-video-preview-overlay')") ||
+    !azkarStudio.includes("textCanvas:$('azkar-video-preview-overlay')")) {
+  throw new Error('Creator preview is not using the same text renderer and background sequence as export.');
+}
+console.log('Static assets, Android bundle, shared creator preview/export, local projects, reciter timing, per-item audio and repeat checks passed.');
