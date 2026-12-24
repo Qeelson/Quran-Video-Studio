@@ -126,23 +126,52 @@
     const section=document.createElement('section');section.id='explore-view';section.className='hidden';section.innerHTML='<div class="intro"><div><span class="eyebrow">NOOR QURAN</span><h2>Explore</h2><p>Your Quran tools, listening and creative space.</p></div></div><div class="s1-explore-grid"><button data-go="quran"><b>📖 Read Quran</b><small>Surahs, Juz and saved ayahs</small></button><button data-go="listen"><b>♫ Listen</b><small>Choose a reciter and Surah</small></button><button data-go="reciters"><b>Reciter library</b><small>Explore available recitations</small></button><button data-go="azkar"><b>📿 Azkar</b><small>Daily remembrance</small></button><button data-go="dua"><b>🤲 Dua</b><small>Browse supplications</small></button><button data-go="studio"><b>✧ Video Studio</b><small>Create Quran, Dua and Azkar videos</small></button><button data-go="projects"><b>My Projects</b><small>Open your saved videos</small></button><button data-s1-open="tasbih"><b>Tasbih</b><small>Count your dhikr</small></button></div>';
     const footer=$('.main footer');if(footer)footer.before(section);else $('.main').append(section);
   }
-  let sleepTimer=null,sleepDeadline=0,sleepSelect=null;
-  function checkSleepDeadline(){
-    if(!sleepDeadline||Date.now()<sleepDeadline)return;
-    clearTimeout(sleepTimer);sleepTimer=null;sleepDeadline=0;
+  let sleepTimer=null,sleepDeadline=0,sleepTimeInput=null,sleepAyahInput=null,sleepStatus=null;
+  let sleepAyahLimit=0,sleepAyahsSeen=new Set(),sleepActive=false;
+  function stopForSleepLimit(reason){
+    if(!sleepActive)return;
+    sleepActive=false;clearTimeout(sleepTimer);sleepTimer=null;sleepDeadline=0;
     if($('#player-play')?.getAttribute('aria-label')==='Pause')$('#player-play').click();
-    if(sleepSelect)sleepSelect.value='0';
+    if(sleepStatus)sleepStatus.textContent=reason;
+  }
+  function checkSleepDeadline(){
+    if(!sleepActive||!sleepDeadline||Date.now()<sleepDeadline)return;
+    stopForSleepLimit('Sleep timer finished.');
   }
   function scheduleSleepCheck(){
-    clearTimeout(sleepTimer);if(!sleepDeadline)return;
+    clearTimeout(sleepTimer);if(!sleepActive||!sleepDeadline)return;
     sleepTimer=setTimeout(checkSleepDeadline,Math.max(50,sleepDeadline-Date.now()));
   }
   function addSleepTimer(){
     const bar=$('.reader-options');if(!bar||$('#s1-sleep-timer'))return;
-    const wrap=document.createElement('label');wrap.id='s1-sleep-timer';wrap.className='s1-sleep';wrap.innerHTML='Sleep <select aria-label="Sleep timer"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select>';
-    bar.append(wrap);sleepSelect=wrap.querySelector('select');
-    sleepSelect.addEventListener('change',e=>{const mins=Number(e.target.value);sleepDeadline=mins?Date.now()+mins*60000:0;scheduleSleepCheck()});
+    const wrap=document.createElement('div');wrap.id='s1-sleep-timer';wrap.className='s1-sleep-panel';
+    wrap.innerHTML='<strong>Sleep timer</strong><div class="s1-sleep-fields"><label>Minutes <input id="s1-sleep-minutes" type="number" min="1" step="1" inputmode="numeric" placeholder="No time limit"></label><label>Ayahs <input id="s1-sleep-ayahs" type="number" min="1" step="1" inputmode="numeric" placeholder="No ayah limit"></label></div><div class="s1-sleep-actions"><button type="button" id="s1-sleep-start">Start</button><button type="button" id="s1-sleep-cancel">Cancel</button></div><small id="s1-sleep-status" aria-live="polite">Set a time, an ayah count, or both.</small>';
+    bar.append(wrap);
+    sleepTimeInput=$('#s1-sleep-minutes');sleepAyahInput=$('#s1-sleep-ayahs');sleepStatus=$('#s1-sleep-status');
+    $('#s1-sleep-start').addEventListener('click',()=>{
+      const minutes=sleepTimeInput.value.trim()===''?0:Number(sleepTimeInput.value);
+      const ayahs=sleepAyahInput.value.trim()===''?0:Number(sleepAyahInput.value);
+      if((minutes===0&&ayahs===0)||!Number.isSafeInteger(minutes)||!Number.isSafeInteger(ayahs)||minutes<0||ayahs<0||minutes>10080){
+        sleepStatus.textContent='Enter a positive whole number of minutes or ayahs (or both). Maximum time is 10,080 minutes.';return;
+      }
+      clearTimeout(sleepTimer);sleepActive=true;sleepAyahLimit=ayahs;sleepAyahsSeen=new Set();
+      sleepDeadline=minutes?Date.now()+minutes*60000:0;scheduleSleepCheck();
+      sleepStatus.textContent=[minutes?minutes+' minute limit':'No time limit',ayahs?ayahs+' ayah limit':'No ayah limit'].join(' · ')+' active. Playback stops at the first limit reached.';
+    });
+    $('#s1-sleep-cancel').addEventListener('click',()=>{
+      sleepActive=false;sleepDeadline=0;sleepAyahLimit=0;sleepAyahsSeen.clear();clearTimeout(sleepTimer);sleepTimer=null;
+      sleepStatus.textContent='Sleep timer cancelled.';
+    });
     document.addEventListener('visibilitychange',checkSleepDeadline);
+    document.addEventListener('quran:ayah-played',e=>{
+      if(!sleepActive||!sleepAyahLimit)return;
+      const key=String(e.detail?.surah)+':'+String(e.detail?.ayah);
+      if(sleepAyahsSeen.has(key))return;
+      sleepAyahsSeen.add(key);
+      const remaining=Math.max(0,sleepAyahLimit-sleepAyahsSeen.size);
+      if(remaining===0)stopForSleepLimit('Stopped after '+sleepAyahLimit+' ayahs.');
+      else if(sleepStatus)sleepStatus.textContent=remaining+' ayahs remaining.';
+    });
   }
   function openCustom(view){
     document.querySelectorAll('.main > section[id$="-view"]').forEach(s=>s.classList.add('hidden'));
