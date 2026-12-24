@@ -114,7 +114,8 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    if(navigator.wakeLock?.request){try{wakeLock=await navigator.wakeLock.request('screen')}catch(error){}}
    const started=performance.now();let hidden=false;
    visibilityHandler=()=>{if(document.hidden)hidden=true};document.addEventListener('visibilitychange',visibilityHandler);
-   draw(0);recorder.start(1000);if(audioSource)audioSource.start(0,0,Math.min(audioSource.buffer.duration,total));
+   const tick=()=>{const elapsed=(performance.now()-started)/1000;draw(Math.min(total-.001,elapsed));if(elapsed<total)raf=requestAnimationFrame(tick)};
+   draw(0);recorder.start(1000);if(audioSource)audioSource.start(0,0,Math.min(audioSource.buffer.duration,total));tick();
    await new Promise(resolve=>setTimeout(resolve,total*1000+300));
    if(hidden)throw new Error('Export stopped because the app left the screen. Keep it open until rendering finishes.');
    cancelAnimationFrame(raf);
