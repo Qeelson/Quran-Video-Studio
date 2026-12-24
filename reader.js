@@ -108,6 +108,7 @@
     select(target <= 1 ? (verses[0]?.numberInSurah === 0 && verses[0].audioOnly === false ? 1 : 0) : Math.max(0, verses.findIndex(v => v.numberInSurah === target)), true);
     pendingSeek = mode === 'listen' && profile().listen?.surah === surah && profile().listen?.ayah === verses[current]?.numberInSurah ? profile().listen.time || 0 : 0;
     remember();
+    document.dispatchEvent(new CustomEvent('quran:opened',{detail:{surah,ayah:verses[current]?.numberInSurah,mode}}));
   }
 
   // Verses run on as they do in a printed Mushaf, split at the Madani page breaks when they are known.
