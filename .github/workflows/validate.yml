@@ -21,6 +21,7 @@ jobs:
           node --check app.js
           node --check quran-data.js
           node --check reader.js
+          node --check toolbar.js
           node --check local-renderer.js
           node --check preview-engine.js
           node --check azkar-data.js

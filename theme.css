@@ -120,3 +120,47 @@ body[data-view=reader] .main{padding-top:0}
 .setting-row input{width:18px;height:18px;accent-color:var(--gold)}
 .home-top{display:flex;justify-content:flex-end;margin-bottom:8px}
 @media(min-width:761px){.home-top{display:none}}
+
+/* Bottom bar: the actions for the screen you are on. */
+#toolbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:none;height:calc(68px + env(safe-area-inset-bottom));padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px;background:rgba(8,26,19,.97);border-top:1px solid var(--line);backdrop-filter:blur(16px)}
+#toolbar button{flex:1;min-width:0;border:0;background:none;color:#c5d5cb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px;cursor:pointer;font:inherit}
+#toolbar button:active{color:var(--gold)}
+#toolbar svg{width:22px;height:22px}
+#toolbar b{font:600 18px/22px 'DM Sans',sans-serif;height:22px}
+#toolbar span{font-size:10px;line-height:1.1;font-weight:600;text-align:center}
+#colour-panel{position:fixed;left:8px;right:8px;margin:auto;max-width:440px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:31;display:flex;justify-content:space-around;gap:4px;padding:10px 6px;background:#0f2a1e;border:1px solid #2f6f4b;border-radius:16px;box-shadow:0 10px 30px #0008}
+#colour-panel[hidden]{display:none}
+#colour-panel button{border:0;background:none;color:#eaf3ec;font:600 11px 'DM Sans',sans-serif;display:grid;justify-items:center;gap:5px;cursor:pointer;min-width:52px}
+#colour-panel i{width:34px;height:34px;border-radius:50%;border:2px solid #5b7a68}
+#colour-panel button[aria-pressed=true] i{border:3px solid var(--gold)}
+@media(max-width:760px){
+  .sidebar{display:none!important}
+  #toolbar{display:flex}
+  /* Text size and page layout are in the bottom bar on phones. */
+  #reader-view .reading-layout-switch,#text-smaller,#text-larger{display:none}
+  #reader-view[data-mode=read] .reader-options{display:none}
+}
+/* On wide screens the side menu stays; the bar appears where it adds reading tools. */
+@media(min-width:761px){
+  body[data-view=reader] #toolbar,body[data-view=azkar] #toolbar{display:flex;left:50%;right:auto;transform:translateX(-50%);width:min(620px,70vw);bottom:12px;border:1px solid var(--line);border-radius:16px}
+  body[data-view=reader] .player{bottom:92px}
+  body[data-view=reader] .main,body[data-view=azkar] .main{padding-bottom:100px}
+}
+/* Page colours */
+body{--page-bg:#fbf5e4;--page-ink:#1f1a10;--page-soft:#6d5524;--page-banner:#efe3bd;--page-title:#1f4a36}
+body[data-page=white]{--page-bg:#fff;--page-ink:#111;--page-soft:#5c5340;--page-banner:#f3eedc}
+body[data-page=green]{--page-bg:#e8f3e6;--page-ink:#10261a;--page-soft:#3f5f46;--page-banner:#d3e8cf}
+body[data-page=sepia]{--page-bg:#f1e2c4;--page-ink:#3a2a14;--page-soft:#70542a;--page-banner:#e6d0a6;--page-title:#4a3512}
+body[data-page=night]{--page-bg:#0c1310;--page-ink:#e9e4d4;--page-soft:#c9ad73;--page-banner:#17261e;--page-title:#e6d3a3}
+#reader-view[data-reading-layout="mushaf"] #verses .mushaf-page{background:var(--page-bg);color:var(--page-ink)}
+#reader-view[data-reading-layout="mushaf"] #verses .mushaf-head,#reader-view[data-reading-layout="mushaf"] #verses .mushaf-foot{color:var(--page-soft)}
+#reader-view[data-reading-layout="mushaf"] #verses .mushaf-surah{background:var(--page-banner);color:var(--page-title);box-shadow:inset 0 0 0 3px var(--page-bg),inset 0 0 0 4px #2f6b4f}
+#reader-view[data-reading-layout="mushaf"] #verses .ayah-end{background:var(--page-banner);color:var(--page-title);box-shadow:0 0 0 2px var(--page-bg),0 0 0 3px #2f6b4f}
+body[data-page=night] #reader-view[data-mode="listen"][data-reading-layout="mushaf"] #verses .verse.active{background:#3a3214}
+#reader-view[data-reading-layout="translation"] #verses{background:var(--page-bg);color:var(--page-ink);border-radius:14px;padding:4px 8px;margin-top:12px}
+#reader-view[data-reading-layout="translation"] #verses .verse{border-color:#8884}
+#reader-view[data-reading-layout="translation"] #verses .verse-arabic{color:var(--page-ink)}
+#reader-view[data-reading-layout="translation"] #verses .verse-english,#reader-view[data-reading-layout="translation"] #verses .reader-note{color:var(--page-ink);opacity:.85}
+#reader-view[data-reading-layout="translation"] #verses .verse-number,#reader-view[data-reading-layout="translation"] #verses .verse-tools button{color:var(--page-soft);border-color:var(--page-soft)}
+#reader-view[data-reading-layout="translation"] #verses .verse-tools button{border:0}
+#reader-view[data-mode=listen][data-reading-layout="translation"] #verses .verse.active{background:var(--page-banner)}
