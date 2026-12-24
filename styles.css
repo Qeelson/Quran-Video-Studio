@@ -447,3 +447,37 @@ body[data-text-edition="bazzi"]{--quran-riwayah-font:"Quran bazzi"}
 #reader-view[data-mode="listen"][data-reading-layout="mushaf"] #verses .verse.active{background:#ecd99a;box-shadow:none}
 #reader-view[data-reading-layout="translation"] #verses .verse-english{display:block}
 @media(max-width:640px){.reader-options{flex-wrap:wrap}.reading-layout-switch{width:100%;order:-1}.reading-layout-switch button{flex:1}}
+
+
+/* Sleep timer: compact, dismissible options panel opened from the player. */
+.sleep-timer-dialog {
+  width: min(92vw, 430px);
+  max-width: 430px;
+  max-height: min(82vh, 720px);
+  padding: 0;
+  border: 1px solid var(--line, rgba(255,255,255,.14));
+  border-radius: 22px;
+  color: var(--text, inherit);
+  background: var(--surface, #17221f);
+  box-shadow: 0 24px 80px rgba(0,0,0,.42);
+}
+.sleep-timer-dialog::backdrop { background: rgba(4,10,8,.68); backdrop-filter: blur(4px); }
+.sleep-timer-panel { padding: 22px; overflow-y: auto; }
+.sleep-timer-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.sleep-timer-heading h3 { margin:4px 0 0; }
+.sleep-timer-panel > p { margin:14px 0; color:var(--muted, #aab7b0); }
+.sleep-timer-presets { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:16px 0 20px; }
+.sleep-timer-presets button { min-height:44px; }
+.sleep-timer-custom { margin:16px 0; }
+.sleep-timer-custom label { display:block; margin-bottom:8px; font-weight:600; }
+.sleep-timer-custom > div { display:flex; gap:8px; }
+.sleep-timer-custom input { min-width:0; flex:1; }
+.sleep-timer-custom button { flex:0 0 auto; }
+.sleep-timer-error { display:block; min-height:1.3em; color:#e59b8b; }
+.sleep-timer-off { width:100%; margin-top:8px; }
+.sleep-timer-state { display:block; margin-top:7px; text-align:center; }
+@media (max-width:420px) {
+  .sleep-timer-panel { padding:18px; }
+  .sleep-timer-custom > div { flex-wrap:wrap; }
+  .sleep-timer-custom button { flex:1 1 100%; }
+}
