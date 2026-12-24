@@ -164,3 +164,7 @@ body[data-page=night] #reader-view[data-mode="listen"][data-reading-layout="mush
 #reader-view[data-reading-layout="translation"] #verses .verse-number,#reader-view[data-reading-layout="translation"] #verses .verse-tools button{color:var(--page-soft);border-color:var(--page-soft)}
 #reader-view[data-reading-layout="translation"] #verses .verse-tools button{border:0}
 #reader-view[data-mode=listen][data-reading-layout="translation"] #verses .verse.active{background:var(--page-banner)}
+
+/* Keep the sleep timer only in its player dialog; pin its trigger to the right. */
+.player-buttons #sleep-timer-open { margin-left: auto; }
+.sleep-timer-panel:not(dialog .sleep-timer-panel) { display: none !important; }
