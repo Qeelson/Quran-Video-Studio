@@ -141,6 +141,8 @@ async function startContinuousPlayback(tracks,mode){
   else audioStatus('Preparing continuous recitation '+Math.round((i+1)/tracks.length*100)+'%…');
  }
  if(generation!==continuousGeneration)return;
+ const previewTimings=loadVerseTimingOverrides();
+ for(const item of buffers){const override=previewTimings.find(row=>Number(row.number)===Number(item.track.numberInSurah));if((Number.isFinite(override?.start)&&override.start>=item.duration)||(Number.isFinite(override?.end)&&override.end>item.duration+.05)||(Number.isFinite(override?.start)&&Number.isFinite(override?.end)&&override.end<=override.start))throw new Error('Custom subtitle timing for verse '+item.track.numberInSurah+' is outside its recitation audio length.');}
  continuousBuffers=buffers;continuousDuration=buffers.reduce((sum,item)=>sum+item.duration,0);
  const video=$('#uploaded-video');if(mode==='preview'&&video)video.play().catch(()=>{});
  continuousStart=continuousContext.currentTime+0.12;let cursor=continuousStart;
@@ -152,7 +154,7 @@ async function startContinuousPlayback(tracks,mode){
  });
  continuousPaused=false;previewPlaying=mode==='preview';if(mode==='preview')$('#play-preview').textContent='Ⅱ Pause preview';else $('#play-recitation').textContent='Ⅱ Pause recitation';
  if(mode==='preview'&&previewSequence.length){QuranPreviewEngine.show(0,previewSequence);$('#preview-state').textContent='Preview ready · Playing';}
- let cumulative=[];let sum=0;buffers.forEach(item=>{cumulative.push(sum);sum+=item.duration});const previewTimings=loadVerseTimingOverrides();let lastPreviewMediaStep=0;
+ let cumulative=[];let sum=0;buffers.forEach(item=>{cumulative.push(sum);sum+=item.duration});let lastPreviewMediaStep=0;
  clearInterval(continuousTimer);continuousTimer=setInterval(()=>{
   if(generation!==continuousGeneration||!continuousContext)return;
   const elapsed=Math.max(0,continuousContext.currentTime-continuousStart);let index=cumulative.findIndex((v,i)=>elapsed>=v&&elapsed<v+buffers[i].duration);if(index<0)index=buffers.length-1;
@@ -327,11 +329,9 @@ function renderTimingRows(){
   }
   const summary=$('#timing-summary');
   if(summary){
-    const last=verseTimings[verseTimings.length-1];
-    const total=last?last.end:0;
-    const valid=verseTimings.every((t,i)=>t.end>t.start&&(!i||t.start>=verseTimings[i-1].end));
-    const edited=verseTimings.filter(t=>Number.isFinite(t.start)||Number.isFinite(t.end)).length;summary.textContent=verseTimings.length+' verses · '+edited+' custom timing edits · all other verses use their actual recitation audio duration';
-    summary.style.color=valid?'':'#e3a18f';
+    const edited=verseTimings.filter(t=>Number.isFinite(t.start)||Number.isFinite(t.end)).length;
+    summary.textContent=verseTimings.length+' verses · '+edited+' custom timing edits · all other verses use their actual recitation audio duration';
+    summary.style.color='';
   }
   verseTimings.forEach((timing,index)=>{
     const verse=currentVerses.find(v=>v.numberInSurah===timing.number);if(!verse)return;
