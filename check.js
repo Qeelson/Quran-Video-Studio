@@ -21,7 +21,7 @@ const cached = [...coreMatch[1].matchAll(/['"]\.\/([^'"]+)['"]/g)].map(match => 
 const missingCache = cached.filter(file => !fs.existsSync(file));
 if (missingCache.length) throw new Error('Missing service-worker cache assets: ' + missingCache.join(', '));
 if (!copied.has('sw.js')) throw new Error('Service worker is missing from the Android build.');
-const scriptOrder = ['local-renderer.js', 'dua-data.js', 'dua-studio.js'];
+const scriptOrder = ['local-store.js', 'local-renderer.js', 'azkar-data.js', 'hisnul-muslim-data.js', 'azkar-studio.js', 'dua-data.js', 'dua-studio.js'];
 const positions = scriptOrder.map(file => html.indexOf('<script src="./' + file + '"'));
 if (positions.some(position => position < 0) || positions.some((position, index) => index > 0 && position <= positions[index - 1])) {
   throw new Error('Shared renderer and Dua data must load before Dua Studio.');
