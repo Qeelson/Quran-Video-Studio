@@ -682,7 +682,8 @@
   $('#player-play').onclick = toggle;
   $('#player-prev').onclick = () => step(-1);
   $('#player-next').onclick = () => step(1);
-  $('#player-repeat').onclick = e => { repeatMode = repeatMode === 'ayah' ? 'off' : 'ayah'; e.currentTarget.setAttribute('aria-pressed', String(repeatMode === 'ayah')); e.currentTarget.setAttribute('aria-label', repeatMode === 'ayah' ? 'Repeat this ayah' : 'Repeat off'); requeue(); };\n  document.addEventListener('quran:repeat-mode', event => { const mode = event.detail?.mode; if (!['off','ayah','surah'].includes(mode)) return; repeatMode = mode; $('#player-repeat')?.setAttribute('aria-pressed', String(mode === 'ayah')); $('#player-repeat')?.setAttribute('aria-label', mode === 'ayah' ? 'Repeat this ayah' : mode === 'surah' ? 'Repeat this Surah' : 'Repeat off'); requeue(); });
+  $('#player-repeat').onclick = e => { repeatMode = repeatMode === 'ayah' ? 'off' : 'ayah'; e.currentTarget.setAttribute('aria-pressed', String(repeatMode === 'ayah')); e.currentTarget.setAttribute('aria-label', repeatMode === 'ayah' ? 'Repeat this ayah' : 'Repeat off'); requeue(); };
+  document.addEventListener('quran:repeat-mode', event => { const mode = event.detail?.mode; if (!['off','ayah','surah'].includes(mode)) return; repeatMode = mode; $('#player-repeat')?.setAttribute('aria-pressed', String(mode === 'ayah')); $('#player-repeat')?.setAttribute('aria-label', mode === 'ayah' ? 'Repeat this ayah' : mode === 'surah' ? 'Repeat this Surah' : 'Repeat off'); requeue(); });
   $('#listen-reciter').addEventListener('change', async e => {
     const selected = e.target.value, playing = wantPlay;
     save({ reciter: selected });
