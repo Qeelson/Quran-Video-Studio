@@ -763,7 +763,6 @@
       sleepTimerTrigger.setAttribute('aria-expanded', 'true');
     }
   };
-  $('#sleep-timer-cancel').onclick = closeSleepTimerPanel;
   sleepTimerDialog.addEventListener('click', event => {
     if (event.target === sleepTimerDialog) closeSleepTimerPanel();
   });
