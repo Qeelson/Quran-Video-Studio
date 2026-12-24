@@ -145,18 +145,20 @@
   function addSleepTimer(){
     const bar=$('.reader-options');if(!bar||$('#s1-sleep-timer'))return;
     const wrap=document.createElement('div');wrap.id='s1-sleep-timer';wrap.className='s1-sleep-panel';
-    wrap.innerHTML='<strong>Sleep timer</strong><div class="s1-sleep-fields"><label>Minutes <input id="s1-sleep-minutes" type="number" min="1" step="1" inputmode="numeric" placeholder="No time limit"></label><label>Ayahs <input id="s1-sleep-ayahs" type="number" min="1" step="1" inputmode="numeric" placeholder="No ayah limit"></label></div><div class="s1-sleep-actions"><button type="button" id="s1-sleep-start">Start</button><button type="button" id="s1-sleep-cancel">Cancel</button></div><small id="s1-sleep-status" aria-live="polite">Set a time, an ayah count, or both.</small>';
+    wrap.innerHTML='<strong>Sleep timer</strong><div class="s1-sleep-fields"><label>Minutes <input id="s1-sleep-minutes" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter minutes"></label><label>Ayahs <input id="s1-sleep-ayahs" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter ayah count"></label></div><div class="s1-sleep-actions"><button type="button" id="s1-sleep-start">Start</button><button type="button" id="s1-sleep-cancel">Cancel</button></div><small id="s1-sleep-status" aria-live="polite">Choose either minutes or ayah count.</small>';
     bar.append(wrap);
     sleepTimeInput=$('#s1-sleep-minutes');sleepAyahInput=$('#s1-sleep-ayahs');sleepStatus=$('#s1-sleep-status');
+    sleepTimeInput.addEventListener('input',()=>{if(sleepTimeInput.value.trim()!=='')sleepAyahInput.value=''});
+    sleepAyahInput.addEventListener('input',()=>{if(sleepAyahInput.value.trim()!=='')sleepTimeInput.value=''});
     $('#s1-sleep-start').addEventListener('click',()=>{
       const minutes=sleepTimeInput.value.trim()===''?0:Number(sleepTimeInput.value);
       const ayahs=sleepAyahInput.value.trim()===''?0:Number(sleepAyahInput.value);
-      if((minutes===0&&ayahs===0)||!Number.isSafeInteger(minutes)||!Number.isSafeInteger(ayahs)||minutes<0||ayahs<0||minutes>10080){
-        sleepStatus.textContent='Enter a positive whole number of minutes or ayahs (or both). Maximum time is 10,080 minutes.';return;
+      if((minutes===0&&ayahs===0)||(minutes>0&&ayahs>0)||!Number.isSafeInteger(minutes)||!Number.isSafeInteger(ayahs)||minutes<0||ayahs<0||minutes>10080){
+        sleepStatus.textContent='Enter either a positive whole number of minutes or an ayah count, not both. Maximum time is 10,080 minutes.';return;
       }
       clearTimeout(sleepTimer);sleepActive=true;sleepAyahLimit=ayahs;sleepAyahsSeen=new Set();
       sleepDeadline=minutes?Date.now()+minutes*60000:0;scheduleSleepCheck();
-      sleepStatus.textContent=[minutes?minutes+' minute limit':'No time limit',ayahs?ayahs+' ayah limit':'No ayah limit'].join(' · ')+' active. Playback stops at the first limit reached.';
+      sleepStatus.textContent=minutes?minutes+' minute timer active.':ayahs+' ayah timer active.';
     });
     $('#s1-sleep-cancel').addEventListener('click',()=>{
       sleepActive=false;sleepDeadline=0;sleepAyahLimit=0;sleepAyahsSeen.clear();clearTimeout(sleepTimer);sleepTimer=null;

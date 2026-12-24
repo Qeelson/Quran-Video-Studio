@@ -88,7 +88,7 @@ const stage1 = fs.readFileSync('stage1.js', 'utf8');
 for (const feature of ['DAILY AYAH','data-s1-tab="juz"','data-s1-tab="saved"','STREAK_KEY','TASBIH_KEY','Sleep timer','Explore','60000','quran:profile-updated','sleepDeadline','textEditionForReciter']) if (!stage1.includes(feature)) throw new Error('Stage 1 feature is missing: ' + feature);
 if (stage1.includes("if(e.detail==='reader')markReadingDay()") || stage1.includes("dataset.view==='reader')markReadingDay()")) throw new Error('Reading streak must not be awarded just for opening the reader.');
 const reader = fs.readFileSync('reader.js', 'utf8');
-for (const feature of ['s1-sleep-minutes','s1-sleep-ayahs','s1-sleep-start','sleepAyahLimit','quran:ayah-played','stopForSleepLimit']) if (!stage1.includes(feature)) throw new Error('Custom sleep timer feature is missing: ' + feature);
+for (const feature of ['s1-sleep-minutes','s1-sleep-ayahs','s1-sleep-start','sleepAyahLimit','quran:ayah-played','stopForSleepLimit','sleepTimeInput.addEventListener(\'input\'','sleepAyahInput.addEventListener(\'input\'','not both']) if (!stage1.includes(feature)) throw new Error('Custom sleep timer feature is missing: ' + feature);
 if (!reader.includes("new CustomEvent('quran:ayah-played'")) throw new Error('Reader must report ayah playback progress to the custom sleep timer.');
 if (!reader.includes("new CustomEvent('quran:profile-updated')")) throw new Error('Bookmark changes must notify the Stage 1 saved-ayah list.');
 console.log('Static assets, Android bundle, shared creator preview/export, local projects, reciter timing, per-item audio, repeats, Android release configuration and Stage 1 experience passed.');
