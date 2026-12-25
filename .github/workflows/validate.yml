@@ -19,10 +19,13 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check recorded-audio.js
+          node --check studio-settings.js
           node --check quran-data.js
           node --check reader.js
           node --check stage1.js
           node --check stage2.js
+          node --check stage3.js
           node --check toolbar.js
           node --check mode.js
           node --check local-renderer.js
