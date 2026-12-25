@@ -104,3 +104,26 @@ Real media playback, browser codec support, IndexedDB persistence and Android ha
 ## Quran text and riwayah
 
 Quran Studio must not silently substitute one riwayah's text for another. Unsupported text editions should remain clearly marked and use an appropriate verified Mushaf source. Quran text, translations, recitations and tafsir require source attribution and permission checks before redistribution.
+
+
+## Stage 5 · Final integration and verification
+
+Stage 5 is the final roadmap stage. It is an integration and release-readiness pass, not another feature module or a seventh stage.
+
+### Repository and build verification
+- Verify the core Quran reader, Quran data, local storage and all completed feature groups work together.
+- Verify Stage 1–4 navigation, home shortcuts, page titles, Android asset inclusion and service-worker offline cache entries.
+- Verify Repeat Ayah and Repeat Surah are available in the player and handled by the reader.
+- Run the complete static validation workflow and Android build workflow. A successful syntax check alone is not proof of device behaviour.
+- Recheck Stage 0 and Stage 1 in this final pass, as previously deferred. Do not treat their earlier implementation checks as a substitute for this final review.
+
+### Required hands-on verification before release
+- Core Quran: open a Surah, navigate ayahs, play and pause recitation, switch reciters, and confirm the displayed text and audio remain aligned.
+- Stage 1: verify saved ayahs, Juz navigation, daily ayah, tasbih, reading streak rules and the player sleep timer.
+- Stage 2: hide and reveal words, save a memorisation item, mark it for review, confirm due reviews and log Khatmah pages.
+- Stage 3: verify Qibla location and compass behaviour, Android notification permission and scheduled delivery, and offline audio download, playback and deletion.
+- Stage 4: save Ramadan settings and daily tracking, create a Study Circle, add members, record progress, export a share code and import it on another device.
+- Verify navigation between every major screen, local data persistence after closing/reopening, service-worker updates and responsive layouts on a supported phone.
+
+### Release gate
+Do not merge the stacked feature branches or publish a release until the validation workflow passes, the Android build is checked, and the hands-on browser/Android tests above are recorded as passed. Any failed test must be fixed and rerun before release. Study Circles remain device-local with share-code transfer; live cloud synchronisation is not part of the current implementation. Prayer Times, Tafsir/Quran understanding and playback speed remain excluded.
