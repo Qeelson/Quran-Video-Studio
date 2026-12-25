@@ -121,3 +121,44 @@ for (const feature of ['Ramadan Companion','Suhoor ends','Iftar','Taraweeh compl
 if (!html.includes('data-view="stage4"') || !html.includes('data-go="stage4"')) throw new Error('Stage 4 navigation and home shortcut are missing.');
 if (!html.includes('./stage4.css') || !html.includes('./stage4.js')) throw new Error('Stage 4 assets are not wired into the app.');
 if (!workflow.includes('stage4.js') || !workflow.includes('stage4.css')) throw new Error('Stage 4 assets are missing from the Android build.');
+
+
+// Stage 5: final integration checks across the complete six-stage roadmap.
+const coreReader = fs.readFileSync('reader.js', 'utf8');
+const coreData = fs.readFileSync('quran-data.js', 'utf8');
+const localStore = fs.readFileSync('local-store.js', 'utf8');
+for (const file of ['app.js','quran-data.js','reader.js','local-store.js','stage1.js','stage2.js','stage3.js','stage4.js']) {
+  if (!fs.existsSync(file)) throw new Error('Stage 5 core integration file is missing: ' + file);
+}
+for (const view of ['stage2','stage3','stage4']) {
+  if (!html.includes('data-view="' + view + '"') || !appJs.includes(view + ':')) {
+    throw new Error('Stage 5 navigation or view title is missing for ' + view + '.');
+  }
+  if (!html.includes('data-go="' + view + '"')) throw new Error('Stage 5 home shortcut is missing for ' + view + '.');
+  if (!sw.includes('./' + view + '.js') || !sw.includes('./' + view + '.css')) {
+    throw new Error('Stage 5 offline cache is missing ' + view + ' assets.');
+  }
+  if (!workflow.includes(view + '.js') || !workflow.includes(view + '.css')) {
+    throw new Error('Stage 5 Android bundle is missing ' + view + ' assets.');
+  }
+}
+if (!appJs.includes("document.dispatchEvent(new CustomEvent('viewchange'")) {
+  throw new Error('Stage 5 view navigation does not publish view changes.');
+}
+if (!coreReader.includes("quran:repeat-mode") || !coreReader.includes("repeatMode === 'ayah'") || !coreReader.includes("repeatMode === 'surah'")) {
+  throw new Error('Stage 5 Quran reader repeat controls are not integrated.');
+}
+for (const method of ['async function put','async function all','async function remove']) {
+  if (!localStore.includes(method)) throw new Error('Stage 5 local storage is missing ' + method + '.');
+}
+if (!coreData.includes('async function recitation') || !coreData.includes('audioUrl')) {
+  throw new Error('Stage 5 recitation data is not available to online and offline audio features.');
+}
+if (!html.includes('data-repeat="ayah"') || !html.includes('data-repeat="surah"')) {
+  throw new Error('Stage 5 player must expose both Repeat Ayah and Repeat Surah.');
+}
+if (html.includes('data-view="prayer-times"') || html.includes('data-view="tafsir"') ||
+    html.includes('id="playback-speed"')) {
+  throw new Error('Stage 5 must not reintroduce deferred Prayer Times, Tafsir or playback speed.');
+}
+console.log('Stage 5 cross-stage integration checks passed for core Quran reading, Stages 1–4, navigation, repeat modes, local storage, Android assets and offline cache.');
