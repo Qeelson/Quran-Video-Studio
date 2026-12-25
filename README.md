@@ -45,6 +45,13 @@ Quran Studio is a device-first Quran reading and video creation app. The static 
 - Recitations can be downloaded one Surah at a time and stored locally by reciter and ayah. Saved audio can be played offline and removed from the device.
 - Prayer Times are not included in Stage 3.
 
+## Stage 4 · Ramadan Companion and Study Circles
+
+- Set a personal Ramadan start date, Suhoor and Iftar times, then track fasting, the five daily prayers, Taraweeh and Quran pages.
+- Create local study circles, add members, set weekly page goals and record member progress.
+- Share or join a circle by exporting and importing its share code. Updates are device-local and are not live-synchronised; online accounts and cloud sync are not enabled in the GitHub Pages app.
+- Timetable values are user-entered and are not calculated or verified prayer times.
+
 ## Android APK
 
 The Android workflow creates a debug APK until all permanent signing secrets are configured. To enable repeatable signed release APKs:
