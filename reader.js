@@ -192,6 +192,7 @@
     const v = verses[current];
     if (!v) return;
     const place = { surah, ayah: v.numberInSurah, at: Date.now(), textEdition: QuranData.textEditionForReciter(reciterId()) || 'unsupported', reciterId: reciterId() };
+    document.dispatchEvent(new Event('quranread'));
     if (mode === 'listen') save({ listen: { ...place, time }, last: 'listen' });
     else save({ read: place, last: 'read' });
   }
@@ -300,18 +301,76 @@
     for (const item of timeline) if (item.when <= ctx.currentTime + .05) found = item;
     return found || timeline[0] || null;
   }
-  const positionIn = item => Math.min(item.end, item.offset + Math.max(0, ctx.currentTime - item.when));
+  const positionIn = item => Math.min(item.end, item.offset + Math.max(0, ctx.currentTime - item.when) * item.rate);
+
+  // Changing playbackRate would change the voice, so the sound is re-timed instead:
+  // overlapping slices are taken closer together or further apart, keeping the pitch.
+  const stretched = new WeakMap();
+  function stretch(buffer, from, to, rate) {
+    const sr = buffer.sampleRate, first = Math.floor(from * sr), length = Math.floor(to * sr) - first;
+    const size = Math.round(sr * .04), hop = size >> 1, seek = Math.round(sr * .012);
+    const outLength = Math.max(size, Math.ceil(length / rate));
+    const out = ctx.createBuffer(buffer.numberOfChannels, outLength, sr);
+    const inputs = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c).subarray(first, first + length));
+    const outputs = inputs.map((_, c) => out.getChannelData(c));
+    const guide = inputs[0], fade = Float32Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / size));
+    let previous = 0;
+    for (let at = 0, n = 0; at < outLength; at += hop, n++) {
+      let best = Math.min(Math.round(at * rate), Math.max(0, length - size));
+      if (n) {
+        // Pick the slice that best continues the previous one, so there is no flutter.
+        const natural = previous + hop, ideal = best;
+        let score = -Infinity;
+        for (let p = Math.max(0, ideal - seek); p <= Math.min(length - size, ideal + seek); p += 4) {
+          let sum = 0, energy = 1e-9;
+          for (let i = 0; i < hop; i += 6) { const v = guide[p + i]; sum += v * (guide[natural + i] || 0); energy += v * v; }
+          const match = sum / Math.sqrt(energy);
+          if (match > score) { score = match; best = p; }
+        }
+      }
+      previous = best;
+      for (let c = 0; c < inputs.length; c++) {
+        for (let i = 0; i < size && at + i < outLength; i++) outputs[c][at + i] += (inputs[c][best + i] || 0) * (n || i >= hop ? fade[i] : 1);
+      }
+    }
+    return out;
+  }
+  // The sound to schedule at the chosen speed. "base" is where it starts in the original recording.
+  function atSpeed(data) {
+    const rate = speed;
+    if (rate === 1) return { ...data, sound: data.buffer, base: 0, rate };
+    const base = data.start, until = data.segment ? data.end : data.buffer.duration, key = rate + ':' + base + ':' + until;
+    let made = stretched.get(data.buffer);
+    if (!made) stretched.set(data.buffer, made = new Map());
+    if (!made.has(key)) {
+      // A whole-Surah recording is cut verse by verse; keep only a few of those pieces.
+      if (made.size >= 12) made.delete(made.keys().next().value);
+      made.set(key, stretch(data.buffer, base, until, rate));
+    }
+    return { ...data, sound: made.get(key), base, rate };
+  }
+  const breathe = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  let speed = 1, sleepMode = '0', sleepAt = 0, sleepTimer = 0;
+  function sleepNow() { setSleep('0'); pause(); status('Sleep timer ended.'); }
+  function setSleep(value) {
+    sleepMode = value; clearTimeout(sleepTimer); sleepAt = 0;
+    const minutes = Number(value);
+    if (minutes > 0) { sleepAt = Date.now() + minutes * 60000; sleepTimer = setTimeout(sleepNow, minutes * 60000); }
+    $('#player-sleep').value = value;
+  }
 
   function schedule(index, data, from) {
     const offset = from && from < data.end - .2 ? Math.max(data.start, from) : data.start;
     const previous = timeline[timeline.length - 1];
     const when = Math.max(ctx.currentTime + .08, previous ? previous.until : 0);
+    const { sound, base, rate } = data;
     const source = ctx.createBufferSource();
-    source.buffer = data.buffer; source.connect(ctx.destination);
+    source.buffer = sound; source.connect(ctx.destination);
     // The last echo of a verse keeps sounding underneath the start of the next one.
-    if(data.segment)source.start(when,offset,data.end-offset);else source.start(when,offset);
-    const until=when+(data.end-offset);
-    timeline.push({ index, source, when, offset, end:data.end, until, over:data.segment?until:when+(data.buffer.duration-offset) });
+    if(data.segment)source.start(when,(offset-base)/rate,(data.end-offset)/rate);else source.start(when,(offset-base)/rate);
+    const until=when+(data.end-offset)/rate;
+    timeline.push({ index, source, when, offset, rate, end:data.end, until, over:data.segment?until:when+(data.buffer.duration-offset)/rate });
   }
   const following = index => repeat ? index : index + 1;
   async function fill() {
@@ -322,7 +381,9 @@
       while (mine === run && nextIndex < verses.length && (!timeline.length || timeline[timeline.length - 1].until - ctx.currentTime < AHEAD_SECONDS) && timeline.length < 30) {
         const index = nextIndex, data = await loadVerse(index);
         if (mine !== run || index !== nextIndex) break;
-        schedule(index, data);
+        await breathe();
+        if (mine !== run || index !== nextIndex) break;
+        schedule(index, atSpeed(data));
         nextIndex = following(index);
       }
     } catch (e) {
@@ -332,6 +393,7 @@
   }
   function tick() {
     if (!wantPlay || !timeline.length) return;
+    if (sleepAt && Date.now() >= sleepAt) return sleepNow();
     const item = playingItem();
     if (item.index !== current) { select(item.index, true); remember(0); setMediaSession(); updateNativePlayback(true); }
     while (timeline.length > 1 && timeline[0] !== item && timeline[0].over < ctx.currentTime) timeline.shift();
@@ -343,6 +405,7 @@
   }
   async function finishSurah() {
     silence();
+    if (sleepMode === 'surah') { setSleep('0'); wantPlay = false; pendingSeek = 0; updatePlayButton(); stopNativePlayback(); status('Sleep timer: stopped at the end of the Surah.'); return; }
     if (surah >= 114 || profile().autoNext === false) { wantPlay = false; updatePlayButton(); stopNativePlayback(); return; }
     const next = surah + 1;
     await open(next, 1, 'listen', document.body.dataset.view !== 'reader');
@@ -389,8 +452,9 @@
       if (mine !== run) return;
       for (const i of batch) {
         const data = await loadVerse(i);
+        await breathe();
         if (mine !== run) return;
-        schedule(i, data, i === batch[0] ? time : 0);
+        schedule(i, atSpeed(data), i === batch[0] ? time : 0);
       }
       nextIndex = following(batch[batch.length - 1]);
     } catch (e) {
@@ -671,6 +735,27 @@
   $('#text-smaller').onclick = () => resize(-3);
   $('#text-larger').onclick = () => resize(3);
   $('#player-play').onclick = toggle;
+  $('#player-sleep').onchange = e => setSleep(e.target.value);
+  $('#player-speed').value = String(profile().speed || 1);
+  speed = Number($('#player-speed').value) || 1;
+  $('#player-speed').onchange = e => {
+    const item = playingItem(), position = item ? positionIn(item) : pendingSeek, playing = wantPlay;
+    speed = Number(e.target.value) || 1; save({ speed });
+    // Everything already queued is at the old speed, so start again from the same spot.
+    if (playing) play(current, position);
+    else { silence(); pendingSeek = position; }
+  };
+  // Small door for the Daily Ayah card.
+  window.QuranReader = {
+    pause,
+    reciter: reciterId,
+    isMarked: (s, a, textEdition) => profile().bookmarks.some(m => m.surah === s && m.ayah === a && (m.textEdition || 'hafs') === textEdition),
+    toggleMark(s, a, reciter) {
+      const textEdition = QuranData.textEditionForReciter(reciter) || 'unsupported', marks = profile().bookmarks;
+      const without = marks.filter(m => !(m.surah === s && m.ayah === a && (m.textEdition || 'hafs') === textEdition));
+      save({ bookmarks: without.length === marks.length ? [{ surah: s, ayah: a, textEdition, reciterId: reciter }, ...without] : without });
+    }
+  };
   $('#player-prev').onclick = () => step(-1);
   $('#player-next').onclick = () => step(1);
   $('#player-repeat').onclick = e => { repeat = !repeat; e.currentTarget.setAttribute('aria-pressed', String(repeat)); requeue(); };

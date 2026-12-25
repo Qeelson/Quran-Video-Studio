@@ -49,7 +49,7 @@
   function items() {
     const current = document.body.dataset.view || 'home', p = profile();
     switch (current) {
-      case 'home': return [quran, listen, ['azkar', 'Azkar', view('azkar')], studio, ['profile', 'Profile', view('profile')]];
+      case 'home': return [quran, listen, ['azkar', 'Azkar', view('azkar')], ['explore', 'Explore', view('explore')], studio, ['profile', 'Profile', view('profile')]];
       case 'quran': return [home, ['⌕', 'Search', focus('#surah-search')], p.read && ['quran', 'Continue', send('continue', 'read')], marks, listen];
       case 'reader': {
         const listening = document.body.dataset.readerMode === 'listen';
