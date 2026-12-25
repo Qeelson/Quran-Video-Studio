@@ -484,3 +484,48 @@ body[data-text-edition="bazzi"]{--quran-riwayah-font:"Quran bazzi"}
 
 /* Keep the native sleep timer dialog hidden until explicitly opened. */
 .sleep-timer-dialog:not([open]) { display: none !important; }
+
+
+/* Android/WebView responsive and system-bar compatibility layer.
+   Safe-area values are zero on layouts where the native window already insets content. */
+html { min-height:100%; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+body { min-height:100vh; min-height:100dvh; overscroll-behavior-x:none; }
+button, a, input, select, textarea { touch-action:manipulation; }
+button, [role="button"] { -webkit-tap-highlight-color:transparent; }
+:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+@supports (padding: max(0px)) {
+  .main { padding-left:max(14px, env(safe-area-inset-left, 0px)); padding-right:max(14px, env(safe-area-inset-right, 0px)); }
+}
+@media(max-width:760px) {
+  .main {
+    padding-top:calc(18px + env(safe-area-inset-top, 0px));
+    padding-bottom:calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .topbar { min-height:56px; padding-top:4px; gap:12px; }
+  .topbar > div { min-width:0; }
+  .topbar h1 { overflow-wrap:anywhere; line-height:1.25; }
+  .topbar .primary { min-height:48px; min-width:48px; flex:0 0 auto; }
+  .sidebar { min-height:calc(68px + env(safe-area-inset-bottom, 0px)); padding-bottom:calc(7px + env(safe-area-inset-bottom, 0px)); }
+  .sidebar .nav { min-width:44px; min-height:48px; flex:1 1 0; }
+  .nav svg { width:22px; height:22px; }
+  .main > section { min-width:0; }
+}
+@media(max-width:380px) {
+  .main { padding-inline:10px; }
+  .topbar { align-items:flex-start; }
+  .topbar .primary { min-width:44px; padding-inline:9px; }
+  .sidebar { gap:2px; padding-inline:max(4px, env(safe-area-inset-left, 0px)); }
+  .sidebar .nav { min-width:40px; padding-inline:2px; }
+}
+@media(hover:none) and (pointer:coarse) {
+  button, [role="button"], .nav, .primary, .secondary { min-height:44px; }
+  input, select, textarea { min-height:44px; font-size:16px; }
+}
+@media(orientation:landscape) and (max-height:500px) {
+  .sidebar { min-height:0; }
+  .main { padding-top:calc(8px + env(safe-area-inset-top, 0px)); }
+  .topbar { min-height:48px; padding-bottom:8px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html:focus-within { scroll-behavior:auto; }
+}
