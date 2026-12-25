@@ -6,7 +6,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'); };
   const defaults = () => ({ ramadan: { startDate:'', suhoor:'04:30', iftar:'18:30', logs:{} }, circles:[], selectedCircle:null });
-  const read = () => { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(KEY)||'{}') }; } catch (_) { return defaults(); } };
+  const read = () => { try { const raw=JSON.parse(localStorage.getItem(KEY)||'{}'), base=defaults(); return { ...base, ...raw, ramadan:{...base.ramadan,...(raw.ramadan||{}),logs:{...(raw.ramadan?.logs||{})}}, circles:Array.isArray(raw.circles)?raw.circles:[] }; } catch (_) { return defaults(); } };
   const save = data => { try { localStorage.setItem(KEY, JSON.stringify(data)); document.dispatchEvent(new CustomEvent('quran:stage4-updated')); } catch (_) { status('Could not save Stage 4 data on this device.', true); } };
   const status = (message, error=false) => { const node=$('#s4-status'); if(node){node.textContent=message;node.dataset.error=String(error);} };
   const logFor = (data, day=today()) => data.ramadan.logs[day] || {};
@@ -42,7 +42,7 @@
       (circle?'<div class="s4-circle-tools"><label>Selected circle<select id="s4-circle-select">'+circleList+'</select></label><button type="button" class="secondary" data-s4-action="export-circle">Share circle data</button></div>'+
       '<div class="s4-circle-card"><div class="s4-section-head"><div><span class="eyebrow">YOUR STUDY GROUP</span><h4>'+esc(circle.name)+'</h4><p>Weekly target: '+Number(circle.goal||20)+' pages per member</p></div><span class="s4-count">'+circle.members.length+' members</span></div>'+
       '<form id="s4-add-member" class="s4-inline-form"><label>Add member name<input name="member" maxlength="40" required placeholder="Member name"></label><button class="secondary" type="submit">Add member</button></form>'+
-      '<div class="s4-member-list">'+circle.members.map((m,i)=>'<article class="s4-member"><div><b>'+esc(m.name)+'</b><small>'+Number(m.pages||0)+' pages · '+Number(m.ayahs||0)+' ayahs this week</small><div class="s4-progress"><span style="width:'+Math.min(100,Number(m.pages||0)/Math.max(1,Number(circle.goal||20))*100)+'%"></span></div></div><div class="s4-member-actions"><button type="button" class="secondary" data-s4-action="add-pages" data-member="'+i+'">+ Pages</button><button type="button" class="secondary" data-s4-action="add-ayahs" data-member="'+i+'">+ Ayahs</button></div></article>').join('')+'</div>'+
+      '<div class="s4-member-list">'+circle.members.map((m,i)=>'<article class="s4-member"><div><b>'+esc(m.name)+'</b><small>'+Number(m.pages||0)+' pages · '+Number(m.ayahs||0)+' ayahs this week</small><div class="s4-progress"><span style="width:'+Math.min(100,Number(m.pages||0)/Math.max(1,Number(circle.goal||20))*100)+'%"></span></div></div><div class="s4-member-actions"><input type="number" min="1" max="604" value="1" aria-label="Progress amount" data-s4-amount="'+i+'"><button type="button" class="secondary" data-s4-action="add-pages" data-member="'+i+'">+ Pages</button><button type="button" class="secondary" data-s4-action="add-ayahs" data-member="'+i+'">+ Ayahs</button></div></article>').join('')+'</div>'+
       '<div class="s4-invite"><b>Share / join</b><p>Export the circle data and send it to members. They can import it on their device. Changes are not live-synchronised.</p><textarea id="s4-import-data" rows="3" placeholder="Paste a shared circle code here to join or update a circle"></textarea><div class="s4-actions"><button type="button" class="secondary" data-s4-action="import-circle">Import shared circle</button><button type="button" class="secondary" data-s4-action="delete-circle">Delete this circle</button></div></div></div>':
       '<div class="s4-empty">You have not created a study circle yet. Create one above to start tracking shared goals on this device.</div>')+
       '<p class="s4-note">Study Circles currently use share/import files for group updates. Real-time online accounts and cloud sync are not enabled in this GitHub Pages app.</p>';
@@ -109,8 +109,8 @@
       try{importCircle($('#s4-import-data').value);}catch(error){status(error.message||'Could not import that circle.',true);}
     } else if((action==='add-pages'||action==='add-ayahs')&&circle){
       const index=Number(button.dataset.member),member=circle.members[index];if(!member)return;
-      const field=action==='add-pages'?'pages':'ayahs',amount=Number(prompt('How many '+field+' should be added?', '1'));
-      if(!Number.isInteger(amount)||amount<1||amount>604)return;
+      const field=action==='add-pages'?'pages':'ayahs',amount=Number(button.parentElement.querySelector('[data-s4-amount]')?.value||1);
+      if(!Number.isInteger(amount)||amount<1||amount>604)return status('Enter a whole number from 1 to 604.',true);
       member[field]=Number(member[field]||0)+amount;save(data);renderCircles();status('Member progress updated.');
     } else if(action==='delete-circle'&&circle){
       data.circles=data.circles.filter(c=>c.id!==circle.id);data.selectedCircle=data.circles[0]?.id||null;save(data);renderCircles();status('Study circle deleted from this device.');
