@@ -126,7 +126,7 @@
       sheet.items.push({ v, i });
     });
     const name = esc(info(surah)?.name || '');
-    return pages.map((sheet, n) => {
+    const pageMarkup = pages.map((sheet, n) => {
       let title = '', text = '';
       sheet.items.forEach(({ v, i }) => {
         if (!v.numberInSurah) title += '<div class="verse bismillah" data-index="' + i + '"><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p></div>';
