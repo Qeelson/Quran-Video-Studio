@@ -169,3 +169,19 @@ if (html.includes('data-view="prayer-times"') || html.includes('data-view="tafsi
   throw new Error('Stage 5 must not reintroduce deferred Prayer Times, Tafsir or playback speed.');
 }
 console.log('Stage 5 cross-stage integration checks passed for core Quran reading, Stages 1–4, navigation, repeat modes, local storage, Android assets and offline cache.');
+
+
+// Android/WebView responsive compatibility regression checks.
+const androidHtml = fs.readFileSync('index.html','utf8');
+const androidCss = fs.readFileSync('styles.css','utf8');
+const androidWorkflow = fs.readFileSync('.github/workflows/android-apk.yml','utf8');
+if (!androidHtml.includes('viewport-fit=cover') || !androidHtml.includes('interactive-widget=resizes-content')) {
+  throw new Error('Mobile viewport and display-cutout configuration is missing.');
+}
+for (const token of ['safe-area-inset-top','safe-area-inset-bottom','pointer:coarse','min-height:48px','orientation:landscape','100dvh']) {
+  if (!androidCss.includes(token)) throw new Error('Android responsive compatibility rule is missing: '+token);
+}
+if (!androidWorkflow.includes('@capacitor/android@^7')) {
+  throw new Error('Android Capacitor platform build is missing.');
+}
+console.log('Android viewport, safe-area, touch-target and responsive-layout checks passed.');
