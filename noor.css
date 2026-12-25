@@ -77,3 +77,10 @@ body select,body .preferences-panel select,body input[type=text],body input[type
 .dua-video-arabic,.azkar-video-arabic{font-size:18px!important;line-height:1.7!important;padding:0 16px;text-align:center}
 #dua-video-seconds,#azkar-video-seconds{width:100%;box-sizing:border-box;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--text);font:inherit}
 .creator-entry-audio small{display:inline-block;padding:8px 14px;border:1px dashed var(--line);border-radius:999px;color:var(--primary);font-weight:600;cursor:pointer}
+
+/* Shared saved background thumbnail picker in Dua and Azkar creators. */
+.saved-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin-top:10px}
+.saved-media-tile{position:relative;display:block;min-width:0;aspect-ratio:1;border:2px solid var(--line);border-radius:12px;padding:0;overflow:hidden;background:var(--inset);color:var(--text);cursor:pointer}
+.saved-media-tile[aria-pressed=true]{border-color:var(--primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 22%,transparent)}
+.saved-media-tile img,.saved-media-tile video{display:block;width:100%;height:100%;object-fit:cover}
+.saved-media-tile span{position:absolute;left:4px;right:4px;bottom:4px;padding:3px 5px;border-radius:6px;background:rgba(0,0,0,.68);color:#fff;font-size:10px;text-align:center}
