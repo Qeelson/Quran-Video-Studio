@@ -6,6 +6,7 @@ on:
     paths:
       - 'index.html'
       - 'app.js'
+      - 'recorded-audio.js'
       - 'preview-engine.js'
       - 'local-renderer.js'
       - 'local-store.js'
@@ -59,7 +60,7 @@ jobs:
       - name: Prepare app web assets
         run: |
           mkdir -p www
-          cp index.html app.js preview-engine.js local-renderer.js local-store.js quran-data.js styles.css theme.css dua.css stage1.css stage1.js stage2.css stage2.js reader.js azkar.js azkar-data.js hisnul-muslim-data.js azkar-studio.js dua-data.js dua.js dua-studio.js toolbar.js mode.js noor.css khalaf-ayah-extractor.html khalaf-ayah-extractor.js icon.svg manifest.webmanifest sw.js www/
+          cp index.html recorded-audio.js app.js preview-engine.js local-renderer.js local-store.js quran-data.js styles.css theme.css dua.css stage1.css stage1.js stage2.css stage2.js reader.js azkar.js azkar-data.js hisnul-muslim-data.js azkar-studio.js dua-data.js dua.js dua-studio.js toolbar.js mode.js noor.css khalaf-ayah-extractor.html khalaf-ayah-extractor.js icon.svg manifest.webmanifest sw.js www/
           cp -r fonts assets www/
       - name: Install Capacitor
         run: npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/filesystem@^7 @capacitor/share@^7

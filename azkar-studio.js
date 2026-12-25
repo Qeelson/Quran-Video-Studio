@@ -40,4 +40,5 @@
  ['azkar-video-aspect','azkar-video-seconds','azkar-video-style','azkar-video-arabic-size','azkar-video-show-translation'].forEach(id=>$(id).addEventListener('input',()=>{saveSettings();updatePreview()}));['azkar-video-aspect','azkar-video-style','azkar-video-show-translation'].forEach(id=>$(id).addEventListener('change',()=>{saveSettings();updatePreview()}));
  document.addEventListener('viewchange',event=>{if(event.detail!=='azkarstudio')stopPreview()});
  (async()=>{try{await loadSavedAudio();renderEntries();await refreshSavedBackgrounds()}catch(error){status('Could not restore saved Azkar audio or backgrounds: '+error.message,true)}})();
+ document.addEventListener("viewchange",e=>{if(e.detail==="azkarstudio")loadSavedAudio().then(renderEntries).catch(()=>{})});
 })();

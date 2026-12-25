@@ -89,7 +89,7 @@
   <section id="dua-reading-panel" class="dua-reading-panel hidden">
     <div class="dua-reading-toolbar"><button type="button" class="secondary" id="dua-reading-back">← Back to Duas</button><div class="dua-reading-actions"><button type="button" class="secondary" id="dua-reading-size-down" aria-label="Decrease Arabic text size">A−</button><button type="button" class="secondary" id="dua-reading-size-up" aria-label="Increase Arabic text size">A+</button></div></div>
     <article id="dua-reading-content" class="dua-reading-content"></article>
-    <div class="dua-audio-panel"><div><span class="eyebrow">LISTEN</span><h3>Read aloud</h3><p class="hint">Uses an Arabic speech voice available on your device. This is pronunciation playback, not a recorded recitation.</p></div><div class="dua-audio-controls"><select id="dua-voice" aria-label="Arabic device voice"><option value="">Default Arabic voice</option></select><button type="button" class="primary" id="dua-speak">▶ Play</button><button type="button" class="secondary" id="dua-stop">Stop</button></div><p id="dua-audio-status" class="hint" role="status" aria-live="polite"></p></div>
+    <div class="dua-audio-panel"><div><span class="eyebrow">LISTEN</span><h3>Your recording</h3><p class="hint">Add your own audio for this dua. It is saved on this device and also used in Dua videos.</p></div><div class="dua-audio-controls"><button type="button" class="primary" id="dua-speak">▶ Play</button><button type="button" class="secondary" id="dua-stop">Stop</button><button type="button" class="secondary" id="dua-record">Add or replace audio</button></div><p id="dua-audio-status" class="hint" role="status" aria-live="polite"></p></div>
     <div class="dua-reading-navigation"><button type="button" class="secondary" id="dua-previous">← Previous</button><button type="button" class="secondary" id="dua-next">Next →</button></div>
   </section>
 </section><section id="profile-view" class="hidden">
@@ -227,6 +227,7 @@
   <script src="./reader.js"></script>
   <script src="./stage1.js"></script>
   <script src="./stage2.js"></script>
+  <script src="./recorded-audio.js"></script>
   <script src="./azkar-data.js"></script>
   <script src="./hisnul-muslim-data.js"></script>
   <script src="./azkar.js"></script>

@@ -35,4 +35,5 @@
  ['dua-video-aspect','dua-video-seconds','dua-video-style','dua-video-arabic-size','dua-video-show-title','dua-video-show-translation'].forEach(id=>$(id).addEventListener('input',()=>{saveSettings();updatePreview()}));['dua-video-aspect','dua-video-style','dua-video-show-title','dua-video-show-translation'].forEach(id=>$(id).addEventListener('change',()=>{saveSettings();updatePreview()}));
  document.addEventListener('viewchange',event=>{if(event.detail!=='duastudio')stopPreview()});
  (async()=>{try{await loadSavedAudio();renderEntries();await refreshSavedBackgrounds()}catch(error){status('Could not restore saved Dua audio or backgrounds: '+error.message,true)}})();
+ document.addEventListener("viewchange",e=>{if(e.detail==="duastudio")loadSavedAudio().then(renderEntries).catch(()=>{})});
 })();
