@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master]
   pull_request:
-    branches: [main, master, stage-3-phone-features]
+    branches: [main, master, stage-3-phone-features, stage-4-ramadan-study-circles]
 
 jobs:
   syntax:
