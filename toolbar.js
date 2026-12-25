@@ -72,6 +72,7 @@
       case 'quranvideo': return [home, ['←', 'Studio', view('studio')], ['settings', 'Video settings', send('go', 'settings')],
         ['▶', 'Preview', press('#play-preview')], ['✦', 'Create', press('#auto-create')]];
       case 'azkarstudio': return [home, ['←', 'Studio', view('studio')], ['▶', 'Preview', press('#azkar-video-preview')], ['✦', 'Create', press('#azkar-video-generate')]];
+      case 'duastudio': return [home, ['←', 'Studio', view('studio')], ['▶', 'Preview', press('#dua-video-preview')], ['✦', 'Create', press('#dua-video-generate')]];
       case 'settings': case 'editor': return [home, ['←', 'Back', send('go', 'quranvideo')], studio];
       default: return [home, quran, listen, studio, ['profile', 'Profile', view('profile')]];
     }
