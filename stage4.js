@@ -11,6 +11,23 @@
   const status = (message, error=false) => { const node=$('#s4-status'); if(node){node.textContent=message;node.dataset.error=String(error);} };
   const logFor = (data, day=today()) => data.ramadan.logs[day] || {};
   const currentCircle = data => data.circles.find(c=>c.id===data.selectedCircle) || data.circles[0] || null;
+  const weekStart = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'); };
+  const weekPages = m => m.week === weekStart() ? Number(m.weekPages||0) : 0;
+  // Totals cover the Ramadan that begins on the chosen date (at most 30 days).
+  const seasonLogs = r => Object.entries(r.logs).filter(([day]) => { const n = dayNumber(r.startDate, day); return !r.startDate || (n >= 1 && n <= 30); }).map(([, log]) => log);
+  // Combine two copies of a circle without losing anyone's progress.
+  function mergeCircle(mine, theirs) {
+    const members = new Map();
+    for (const m of [...(mine?.members||[]), ...theirs.members]) {
+      if (!m || !String(m.name||'').trim()) continue;
+      const key = String(m.name).trim().toLowerCase(), old = members.get(key);
+      if (!old) { members.set(key, { ...m }); continue; }
+      const week = [old.week||'', m.week||''].sort()[1];
+      members.set(key, { name: old.name, pages: Math.max(Number(old.pages||0), Number(m.pages||0)), ayahs: Math.max(Number(old.ayahs||0), Number(m.ayahs||0)),
+        week, weekPages: Math.max(old.week === week ? Number(old.weekPages||0) : 0, m.week === week ? Number(m.weekPages||0) : 0) });
+    }
+    return { ...theirs, members: [...members.values()] };
+  }
   const prayerNames = ['Fajr','Dhuhr','Asr','Maghrib','Isha'];
   function dayNumber(start, day=today()) {
     if (!start) return null;
@@ -20,12 +37,12 @@
   }
   function renderRamadan() {
     const data=read(), r=data.ramadan, day=today(), log=logFor(data,day), n=dayNumber(r.startDate);
-    const fasts=Object.values(r.logs).filter(x=>x.fasted).length;
-    const pages=Object.values(r.logs).reduce((sum,x)=>sum+Number(x.pages||0),0);
+    const fasts=seasonLogs(r).filter(x=>x.fasted).length;
+    const pages=seasonLogs(r).reduce((sum,x)=>sum+Number(x.pages||0),0);
     $('#s4-ramadan-panel').innerHTML =
       '<div class="s4-section-head"><div><span class="eyebrow">DAILY WORSHIP ROUTINE</span><h3>Ramadan Companion</h3><p>Set your local timetable and record your daily worship. Times are entered by you; the app does not guess prayer or fasting times.</p></div><span class="s4-count">'+fasts+' fasts logged</span></div>'+
       '<div class="s4-settings-grid"><label>First day of Ramadan<input type="date" id="s4-start-date" value="'+esc(r.startDate)+'"></label><label>Suhoor ends<input type="time" id="s4-suhoor" value="'+esc(r.suhoor)+'"></label><label>Iftar time<input type="time" id="s4-iftar" value="'+esc(r.iftar)+'"></label><button type="button" class="primary" data-s4-action="save-ramadan-settings">Save timetable</button></div>'+
-      '<div class="s4-summary-grid"><div><b>'+(n&&n>0?'Day '+n:'—')+'</b><span>'+(n&&n>0?'Ramadan day':'Set Ramadan start date')+'</span></div><div><b>'+fasts+'</b><span>Fasts recorded</span></div><div><b>'+pages+'</b><span>Quran pages read</span></div></div>'+
+      '<div class="s4-summary-grid"><div><b>'+(n>0&&n<=30?'Day '+n:'—')+'</b><span>'+(n>0&&n<=30?'Ramadan day':n>30?'Set the next start date':'Set Ramadan start date')+'</span></div><div><b>'+fasts+'</b><span>Fasts recorded</span></div><div><b>'+pages+'</b><span>Quran pages read</span></div></div>'+
       '<div class="s4-timetable"><article><small>SUHOOR ENDS</small><b>'+esc(r.suhoor||'Not set')+'</b></article><article><small>IFTAR</small><b>'+esc(r.iftar||'Not set')+'</b></article></div>'+
       '<div class="s4-daily-card"><div class="s4-section-head"><div><span class="eyebrow">TODAY · '+esc(day)+'</span><h4>Daily check-in</h4></div><label class="s4-check"><input type="checkbox" id="s4-fasted" '+(log.fasted?'checked':'')+'> Fast completed</label></div>'+
       '<div class="s4-prayers">'+prayerNames.map(name=>'<label><input type="checkbox" data-s4-prayer="'+name+'" '+(log.prayers?.[name]?'checked':'')+'> '+name+'</label>').join('')+'</div>'+
@@ -42,7 +59,7 @@
       (circle?'<div class="s4-circle-tools"><label>Selected circle<select id="s4-circle-select">'+circleList+'</select></label><button type="button" class="secondary" data-s4-action="export-circle">Share circle data</button></div>'+
       '<div class="s4-circle-card"><div class="s4-section-head"><div><span class="eyebrow">YOUR STUDY GROUP</span><h4>'+esc(circle.name)+'</h4><p>Reading goal: '+Number(circle.goal||20)+' pages per member</p></div><span class="s4-count">'+circle.members.length+' members</span></div>'+
       '<form id="s4-add-member" class="s4-inline-form"><label>Add member name<input name="member" maxlength="40" required placeholder="Member name"></label><button class="secondary" type="submit">Add member</button></form>'+
-      '<div class="s4-member-list">'+circle.members.map((m,i)=>'<article class="s4-member"><div><b>'+esc(m.name)+'</b><small>'+Number(m.pages||0)+' pages logged · '+Number(m.ayahs||0)+' ayahs logged</small><div class="s4-progress"><span style="width:'+Math.min(100,Number(m.pages||0)/Math.max(1,Number(circle.goal||20))*100)+'%"></span></div></div><div class="s4-member-actions"><input type="number" min="1" max="604" value="1" aria-label="Progress amount" data-s4-amount="'+i+'"><button type="button" class="secondary" data-s4-action="add-pages" data-member="'+i+'">+ Pages</button><button type="button" class="secondary" data-s4-action="add-ayahs" data-member="'+i+'">+ Ayahs</button></div></article>').join('')+'</div>'+
+      '<div class="s4-member-list">'+circle.members.map((m,i)=>'<article class="s4-member"><div><b>'+esc(m.name)+'</b><small>'+weekPages(m)+' pages this week · '+Number(m.pages||0)+' in total · '+Number(m.ayahs||0)+' ayahs logged</small><div class="s4-progress"><span style="width:'+Math.min(100,weekPages(m)/Math.max(1,Number(circle.goal||20))*100)+'%"></span></div></div><div class="s4-member-actions"><input type="number" min="1" max="604" value="1" aria-label="Progress amount" data-s4-amount="'+i+'"><button type="button" class="secondary" data-s4-action="add-pages" data-member="'+i+'">+ Pages</button><button type="button" class="secondary" data-s4-action="add-ayahs" data-member="'+i+'">+ Ayahs</button></div></article>').join('')+'</div>'+
       '<div class="s4-invite"><b>Share / join</b><p>Export the circle data and send it to members. They can import it on their device. Changes are not live-synchronised.</p><textarea id="s4-import-data" rows="3" placeholder="Paste a shared circle code here to join or update a circle"></textarea><div class="s4-actions"><button type="button" class="secondary" data-s4-action="import-circle">Import shared circle</button><button type="button" class="secondary" data-s4-action="delete-circle">Delete this circle</button></div></div></div>':
       '<div class="s4-empty">You have not created a study circle yet. Create one above to start tracking shared goals on this device.</div>')+
       '<p class="s4-note">Study Circles currently use share/import files for group updates. Real-time online accounts and cloud sync are not enabled in this GitHub Pages app.</p>';
@@ -69,7 +86,7 @@
     const payload=JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
     if(payload.type!=='quran-studio-study-circle'||!payload.circle?.name||!Array.isArray(payload.circle.members)) throw new Error('This is not a valid Quran Studio circle share code.');
     const data=read(), incoming=payload.circle, index=data.circles.findIndex(c=>c.id===incoming.id);
-    if(index>=0) data.circles[index]=incoming; else data.circles.push(incoming);
+    const merged=mergeCircle(data.circles[index],incoming); if(index>=0) data.circles[index]=merged; else data.circles.push(merged);
     data.selectedCircle=incoming.id; save(data); render(); status('Study circle imported on this device.');
   }
   function onSubmit(event) {
@@ -111,7 +128,7 @@
       const index=Number(button.dataset.member),member=circle.members[index];if(!member)return;
       const field=action==='add-pages'?'pages':'ayahs',amount=Number(button.parentElement.querySelector('[data-s4-amount]')?.value||1);
       if(!Number.isInteger(amount)||amount<1||amount>604)return status('Enter a whole number from 1 to 604.',true);
-      member[field]=Number(member[field]||0)+amount;save(data);renderCircles();status('Member progress updated.');
+      member[field]=Number(member[field]||0)+amount;if(field==='pages'){member.weekPages=weekPages(member)+amount;member.week=weekStart();}save(data);renderCircles();status('Member progress updated.');
     } else if(action==='delete-circle'&&circle){
       data.circles=data.circles.filter(c=>c.id!==circle.id);data.selectedCircle=data.circles[0]?.id||null;save(data);renderCircles();status('Study circle deleted from this device.');
     }
@@ -119,7 +136,7 @@
   function init() {
     if($('#stage4-view'))return;
     const section=document.createElement('section');section.id='stage4-view';section.className='hidden s4-view';
-    const footer=document.querySelector('footer');(footer?.parentNode||document.querySelector('.main'))?.insertBefore(section,footer||null);
+    document.querySelector('.main').append(section);
     section.addEventListener('click',onClick);section.addEventListener('change',onChange);section.addEventListener('submit',onSubmit);
     render();
     document.addEventListener('viewchange',event=>{if(event.detail==='stage4')render();});

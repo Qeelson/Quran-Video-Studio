@@ -92,12 +92,21 @@ if (!workflow.includes('@capacitor/geolocation')) throw new Error('Android geolo
 const stage2 = fs.readFileSync('stage2.js', 'utf8');
 for (const feature of ['MEMORISATION MODE','SPACED REVISION','s2-plan-days','s2-pages-read','dueAt','quran:opened']) if (!stage2.toLowerCase().includes(feature.toLowerCase())) throw new Error('Stage 2 feature is missing: ' + feature);
 const stage1 = fs.readFileSync('stage1.js', 'utf8');
-for (const feature of ['DAILY AYAH','data-s1-tab="juz"','data-s1-tab="saved"','STREAK_KEY','TASBIH_KEY','Sleep timer','Explore','60000','quran:profile-updated','sleepDeadline','textEditionForReciter']) if (!stage1.includes(feature)) throw new Error('Stage 1 feature is missing: ' + feature);
+for (const feature of ['DAILY AYAH','data-s1-tab="juz"','data-s1-tab="saved"','STREAK_KEY','TASBIH_KEY','Explore','60000','quran:profile-updated','textEditionForReciter']) if (!stage1.includes(feature)) throw new Error('Stage 1 feature is missing: ' + feature);
 if (stage1.includes("if(e.detail==='reader')markReadingDay()") || stage1.includes("dataset.view==='reader')markReadingDay()")) throw new Error('Reading streak must not be awarded just for opening the reader.');
 const reader = fs.readFileSync('reader.js', 'utf8');
-for (const feature of ['s1-sleep-minutes','s1-sleep-ayahs','s1-sleep-start','sleepAyahLimit','quran:ayah-played','stopForSleepLimit','sleepTimeInput.addEventListener(\'input\'','sleepAyahInput.addEventListener(\'input\'','not both']) if (!stage1.includes(feature)) throw new Error('Custom sleep timer feature is missing: ' + feature);
-if (!reader.includes("new CustomEvent('quran:ayah-played'")) throw new Error('Reader must report ayah playback progress to the custom sleep timer.');
+if (stage1.includes('Sleep timer') || !html.includes('id="sleep-timer-open"')) throw new Error('There must be one sleep timer, in the player.');
+if (!reader.includes("new CustomEvent('quran:ayah-played'")) throw new Error('Reader must report ayah playback progress to the sleep timer.');
+if (['off','ayah','surah'].some(mode => !html.includes('data-repeat="' + mode + '"'))) throw new Error('The player must offer ayah and Surah repeat.');
 if (!reader.includes("new CustomEvent('quran:profile-updated')")) throw new Error('Bookmark changes must notify the Stage 1 saved-ayah list.');
+// A stray closing tag here once pushed every later screen off the page.
+const opened = [];
+for (const [, closing, tag] of html.matchAll(/<(\/?)(main|section|div|dialog)\b/g)) {
+  if (!closing) opened.push(tag);
+  else if (opened.pop() !== tag) throw new Error('index.html has a mismatched </' + tag + '>.');
+}
+if (opened.length) throw new Error('index.html has unclosed tags: ' + opened.join(', '));
+
 console.log('Static assets, Android bundle, shared creator preview/export, local projects, reciter timing, per-item audio, repeats, Android release configuration and Stage 1 experience passed.');
 const stage2Updated = fs.readFileSync('stage2.js','utf8');
 for (const feature of ['Hide words','Reveal answer','repeat-ayah','repeat-surah','quran:repeat-mode','Your memorisation list','s2-plan-days','s2-pages-read']) if (!stage2Updated.includes(feature)) throw new Error('Stage 2 feature is missing: '+feature);
