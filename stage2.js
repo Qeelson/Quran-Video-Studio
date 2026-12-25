@@ -15,7 +15,7 @@
     const all=[...document.querySelectorAll('#verses .verse[data-index]')];
     if(!all.length)return null;
     let active=document.querySelector('#verses .verse.active')||all[0];
-    const readNumber=node=>Number(node?.querySelector('.verse-number')?.textContent||node?.querySelector('.ayah-end')?.getAttribute('aria-label')?.match(/\\d+/)?.[0]||0);
+    const readNumber=node=>Number(node?.querySelector('.verse-number')?.textContent?.trim()||node?.querySelector('.ayah-end')?.getAttribute('aria-label')?.match(/\d+/)?.[0]||0);
     let ayah=readNumber(active),arabic=active?.querySelector('.verse-arabic')?.textContent?.trim()||'';
     if(!ayah){
       const index=Number(active?.dataset.index||0);
@@ -30,21 +30,48 @@
   function ensureView(){
     if($('#stage2-view'))return;
     const section=document.createElement('section');section.id='stage2-view';section.className='hidden s2-view';
-    section.innerHTML='<div class="s2-hero"><span class="eyebrow">MEMORISE · REVISE · READ</span><h2>Build a steady Quran routine</h2><p>Keep your memorisation organised and make a reading plan you can maintain.</p></div><div class="s2-tabs" role="tablist"><button type="button" data-s2-tab="hifz" aria-pressed="true">Hifz</button><button type="button" data-s2-tab="review" aria-pressed="false">Revision</button><button type="button" data-s2-tab="plan" aria-pressed="false">Reading plan</button></div><div id="s2-hifz-panel" class="s2-panel"></div><div id="s2-review-panel" class="s2-panel hidden"></div><div id="s2-plan-panel" class="s2-panel hidden"></div><p class="s2-note">Your memorisation records and reading plan are saved on this device.</p>';
+    section.innerHTML='<div class="s2-hero"><span class="eyebrow">MEMORISE · REVISE · READ</span><h2>Build a steady Quran routine</h2><p>Keep your memorisation organised and make a reading plan you can maintain.</p></div><div class="s2-tabs" role="tablist"><button type="button" data-s2-tab="hifz" aria-pressed="true">Hifz</button><button type="button" data-s2-tab="review" aria-pressed="false">Muraja’ah</button><button type="button" data-s2-tab="plan" aria-pressed="false">Reading plan</button></div><div id="s2-hifz-panel" class="s2-panel"></div><div id="s2-review-panel" class="s2-panel hidden"></div><div id="s2-plan-panel" class="s2-panel hidden"></div><p class="s2-note">Your memorisation records and reading plan are saved on this device.</p>';
     const main=$('.main');const footer=main?.querySelector('footer');if(footer)footer.before(section);else main?.append(section);
     section.addEventListener('click',onClick);
     section.addEventListener('change',onChange);
     render();
   }
-  let revealed=false,practiceKey='';
+  let revealed=false,practiceKey='',selectedAyah=null,selectionSurah=1,surahCatalog=[],selectionVerses=[],loadedSelectionSurah=0,selectionLoadToken=0;
+  const practiceAyah=()=>selectedAyah||currentAyah();
+  async function setupAyahSelector(){
+    try{
+      surahCatalog=await window.QuranData.surahs();
+      const current=currentAyah(), initial=current||{surah:1,ayah:1};
+      selectionSurah=Number(initial.surah)||1;
+      const select=$('#s2-surah-select');
+      if(select)select.innerHTML=surahCatalog.map(x=>'<option value="'+Number(x.number)+'">'+Number(x.number)+'. '+esc(x.englishName)+'</option>').join('');
+      if(select)select.value=String(selectionSurah);
+      await loadSelectedAyah(Number(initial.ayah)||1);
+    }catch(error){const host=$('#s2-hifz-panel');if(host)host.insertAdjacentHTML('afterbegin','<p class="s2-status" role="status">Could not load the Surah list. Check your connection and try again.</p>');}
+  }
+  async function loadSelectedAyah(ayahNumber){
+    const token=++selectionLoadToken,select=$('#s2-ayah-select');
+    try{
+      if(!selectionVerses.length||loadedSelectionSurah!==selectionSurah){
+        const reciter=(()=>{try{return JSON.parse(localStorage.getItem('quranStudioProfile')||'{}').reciter||'abu-bakr-shatri'}catch(_){return 'abu-bakr-shatri'}})();
+        const loaded=await window.QuranData.verses(selectionSurah,reciter);if(token!==selectionLoadToken)return;selectionVerses=loaded;loadedSelectionSurah=selectionSurah;
+      }
+      if(token!==selectionLoadToken)return;
+      const chosen=selectionVerses.find(x=>Number(x.numberInSurah)===Number(ayahNumber));
+      if(!chosen)throw new Error('That ayah is not available in the selected text edition.');
+      selectedAyah={surah:selectionSurah,ayah:Number(chosen.numberInSurah),arabic:String(chosen.arabic||''),textEdition:edition()};
+      if(select){select.innerHTML=selectionVerses.filter(x=>Number(x.numberInSurah)>0).map(x=>'<option value="'+Number(x.numberInSurah)+'">Ayah '+Number(x.numberInSurah)+'</option>').join('');select.value=String(selectedAyah.ayah);}
+      renderHifz();
+    }catch(error){if(token!==selectionLoadToken)return;selectedAyah=null;const host=$('#s2-hifz-panel');if(host)host.insertAdjacentHTML('afterbegin','<p class="s2-status" role="status">'+esc(error.message||'Could not load this ayah.')+'</p>');}
+  }
   function renderHifz(){
     const host=$('#s2-hifz-panel');if(!host)return;
-    const current=currentAyah(),item=current?getItem(current.surah,current.ayah,current.textEdition):null;
+    const current=practiceAyah(),item=current?getItem(current.surah,current.ayah,current.textEdition):null;
     const words=current?.arabic.split(/\s+/).filter(Boolean)||[];
     const hide=words.map((word,i)=>({word,i})).filter(x=>x.i%3===1||x.i===words.length-1);
     const practice=current&&practiceKey===key(current.surah,current.ayah,current.textEdition);
     const due=state().hifz.filter(x=>x.dueAt<=Date.now()).length;
-    host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">MEMORISATION MODE</span><h3>Practise the ayah you are reading</h3><p>Open a Surah in the Quran reader, select an ayah, then add it here.</p></div><span class="s2-count">'+state().hifz.length+' saved</span></div>'+
+    host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">MEMORISATION MODE</span><h3>Choose an ayah to memorise</h3><p>Select a Surah and ayah here, or open an ayah in the Quran reader.</p></div><span class="s2-count">'+state().hifz.length+' saved</span></div><div class="s2-ayah-picker"><label for="s2-surah-select">Surah<select id="s2-surah-select">'+surahCatalog.map(x=>'<option value="'+Number(x.number)+'" '+(Number(x.number)===selectionSurah?'selected':'')+'>'+Number(x.number)+'. '+esc(x.englishName)+'</option>').join('')+'</select></label><label for="s2-ayah-select">Ayah<select id="s2-ayah-select">'+Array.from({length:Number(surahCatalog.find(x=>Number(x.number)===selectionSurah)?.numberOfAyahs)||1},(_,i)=>'<option value="'+(i+1)+'" '+(current&&Number(i+1)===Number(current.ayah)?'selected':'')+'>Ayah '+(i+1)+'</option>').join('')+'</select></label></div>'+
       (current?'<article class="s2-current"><div class="s2-reference">CURRENT AYAH · '+current.surah+':'+current.ayah+'</div><p class="s2-arabic" dir="rtl" lang="ar">'+(practice&&!revealed?words.map((w,i)=>hide.some(h=>h.i===i)?'<span class="s2-hidden-word" aria-label="Hidden word">•••</span>':esc(w)).join(' '):esc(current.arabic))+'</p><div class="s2-actions"><button type="button" class="primary" data-s2-action="add-current">'+(item?'Saved to Hifz':'Add ayah to Hifz')+'</button><button type="button" class="secondary" data-s2-action="repeat-ayah">Repeat Ayah</button><button type="button" class="secondary" data-s2-action="repeat-surah">Repeat Surah</button><button type="button" class="secondary" data-s2-action="repeat-off">Repeat off</button><span id="s2-repeat-status" class="s2-repeat-status" aria-live="polite">Choose Repeat Ayah or Repeat Surah.</span><button type="button" class="secondary" data-s2-action="practice-current">'+(practice?'Restart practice':'Hide words')+'</button><button type="button" class="secondary" data-s2-action="reveal" '+(!practice?'disabled':'')+'>'+(revealed?'Hide again':'Reveal answer')+'</button></div><p class="s2-status" aria-live="polite">'+(item?'Status: '+esc(item.status)+' · '+(item.dueAt<=Date.now()?'Due for revision':'Next review '+new Date(item.dueAt).toLocaleDateString()):'Add this ayah to begin tracking memorisation.')+'</p><div class="s2-actions"><button type="button" class="secondary" data-s2-action="memorised" '+(!item?'disabled':'')+'>I memorised it</button><button type="button" class="secondary" data-s2-action="again" '+(!item?'disabled':'')+'>Review again</button></div></article>':'<div class="s2-empty">Open the Quran reader and choose an ayah to start memorising.</div>')+
       '<div class="s2-summary-grid"><div><b>'+state().hifz.filter(x=>x.status==='memorised').length+'</b><span>Memorised</span></div><div><b>'+due+'</b><span>Due to revise</span></div><div><b>'+state().hifz.length+'</b><span>In your list</span></div></div>'+ (state().hifz.length?'<h4>Your memorisation list</h4>'+state().hifz.map(x=>'<article class=\'s2-review-row\'><div><b>Surah '+x.surah+' · Ayah '+x.ayah+'</b><small>'+esc(x.status)+'</small></div><button type=\'button\' class=\'secondary\' data-s2-action=\'open-review\' data-key=\''+esc(x.key)+'\'>Practise</button></article>').join(''):'<div class=\'s2-empty\'>Your saved ayahs will appear here.</div>');
   }
@@ -52,7 +79,7 @@
     const host=$('#s2-review-panel');if(!host)return;
     const items=state().hifz.slice().sort((a,b)=>a.dueAt-b.dueAt),due=items.filter(x=>x.dueAt<=Date.now()),later=items.filter(x=>x.dueAt>Date.now());
     const row=x=>'<article class="s2-review-row"><div><b>Surah '+x.surah+' · Ayah '+x.ayah+'</b><small>'+esc(x.textEdition||'Quran text')+' · '+esc(x.status)+' · '+(x.dueAt<=Date.now()?'Due now':'Due '+new Date(x.dueAt).toLocaleDateString())+'</small></div><button type="button" class="secondary" data-s2-action="open-review" data-key="'+esc(x.key)+'">Practise</button></article>';
-    host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">SPACED REVISION</span><h3>Your revision queue</h3><p>Review ayahs when they are due. Each successful review moves the next reminder further out.</p></div><span class="s2-count">'+due.length+' due</span></div>'+(due.length?'<h4>Due now</h4>'+due.map(row).join(''):'<div class="s2-empty">Nothing is due right now. Keep memorising and your next reviews will appear here.</div>')+(later.length?'<h4 class="s2-later-heading">Coming up</h4>'+later.map(row).join(''):'')+'<p class="s2-note">Review intervals: 1, 3, 7, 14 and 30 days. Mark an ayah memorised after practising it to schedule its next review.</p>';
+    host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">MURAJAAH · SPACED REVISION</span><h3>Your Muraja’ah queue</h3><p>Review ayahs when they are due. Each successful review moves the next reminder further out.</p></div><span class="s2-count">'+due.length+' due</span></div>'+(due.length?'<h4>Due now</h4>'+due.map(row).join(''):'<div class="s2-empty">Nothing is due right now. Keep memorising and your next reviews will appear here.</div>')+(later.length?'<h4 class="s2-later-heading">Coming up</h4>'+later.map(row).join(''):'')+'<p class="s2-note">Review intervals: 1, 3, 7, 14 and 30 days. Mark an ayah memorised after practising it to schedule its next review.</p>';
   }
   function renderPlan(){
     const host=$('#s2-plan-panel');if(!host)return;
@@ -73,7 +100,7 @@
   function onClick(event){
     const tab=event.target.closest('[data-s2-tab]');if(tab){openTab(tab.dataset.s2Tab);return}
     const button=event.target.closest('[data-s2-action]');if(!button)return;
-    const action=button.dataset.s2Action,data=state(),current=currentAyah();
+    const action=button.dataset.s2Action,data=state(),current=practiceAyah();
     if(action==='add-current'&&current){
       if(!getItem(current.surah,current.ayah,current.textEdition)){data.hifz.unshift({key:key(current.surah,current.ayah,current.textEdition),surah:current.surah,ayah:current.ayah,textEdition:current.textEdition,arabic:current.arabic,status:'learning',stage:0,dueAt:Date.now(),createdAt:Date.now()});write(data)}
       render();return;
@@ -82,13 +109,13 @@
     if(action==='practice-current'&&current){practiceKey=key(current.surah,current.ayah,current.textEdition);revealed=false;renderHifz();return}
     if(action==='reveal'){revealed=!revealed;renderHifz();return}
     if((action==='memorised'||action==='again')&&current){
-      const item=getItem(current.surah,current.ayah,current.textEdition);if(!item)return;
+      const item=data.hifz.find(x=>x.key===key(current.surah,current.ayah,current.textEdition));if(!item)return;
       if(action==='again'){item.status='review';item.stage=0;item.dueAt=Date.now()}
       else{item.status='memorised';item.stage=Math.min(5,Number(item.stage||0)+1);const days=[1,3,7,14,30][Math.max(0,item.stage-1)];item.dueAt=Date.now()+days*86400000;item.lastReviewed=Date.now()}
       write(data);revealed=false;render();return;
     }
     if(action==='open-review'){
-      const item=data.hifz.find(x=>x.key===button.dataset.key);if(item){openReader(item.surah,item.ayah);openTab('hifz');practiceKey=item.key;revealed=false;setTimeout(render,80)}return;
+      const item=data.hifz.find(x=>x.key===button.dataset.key);if(item){selectionSurah=Number(item.surah);practiceKey=item.key;revealed=false;selectedAyah={surah:selectionSurah,ayah:Number(item.ayah),arabic:String(item.arabic||''),textEdition:item.textEdition||edition()};openTab('hifz');const surahSelect=$('#s2-surah-select');if(surahSelect)surahSelect.value=String(selectionSurah);const total=Number(surahCatalog.find(x=>Number(x.number)===selectionSurah)?.numberOfAyahs)||Number(item.ayah);const ayahSelect=$('#s2-ayah-select');if(ayahSelect){ayahSelect.innerHTML=Array.from({length:total},(_,i)=>'<option value="'+(i+1)+'">Ayah '+(i+1)+'</option>').join('');ayahSelect.value=String(item.ayah);}renderHifz();}return;
     }
     if(action==='start-plan'){
       const days=Number($('#s2-plan-days')?.value||30);data.plan={days,startedAt:Date.now()};data.logs={};write(data);renderPlan();return;
@@ -100,10 +127,18 @@
     if(action==='reset-plan'){data.plan=null;data.logs={};write(data);renderPlan()}
   }
   function hostStatus(message){const el=$('#s2-plan-panel .s2-status');if(el)el.textContent=message}
-  function onChange(event){if(event.target.id==='s2-plan-days')renderPlan()}
-  document.addEventListener('quran:opened',()=>{if($('#stage2-view'))renderHifz()});
+  async function onChange(event){
+    if(event.target.id==='s2-plan-days'){renderPlan();return}
+    if(event.target.id==='s2-surah-select'){
+      selectionSurah=Number(event.target.value)||1;selectionVerses=[];selectedAyah=null;
+      await loadSelectedAyah(1);return;
+    }
+    if(event.target.id==='s2-ayah-select'){await loadSelectedAyah(Number(event.target.value));}
+  }
+  document.addEventListener('quran:opened',event=>{if($('#stage2-view')){selectedAyah=null;const detail=event.detail||{};if(detail.surah&&detail.ayah){selectionSurah=Number(detail.surah);const select=$('#s2-surah-select');if(select)select.value=String(selectionSurah);selectionVerses=[];loadedSelectionSurah=0;loadSelectedAyah(Number(detail.ayah));}else renderHifz();}});
   document.addEventListener('viewchange',event=>{if(event.detail==='stage2'){ensureView();render()}});
   document.addEventListener('quran:profile-updated',()=>{if($('#stage2-view'))render()});
   document.addEventListener('click',event=>{const button=event.target.closest('[data-go="stage2"]');if(button){ensureView();document.querySelectorAll('.main > section[id$="-view"]').forEach(section=>section.classList.add('hidden'));$('#editor-view')?.classList.add('hidden');$('#stage2-view').classList.remove('hidden');document.body.dataset.view='stage2';$('#page-title').textContent='Hifz & Reading Plans';openTab('hifz')}});
   ensureView();
+  setupAyahSelector();
 })();
