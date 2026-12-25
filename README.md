@@ -145,3 +145,12 @@ Do not merge the stacked feature branches or publish a release until the validat
 - Status and navigation bars use the app's dark background and light system icons.
 - The Quran reader sticky toolbar respects the browser safe-area top inset and its Surah selector, Read/Listen controls and reader options have larger touch targets on phones.
 - This preserves the existing layout while addressing top-edge overlap. Verify on real devices with gesture and three-button navigation before release.
+
+
+## Mushaf page reading
+
+- Mushaf View now presents one Madani page at a time using the page numbers supplied by the selected verified Quran text.
+- Use Previous and Next controls, swipe left or up for the next page, and swipe right or down for the previous page.
+- Page navigation follows the adjacent Surah when the current Surah's first or last page is reached.
+- Translation View remains available and the existing audio player and reciter controls are preserved.
+- The current page is typeset from the verified digital Quran text in a Mushaf-style frame; it is not yet a scanned facsimile image of the printed page. Exact scanned-page assets require a verified source and redistribution permission.
