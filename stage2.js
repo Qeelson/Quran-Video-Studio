@@ -40,7 +40,7 @@
     section.addEventListener('change',onChange);
     render();
   }
-  let revealed=false,practiceKey='',selectedAyah=null,selectionSurah=1,surahCatalog=[],selectionVerses=[],loadedSelectionSurah=0,selectionLoadToken=0,hideMode='some',sessionOn=false;
+  let revealed=false,practiceKey='',selectedAyah=null,selectionSurah=1,surahCatalog=[],selectionVerses=[],loadedSelectionSurah=0,selectionLoadToken=0,hideMode='some',sessionOn=false,times=3;
   const shown=new Set();
   const surahName=n=>surahCatalog.find(x=>Number(x.number)===Number(n))?.englishName||'Surah '+n;
   const label=x=>esc(surahName(x.surah))+' '+Number(x.surah)+':'+Number(x.ayah);
@@ -93,7 +93,7 @@
     host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">MEMORISATION MODE</span><h3>Choose what to memorise</h3><p>Pick one ayah, or add a range of ayahs at once.</p></div><span class="s2-count">🔥 '+streak(data)+' day streak</span></div>'+
       '<div class="s2-ayah-picker"><label for="s2-surah-select">Surah<select id="s2-surah-select">'+surahCatalog.map(x=>'<option value="'+Number(x.number)+'" '+(Number(x.number)===selectionSurah?'selected':'')+'>'+Number(x.number)+'. '+esc(x.englishName)+'</option>').join('')+'</select></label><label for="s2-ayah-select">Ayah<select id="s2-ayah-select">'+options(1,total,Number(current?.ayah))+'</select></label><label for="s2-ayah-to">Up to ayah<select id="s2-ayah-to">'+options(Number(current?.ayah)||1,total,Number(current?.ayah)||1)+'</select></label>'+button('add-range','Add range to Hifz')+'</div>'+
       (current?'<article class="s2-current"><div class="s2-reference">'+label(current)+(sessionOn?' · REVIEW SESSION, '+due+' left':'')+'</div><p class="s2-arabic" dir="rtl" lang="ar">'+practiceText(current,practice)+'</p>'+(current.english?'<p class="s2-meaning">'+esc(current.english)+'</p>':'')+
-        '<div class="s2-actions">'+button('add-current',item?'Saved to Hifz':'Add ayah to Hifz','','primary')+button('repeat-ayah','Repeat Ayah')+button('repeat-surah','Repeat Surah')+button('repeat-off','Repeat off')+'<span id="s2-repeat-status" class="s2-repeat-status" aria-live="polite">Choose Repeat Ayah or Repeat Surah.</span></div>'+
+        '<div class="s2-actions">'+button('add-current',item?'Saved to Hifz':'Add ayah to Hifz','','primary')+'</div><div class="s2-actions">'+button('repeat-ayah','▶ Play ayah','','primary')+button('play-range','▶ Play range')+button('repeat-surah','▶ Play Surah')+button('repeat-off','■ Stop')+'<label class="s2-times">Times <select id="s2-times">'+[1,3,5,10,0].map(n=>'<option value="'+n+'"'+(n===times?' selected':'')+'>'+(n||'Until stopped')+'</option>').join('')+'</select></label><span id="s2-repeat-status" class="s2-repeat-status" aria-live="polite">Play it here as many times as you need.</span></div>'+
         '<div class="s2-actions"><select id="s2-hide-mode" aria-label="How to hide the ayah"><option value="some"'+(hideMode==='some'?' selected':'')+'>Hide some words</option><option value="letters"'+(hideMode==='letters'?' selected':'')+'>Show first letters only</option><option value="all"'+(hideMode==='all'?' selected':'')+'>Hide all words</option></select>'+button('practice-current',practice?'Restart practice':'Hide words')+button('reveal',revealed?'Hide again':'Reveal answer',practice?'':'disabled')+'</div>'+
         '<p class="s2-status" aria-live="polite">'+(item?'Status: '+esc(item.status)+' · '+(item.dueAt<=Date.now()?'Due for revision':'Next review '+new Date(item.dueAt).toLocaleDateString()):'Add this ayah to begin tracking memorisation.')+(practice&&!revealed?' · Tap a hidden word to show it.':'')+'</p><div class="s2-actions">'+button('memorised','I memorised it',item?'':'disabled')+button('again','Review again',item?'':'disabled')+'</div></article>':'<div class="s2-empty">Choose a Surah and ayah to start memorising.</div>')+
       '<div class="s2-summary-grid"><div><b>'+data.hifz.filter(x=>x.status==='memorised').length+'</b><span>Memorised</span></div><div><b>'+due+'</b><span>Due to revise</span></div><div><b>'+data.hifz.length+'</b><span>In your list</span></div></div>'+
@@ -147,7 +147,14 @@
       if(!getItem(current.surah,current.ayah,current.textEdition)){data.hifz.unshift({key:key(current.surah,current.ayah,current.textEdition),surah:current.surah,ayah:current.ayah,textEdition:current.textEdition,arabic:current.arabic,status:'learning',stage:0,dueAt:Date.now(),createdAt:Date.now(),english:current.english||''});touch(data);write(data)}
       render();return;
     }
-    if(action==='repeat-ayah'||action==='repeat-surah'||action==='repeat-off'){const mode=action==='repeat-ayah'?'ayah':action==='repeat-surah'?'surah':'off';document.dispatchEvent(new CustomEvent('quran:repeat-mode',{detail:{mode}}));const note=$('#s2-repeat-status');if(note)note.textContent=mode==='off'?'Repeat is off':mode==='ayah'?'Repeating the current ayah':'Repeating the whole Surah';return}
+    if(action==='repeat-ayah'||action==='repeat-surah'||action==='play-range'||action==='repeat-off'){
+      const mode=action==='repeat-ayah'?'ayah':action==='repeat-surah'?'surah':'off';document.dispatchEvent(new CustomEvent('quran:repeat-mode',{detail:{mode}}));
+      if(action==='repeat-off'){AyahPlayer.stop();playStatus('Stopped.');return}
+      if(!current)return;
+      let from=current.ayah,to=current.ayah;
+      if(action==='repeat-surah'){from=1;to=ayahCount()}
+      if(action==='play-range'){from=Number($('#s2-ayah-select')?.value)||current.ayah;to=Math.max(from,Number($('#s2-ayah-to')?.value)||from)}
+      AyahPlayer.play(Array.from({length:to-from+1},(_,i)=>({surah:current.surah,ayah:from+i})),{times,textEdition:current.textEdition,onStatus:playStatus});return}
     if(action==='practice-current'&&current){practiceKey=key(current.surah,current.ayah,current.textEdition);revealed=false;shown.clear();renderHifz();return}
     if(action==='reveal'){revealed=!revealed;renderHifz();return}
     if((action==='memorised'||action==='again')&&current){
@@ -172,6 +179,7 @@
     if(action==='reset-plan'){if(!window.confirm('Reset your reading plan and its progress?'))return;data.plan=null;data.logs={};write(data);renderPlan()}
   }
   function openItem(item){
+    AyahPlayer.stop();
     selectionSurah=Number(item.surah);practiceKey=item.key;revealed=false;shown.clear();selectionLoadToken++;
     selectedAyah={surah:selectionSurah,ayah:Number(item.ayah),arabic:String(item.arabic||''),english:String(item.english||''),textEdition:item.textEdition||edition()};
     openTab('hifz');
@@ -200,10 +208,13 @@
       openReader(first.surah.number,first.numberInSurah);
     }catch(error){hostStatus('Could not open page '+page+'. Check your connection, or open it from the Quran tab.')}
   }
+  function playStatus(message){const el=$('#s2-repeat-status');if(el)el.textContent=message}
   function hostStatus(message){const el=$('#s2-plan-panel .s2-status');if(el)el.textContent=message}
   async function onChange(event){
+    if(event.target.id==='s2-surah-select'||event.target.id==='s2-ayah-select')AyahPlayer.stop();
     if(event.target.id==='s2-hide-mode'){hideMode=event.target.value;shown.clear();renderHifz();return}
     if(event.target.id==='s2-ayah-to')return;
+    if(event.target.id==='s2-times'){times=Number(event.target.value);return}
     if(event.target.id==='s2-surah-select'){
       sessionOn=false;selectionSurah=Number(event.target.value)||1;selectionVerses=[];selectedAyah=null;
       await loadSelectedAyah(1);return;

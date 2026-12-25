@@ -489,6 +489,7 @@
 
   async function play(index, time = 0) {
     if (!verses.length) return;
+    window.AyahPlayer?.stop();
     mode = 'listen'; applyReaderSettings();
     await prepareNativePlayback();
     silence();
@@ -885,6 +886,7 @@
     const button = event.target.closest('[data-repeat]');
     if (button) { setRepeat(button.dataset.repeat); showRepeatMenu(false); }
   });
+  document.addEventListener('quran:inline-play', () => { if (wantPlay) pause(); });
   document.addEventListener('quran:repeat-mode', event => setRepeat(event.detail?.mode));
   $('#listen-reciter').addEventListener('change', async e => {
     const selected = e.target.value, playing = wantPlay;
