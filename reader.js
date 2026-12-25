@@ -145,7 +145,7 @@
       '<span data-mushaf-page-label aria-live="polite"></span>' +
       '<button type="button" class="secondary" data-mushaf-page="1" aria-label="Next page">Next →</button></div>' +
       '<div class="mushaf-pages">' + pageMarkup + '</div>' +
-      '<p class="mushaf-swipe-hint">Swipe left or up for the next page. Swipe right or down for the previous page.</p></div>';
+      '<p class="mushaf-swipe-hint">Swipe left for the next page, right for the previous page.</p></div>';
   }
 
   function renderMushafPager(selectFirst = false) {
@@ -224,7 +224,6 @@
   function select(index, scroll) {
     current = Math.max(0, Math.min(verses.length - 1, index));
     if ($('#reader-view')?.dataset.readingLayout === 'mushaf') {
-      const activePage = document.querySelector('#verses .mushaf-page[data-first-index]');
       const pageForVerse = [...document.querySelectorAll('#verses .mushaf-page')].find(page =>
         current >= Number(page.dataset.firstIndex) && current <= Number(page.dataset.lastIndex));
       if (pageForVerse) {
@@ -809,8 +808,9 @@
     if (!mushafTouchStart || $('#reader-view')?.dataset.readingLayout !== 'mushaf') { mushafTouchStart = null; return; }
     const touch = event.changedTouches[0], dx = touch.clientX - mushafTouchStart.x, dy = touch.clientY - mushafTouchStart.y;
     mushafTouchStart = null;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 55) return;
-    changeMushafPage((Math.abs(dx) >= Math.abs(dy) ? dx < 0 : dy < 0) ? 1 : -1);
+    // Only a clearly sideways swipe turns the page, so scrolling down a long page never does.
+    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    changeMushafPage(dx < 0 ? 1 : -1);
   }, { passive: true });
 
   $('#surah-search').addEventListener('input', renderList);

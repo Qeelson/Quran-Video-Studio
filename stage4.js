@@ -67,7 +67,7 @@
   function render() {
     const data=read();
     const tab=document.querySelector('[data-s4-tab][aria-pressed="true"]')?.dataset.s4Tab||'ramadan';
-    $('#stage4-view').innerHTML='<div class="s4-hero"><span class="eyebrow">STAGE 4 · RAMADAN & COMMUNITY</span><h2>Build a steady routine, together</h2><p>Keep track of Ramadan worship and organise Quran study with a small circle.</p></div>'+
+    $('#stage4-view').innerHTML='<div class="s4-hero"><span class="eyebrow">RAMADAN & COMMUNITY</span><h2>Build a steady routine, together</h2><p>Keep track of Ramadan worship and organise Quran study with a small circle.</p></div>'+
       '<div class="s4-tabs" role="tablist"><button type="button" data-s4-tab="ramadan" aria-pressed="'+(tab==='ramadan')+'">Ramadan Companion</button><button type="button" data-s4-tab="circles" aria-pressed="'+(tab==='circles')+'">Study Circles</button></div>'+
       '<section id="s4-ramadan-panel" class="s4-panel '+(tab==='ramadan'?'':'hidden')+'"></section><section id="s4-circles-panel" class="s4-panel '+(tab==='circles'?'':'hidden')+'"></section><p id="s4-status" class="s4-status" role="status" aria-live="polite"></p>';
     renderRamadan(); renderCircles();
@@ -136,7 +136,8 @@
   function init() {
     if($('#stage4-view'))return;
     const section=document.createElement('section');section.id='stage4-view';section.className='hidden s4-view';
-    document.querySelector('.main').append(section);
+    const main = document.querySelector('.main'), footer = main.querySelector(':scope > footer');
+    if (footer) footer.before(section); else main.append(section);
     section.addEventListener('click',onClick);section.addEventListener('change',onChange);section.addEventListener('submit',onSubmit);
     render();
     document.addEventListener('viewchange',event=>{if(event.detail==='stage4')render();});

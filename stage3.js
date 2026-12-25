@@ -211,7 +211,7 @@
     const reciters = QuranData.availableReciters || [];
     const profile = (() => { try { return JSON.parse(localStorage.getItem('quranStudioProfile') || '{}'); } catch (_) { return {}; } })();
     const selected = reciters.some(r => r.id === profile.reciter) ? profile.reciter : 'abu-bakr-shatri';
-    host.innerHTML = '<div class="s3-hero"><span class="eyebrow">STAGE 3 · PHONE FEATURES</span><h2>Make Quran Studio part of your daily routine</h2><p>Find the Qibla, set reading reminders and keep recitations available offline.</p></div>' +
+    host.innerHTML = '<div class="s3-hero"><span class="eyebrow">PHONE FEATURES</span><h2>Make Quran Studio part of your daily routine</h2><p>Find the Qibla, set reading reminders and keep recitations available offline.</p></div>' +
       '<div class="s3-tabs" role="tablist"><button type="button" data-s3-tab="qibla" aria-pressed="true">Qibla</button><button type="button" data-s3-tab="reminders" aria-pressed="false">Reminders</button><button type="button" data-s3-tab="offline" aria-pressed="false">Offline audio</button></div>' +
       '<section class="s3-panel" id="s3-qibla-panel"><div class="s3-section-head"><div><span class="eyebrow">DIRECTION OF THE KAABA</span><h3>Qibla compass</h3><p>Allow location and compass access, then hold your phone flat.</p></div></div><div class="s3-compass-wrap"><div class="s3-compass"><span class="s3-north">N</span><span class="s3-east">E</span><span class="s3-south">S</span><span class="s3-west">W</span><div class="s3-needle" id="s3-compass-needle"><span>▲</span></div></div><div><b id="s3-bearing">Not calculated</b><small id="s3-heading">Compass not active</small><small id="s3-location">Your location is used only to calculate the direction.</small></div></div><button type="button" class="primary" id="s3-find-qibla">Find Qibla direction</button><p class="s3-status" id="s3-qibla-status" aria-live="polite">Your location is not requested until you tap the button.</p></section>' +
       '<section class="s3-panel hidden" id="s3-reminders-panel"><div class="s3-section-head"><div><span class="eyebrow">BUILD A CONSISTENT HABIT</span><h3>Reading reminders</h3><p>Choose when Quran Studio should remind you.</p></div></div><label class="s3-setting"><span><b>Daily Quran reading</b><small>A gentle daily reminder to read.</small></span><input type="checkbox" id="s3-daily-enabled" ' + (reminder.daily ? 'checked' : '') + '></label><label class="s3-time">Daily reminder time<input type="time" id="s3-daily-time" value="' + esc(reminder.dailyTime || '20:00') + '"></label><label class="s3-setting"><span><b>Friday · Surah Al-Kahf</b><small>A weekly reminder every Friday.</small></span><input type="checkbox" id="s3-friday-enabled" ' + (reminder.friday ? 'checked' : '') + '></label><label class="s3-time">Friday reminder time<input type="time" id="s3-friday-time" value="' + esc(reminder.fridayTime || '09:00') + '"></label><button type="button" class="primary" id="s3-save-reminders">Save reminders</button><p class="s3-status" id="s3-reminder-status" aria-live="polite">On Android, reminders can be delivered when the app is closed.</p></section>' +
@@ -249,7 +249,8 @@
     if ($('#stage3-view')) return;
     const section = document.createElement('section');
     section.id = 'stage3-view'; section.className = 'hidden s3-view';
-    document.querySelector('.main').append(section);
+    const main = document.querySelector('.main'), footer = main.querySelector(':scope > footer');
+    if (footer) footer.before(section); else main.append(section);
     render();
     document.addEventListener('viewchange', event => {
       if (event.detail === 'stage3') { renderDownloads().catch(() => {}); }
