@@ -36,7 +36,7 @@
     section.addEventListener('change',onChange);
     render();
   }
-  let revealed=false,practiceKey='',selectedAyah=null,selectionSurah=1,surahCatalog=[],selectionVerses=[],loadedSelectionSurah=0;
+  let revealed=false,practiceKey='',selectedAyah=null,selectionSurah=1,surahCatalog=[],selectionVerses=[],loadedSelectionSurah=0,selectionLoadToken=0;
   const practiceAyah=()=>selectedAyah||currentAyah();
   async function setupAyahSelector(){
     try{
@@ -50,18 +50,19 @@
     }catch(error){const host=$('#s2-hifz-panel');if(host)host.insertAdjacentHTML('afterbegin','<p class="s2-status" role="status">Could not load the Surah list. Check your connection and try again.</p>');}
   }
   async function loadSelectedAyah(ayahNumber){
-    const select=$('#s2-ayah-select');
+    const token=++selectionLoadToken,select=$('#s2-ayah-select');
     try{
       if(!selectionVerses.length||loadedSelectionSurah!==selectionSurah){
         const reciter=(()=>{try{return JSON.parse(localStorage.getItem('quranStudioProfile')||'{}').reciter||'abu-bakr-shatri'}catch(_){return 'abu-bakr-shatri'}})();
-        selectionVerses=await window.QuranData.verses(selectionSurah,reciter);loadedSelectionSurah=selectionSurah;
+        const loaded=await window.QuranData.verses(selectionSurah,reciter);if(token!==selectionLoadToken)return;selectionVerses=loaded;loadedSelectionSurah=selectionSurah;
       }
+      if(token!==selectionLoadToken)return;
       const chosen=selectionVerses.find(x=>Number(x.numberInSurah)===Number(ayahNumber));
       if(!chosen)throw new Error('That ayah is not available in the selected text edition.');
       selectedAyah={surah:selectionSurah,ayah:Number(chosen.numberInSurah),arabic:String(chosen.arabic||''),textEdition:edition()};
       if(select){select.innerHTML=selectionVerses.filter(x=>Number(x.numberInSurah)>0).map(x=>'<option value="'+Number(x.numberInSurah)+'">Ayah '+Number(x.numberInSurah)+'</option>').join('');select.value=String(selectedAyah.ayah);}
       renderHifz();
-    }catch(error){selectedAyah=null;const host=$('#s2-hifz-panel');if(host)host.insertAdjacentHTML('afterbegin','<p class="s2-status" role="status">'+esc(error.message||'Could not load this ayah.')+'</p>');}
+    }catch(error){if(token!==selectionLoadToken)return;selectedAyah=null;const host=$('#s2-hifz-panel');if(host)host.insertAdjacentHTML('afterbegin','<p class="s2-status" role="status">'+esc(error.message||'Could not load this ayah.')+'</p>');}
   }
   function renderHifz(){
     const host=$('#s2-hifz-panel');if(!host)return;
