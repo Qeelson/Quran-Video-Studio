@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const html = fs.readFileSync('index.html', 'utf8');
 const workflow = fs.readFileSync('.github/workflows/android-apk.yml', 'utf8');
-const copyLine = workflow.split('\n').find(line => line.includes('cp index.html'));
+const copyLine = workflow.split(String.fromCharCode(10)).find(line => line.includes('cp index.html'));
 if (!copyLine) throw new Error('Android asset copy command is missing.');
 const copied = new Set(copyLine.trim().split(/\s+/));
 const refs = [...html.matchAll(/(?:src|href)=["']\.\/([^"'?#]+)["']/g)]
