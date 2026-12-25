@@ -22,8 +22,8 @@
     if (host) { host.textContent = message; host.dataset.error = String(error); }
   }
   function stopCompass() {
-    if (orientationHandler) window.removeEventListener('deviceorientationabsolute', orientationHandler);
-    if (orientationHandler) window.removeEventListener('deviceorientation', orientationHandler);
+    if (orientationHandler) window.removeEventListener('deviceorientationabsolute', orientationHandler, true);
+    if (orientationHandler) window.removeEventListener('deviceorientation', orientationHandler, true);
     orientationHandler = null;
   }
   function renderCompass() {
@@ -59,7 +59,7 @@
         stopCompass();
         orientationHandler = event => {
           const value = Number.isFinite(event.webkitCompassHeading) ? event.webkitCompassHeading :
-            (Number.isFinite(event.alpha) ? (360 - event.alpha + (screen.orientation?.angle || 0)) % 360 : null);
+            (event.absolute && Number.isFinite(event.alpha) ? (360 - event.alpha + (screen.orientation?.angle || 0)) % 360 : null);
           if (value !== null) { heading = (value + 360) % 360; renderCompass(); }
         };
         window.addEventListener('deviceorientationabsolute', orientationHandler, true);
@@ -90,11 +90,11 @@
       const notifications = [];
       if (daily) {
         const [hour, minute] = dailyTime.split(':').map(Number);
-        notifications.push({ id: NOTIFY_IDS[0], title: 'Your daily Quran reading', body: 'Take a few moments for your daily Quran reading.', schedule: { on: { hour, minute }, every: 'day', repeats: true } });
+        notifications.push({ id: NOTIFY_IDS[0], title: 'Your daily Quran reading', body: 'Take a few moments for your daily Quran reading.', schedule: { on: { hour, minute } } });
       }
       if (friday) {
         const [hour, minute] = fridayTime.split(':').map(Number);
-        notifications.push({ id: NOTIFY_IDS[1], title: 'Surah Al-Kahf', body: 'Make time to read Surah Al-Kahf today.', schedule: { on: { weekday: 6, hour, minute }, every: 'week', repeats: true } });
+        notifications.push({ id: NOTIFY_IDS[1], title: 'Surah Al-Kahf', body: 'Make time to read Surah Al-Kahf today.', schedule: { on: { weekday: 6, hour, minute } } });
       }
       if (notifications.length) await plugin.schedule({ notifications });
       if (status) status.textContent = 'Reminder schedule saved on Android.';
@@ -117,15 +117,20 @@
       const tracks = [...(pack.bismillah ? [pack.bismillah] : []), ...(pack.ayahs || [])];
       if (!tracks.length) throw new Error('No audio tracks are available for this Surah and reciter.');
       let savedCount = 0;
+      const holders = new Map();
       for (const track of tracks) {
         if (downloadCancelled) break;
         const ayah = Number(track.numberInSurah);
         const id = audioKey(reciter, surah, ayah);
-        const response = await fetch(track.audioUrl, { cache: 'no-store' });
-        if (!response.ok) throw new Error('Audio download failed for ayah ' + ayah + ' (' + response.status + ').');
-        const blob = await response.blob();
-        if (!blob.size) throw new Error('The audio file for ayah ' + ayah + ' was empty.');
-        await QuranLocalStore.put({ id, kind: 'stage3-audio', reciter, surah, ayah, name: 'Surah ' + surah + ' · Ayah ' + ayah, mimeType: blob.type || 'audio/mpeg', size: blob.size, updatedAt: Date.now(), blob });
+        let source = holders.get(track.audioUrl), blob = null;
+        if (!source) {
+          const response = await fetch(track.audioUrl, { cache: 'no-store' });
+          if (!response.ok) throw new Error('Audio download failed for ayah ' + ayah + ' (' + response.status + ').');
+          blob = await response.blob();
+          if (!blob.size) throw new Error('The audio file for ayah ' + ayah + ' was empty.');
+        }
+        await QuranLocalStore.put({ id, kind: 'stage3-audio', reciter, surah, ayah, name: 'Surah ' + surah + ' · Ayah ' + ayah, mimeType: blob?.type || 'audio/mpeg', size: blob?.size || 0, updatedAt: Date.now(), blob, source: source || null, startMs: track.segmentStartMs ?? null, endMs: track.segmentEndMs ?? null });
+        if (!source) holders.set(track.audioUrl, id);
         savedCount++;
         $('#s3-download-progress').textContent = 'Downloaded ' + savedCount + ' of ' + tracks.length + ' ayahs…';
       }
@@ -138,19 +143,19 @@
   async function renderDownloads() {
     const host = $('#s3-download-list');
     if (!host || !window.QuranLocalStore) return;
-    const items = (await QuranLocalStore.all()).filter(item => item.kind === 'stage3-audio' && item.blob)
+    const items = (await QuranLocalStore.all()).filter(item => item.kind === 'stage3-audio')
       .sort((a,b) => a.surah - b.surah || a.ayah - b.ayah || a.reciter.localeCompare(b.reciter));
     if (!items.length) { host.innerHTML = '<p class="s3-empty">No recitations downloaded yet.</p>'; return; }
     const groups = new Map();
     items.forEach(item => { const key = item.reciter + ':' + item.surah; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(item); });
     host.innerHTML = [...groups.entries()].map(([key, tracks]) => {
       const [reciter, surah] = key.split(':');
-      const size = tracks.reduce((sum, item) => sum + (item.size || item.blob.size || 0), 0);
+      const size = tracks.reduce((sum, item) => sum + (item.size || 0), 0);
       return '<article class="s3-download-row"><div><b>Surah ' + esc(surah) + '</b><small>' + tracks.length + ' ayahs · ' + (size / 1048576).toFixed(1) + ' MB · ' + esc(QuranData.availableReciters.find(r => r.id === reciter)?.name || reciter) + '</small></div><div class="s3-actions"><button type="button" class="secondary" data-s3-play="' + esc(key) + '">Play offline</button><button type="button" class="secondary" data-s3-delete="' + esc(key) + '">Delete</button></div></article>';
     }).join('');
   }
   function stopOfflinePlayback() {
-    if (playing?.audio) { playing.audio.pause(); playing.audio.onended = null; playing.audio.src = ''; }
+    if (playing?.audio) { playing.audio.pause(); playing.audio.onended = null; playing.audio.ontimeupdate = null; playing.audio.onloadedmetadata = null; playing.audio.onerror = null; playing.audio.src = ''; }
     if (playing?.url) URL.revokeObjectURL(playing.url);
     playing = null;
     const status = $('#s3-play-status'); if (status) status.textContent = 'Offline playback stopped.';
@@ -160,17 +165,35 @@
     const [reciter, surah] = key.split(':');
     const tracks = (await QuranLocalStore.all()).filter(item => item.kind === 'stage3-audio' && item.reciter === reciter && Number(item.surah) === Number(surah)).sort((a,b) => a.ayah - b.ayah);
     if (!tracks.length) return;
-    playing = { tracks, index: 0, audio: new Audio(), url: null };
+    const blobs = new Map(tracks.filter(item => item.blob).map(item => [item.id, item.blob]));
+    const audio = new Audio();
+    playing = { tracks, index: 0, audio, url: null, source: null };
+    const say = message => { const node = $('#s3-play-status'); if (node) node.textContent = message; };
     const next = () => {
-      if (!playing || playing.index >= playing.tracks.length) { stopOfflinePlayback(); const status = $('#s3-play-status'); if (status) status.textContent = 'Surah playback finished.'; return; }
+      if (!playing || playing.audio !== audio) return;
+      if (playing.index >= playing.tracks.length) { stopOfflinePlayback(); say('Surah playback finished.'); return; }
       const item = playing.tracks[playing.index++];
+      const source = item.blob ? item.id : item.source;
+      const start = Number.isFinite(item.startMs) ? item.startMs / 1000 : 0;
+      const end = Number.isFinite(item.endMs) ? item.endMs / 1000 : null;
+      let finished = false;
+      const advance = () => { if (finished) return; finished = true; next(); };
+      audio.onended = advance;
+      audio.ontimeupdate = () => { if (end !== null && audio.currentTime >= end) advance(); };
+      audio.onerror = () => say('Could not play saved audio for ayah ' + item.ayah + '.');
+      const begin = () => {
+        audio.currentTime = start;
+        say('Playing Surah ' + item.surah + ', ayah ' + item.ayah + ' offline.');
+        audio.play().catch(error => say('Playback needs a tap to start: ' + error.message));
+      };
+      if (playing.source === source) { begin(); return; }
+      const blob = blobs.get(source);
+      if (!blob) { say('The saved audio for ayah ' + item.ayah + ' is missing. Delete and download this Surah again.'); return; }
       if (playing.url) URL.revokeObjectURL(playing.url);
-      playing.url = URL.createObjectURL(item.blob);
-      playing.audio.src = playing.url;
-      const status = $('#s3-play-status'); if (status) status.textContent = 'Playing Surah ' + item.surah + ', ayah ' + item.ayah + ' offline.';
-      playing.audio.onended = next;
-      playing.audio.onerror = () => { const s = $('#s3-play-status'); if (s) s.textContent = 'Could not play saved audio for ayah ' + item.ayah + '.'; };
-      playing.audio.play().catch(error => { const s = $('#s3-play-status'); if (s) s.textContent = 'Playback needs a tap to start: ' + error.message; });
+      playing.url = URL.createObjectURL(blob);
+      playing.source = source;
+      audio.onloadedmetadata = begin;
+      audio.src = playing.url;
     };
     next();
   }
@@ -226,14 +249,13 @@
     if ($('#stage3-view')) return;
     const section = document.createElement('section');
     section.id = 'stage3-view'; section.className = 'hidden s3-view';
-    const footer = document.querySelector('footer');
-    (footer?.parentNode || document.querySelector('.main'))?.insertBefore(section, footer || null);
+    document.querySelector('.main').append(section);
     render();
     document.addEventListener('viewchange', event => {
       if (event.detail === 'stage3') { renderDownloads().catch(() => {}); }
       else stopCompass();
     });
-    document.addEventListener('quranstorechange', () => { if (document.body.dataset.view === 'stage3') renderDownloads().catch(() => {}); });
+    window.addEventListener('quranstorechange', () => { if (document.body.dataset.view === 'stage3') renderDownloads().catch(() => {}); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
