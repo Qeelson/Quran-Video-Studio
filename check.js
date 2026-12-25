@@ -106,7 +106,7 @@ if (!readerUpdated.includes("repeatMode === 'surah'") || !readerUpdated.includes
 if (!html.includes('data-go="stage2"')) throw new Error('Stage 2 home shortcut is missing.');
 
 const stage4 = fs.readFileSync('stage4.js', 'utf8');
-for (const feature of ['Ramadan Companion','Suhoor ends','Iftar','Taraweeh completed','s4-fasted','s4-prayer','Quran pages read today','Study Circles','create-circle','export-circle','import-circle','Weekly target','not live-synchronised']) {
+for (const feature of ['Ramadan Companion','Suhoor ends','Iftar','Taraweeh completed','s4-fasted','s4-prayer','Quran pages read today','Study Circles','create-circle','export-circle','import-circle','Reading goal','not live-synchronised']) {
   if (!stage4.toLowerCase().includes(feature.toLowerCase())) throw new Error('Stage 4 feature is missing: ' + feature);
 }
 if (!html.includes('data-view="stage4"') || !html.includes('data-go="stage4"')) throw new Error('Stage 4 navigation and home shortcut are missing.');
