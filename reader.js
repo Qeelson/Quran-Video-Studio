@@ -313,7 +313,8 @@
       const promise = (async () => {
         for (const url of [track.audioUrl, ...(track.audioSecondary || [])]) {
           try {
-            const response = await fetch(url, { mode: 'cors', cache: 'force-cache', signal: AbortSignal.timeout?.(30000) });
+            const response = url.startsWith('offline:') ? await QuranOffline.response(url)
+              : await fetch(url, { mode: 'cors', cache: 'force-cache', signal: AbortSignal.timeout?.(30000) });
             if (!response.ok) continue;
             const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
             return { buffer, ...voiceBounds(buffer) };
@@ -500,7 +501,9 @@
     const mine = run, key = surah + ':' + reciterId();
     try {
       if (tracksKey !== key) {
-        const result = await QuranData.recitation(surah, reciterId());
+        // A downloaded Surah plays from the phone, with everything the online player does.
+        const result = await window.QuranOffline?.recitation(surah, reciterId()).catch(() => null)
+          || await QuranData.recitation(surah, reciterId());
         if (mine !== run) return;
         const expected = verses.filter(v => Number(v.numberInSurah) > 0).map(v => Number(v.numberInSurah));
         const actual = (result.ayahs || []).map(v => Number(v.numberInSurah));
@@ -576,6 +579,19 @@
     if (wantPlay) play(next);
     else { silence(); pendingSeek = 0; select(next, true); remember(0); }
   }
+
+  // Start a downloaded Surah from the Offline Quran list.
+  window.QuranReader = {
+    async playDownloaded(number, reciter) {
+      // Must happen during the tap, or phones keep the sound blocked.
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      ctx.resume();
+      save({ reciter });
+      fillReciters();
+      await open(number, 1, 'listen');
+      if (surah === Number(number)) await play(0);
+    }
+  };
 
   /* ---------- reader settings ---------- */
   function applyReaderSettings() {
@@ -688,12 +704,13 @@
     host.innerHTML = '<p class="reader-note">Checking available Surahs…</p>';
     try {
       const list = await QuranData.surahsForReciter(item.id);
+      const offline = await window.QuranOffline?.downloaded(item.id).catch(() => null) || new Set();
       if (listenSelectedReciter !== item.id) return;
       $('#listen-availability-note').textContent = list.length + ' Surah' + (list.length === 1 ? '' : 's') + ' available for this recitation.';
       const render = () => {
         const q = String($('#listen-surah-search').value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         host.innerHTML = list.filter(s => !q || String(s.number).includes(q) || (s.englishName + ' ' + s.englishNameTranslation).toLowerCase().replace(/[^a-z0-9]/g, '').includes(q))
-          .map(s => '<button type="button" class="surah-item" data-listen-surah="' + s.number + '" data-listen-edition="' + esc(item.id) + '"><span class="verse-number">' + s.number + '</span><span class="surah-item-name"><b>' + esc(s.englishName) + '</b><small>' + esc(s.englishNameTranslation) + (s.numberOfAyahs ? ' · ' + s.numberOfAyahs + ' verses' : '') + '</small></span><span class="surah-item-arabic" dir="rtl">' + esc(s.name) + '</span></button>').join('') ||
+          .map(s => '<button type="button" class="surah-item" data-listen-surah="' + s.number + '" data-listen-edition="' + esc(item.id) + '"><span class="verse-number">' + s.number + '</span><span class="surah-item-name"><b>' + esc(s.englishName) + '</b><small>' + esc(s.englishNameTranslation) + (s.numberOfAyahs ? ' · ' + s.numberOfAyahs + ' verses' : '') + (offline.has(Number(s.number)) ? ' · ✓ Offline' : '') + '</small></span><span class="surah-item-arabic" dir="rtl">' + esc(s.name) + '</span></button>').join('') ||
           '<p class="reader-note">No available Surahs match your search.</p>';
       };
       $('#listen-surah-search').value = '';

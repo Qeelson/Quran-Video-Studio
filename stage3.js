@@ -4,9 +4,16 @@
   const $ = s => document.querySelector(s);
   const STORE_KEY = 'quranStudioStage3';
   const KAABA = { lat: 21.4225, lon: 39.8262 };
-  const NOTIFY_IDS = [73101, 73102];
+  const NOTIFY_IDS = [73101, 73102, 73103, 73104];
+  // id, setting, default time, title, label, message, weekday (6 = Friday)
+  const REMINDERS = [
+    [73101, 'daily', '20:00', 'Daily Quran reading', 'A gentle daily reminder to read.', 'Take a few moments for your daily Quran reading.'],
+    [73103, 'morning', '06:30', 'Morning Azkar', 'Remember Allah as the day begins.', 'It is a good time for your morning Azkar.'],
+    [73104, 'evening', '17:30', 'Evening Azkar', 'Remember Allah as the day ends.', 'It is a good time for your evening Azkar.'],
+    [73102, 'friday', '09:00', 'Friday · Surah Al-Kahf', 'A weekly reminder every Friday.', 'Make time to read Surah Al-Kahf today.', 6]
+  ];
   let location = null, bearing = null, heading = null, orientationHandler = null;
-  let playing = null, downloadCancelled = false;
+  let downloadCancelled = false;
   const read = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (_) { return {}; } };
   const save = value => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...read(), ...value })); } catch (_) {} };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -17,6 +24,116 @@
     const y = Math.sin(dl), x = Math.cos(p1) * Math.tan(p2) - Math.sin(p1) * Math.cos(dl);
     return (degrees(Math.atan2(y, x)) + 360) % 360;
   }
+  /* ---------- prayer times, worked out on the phone ---------- */
+  const PRAYERS = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+  const METHODS = {
+    mwl: { name: 'Muslim World League', fajr: 18, isha: 17 },
+    egypt: { name: 'Egyptian General Authority', fajr: 19.5, isha: 17.5 },
+    karachi: { name: 'University of Islamic Sciences, Karachi', fajr: 18, isha: 18 },
+    makkah: { name: 'Umm al-Qura, Makkah', fajr: 18.5, ishaMinutes: 90 },
+    isna: { name: 'ISNA (North America)', fajr: 15, isha: 15 }
+  };
+  const PRAYER_IDS = 74000, PRAYER_DAYS = 10;
+  const sin = d => Math.sin(radians(d)), cos = d => Math.cos(radians(d)), tan = d => Math.tan(radians(d));
+  const wrap = (value, size) => value - size * Math.floor(value / size);
+  function sun(julian) {
+    const d = julian - 2451545;
+    const g = wrap(357.529 + .98560028 * d, 360), q = wrap(280.459 + .98564736 * d, 360);
+    const l = wrap(q + 1.915 * sin(g) + .02 * sin(2 * g), 360), e = 23.439 - .00000036 * d;
+    const ascension = degrees(Math.atan2(cos(e) * sin(l), cos(l))) / 15;
+    return { declination: degrees(Math.asin(sin(e) * sin(l))), equation: q / 15 - wrap(ascension, 24) };
+  }
+  function prayerTimes(date, place, method, asrFactor) {
+    const zone = -new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12).getTimezoneOffset() / 60;
+    const julian = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000 + 2440587.5 - place.lon / 360;
+    const noon = hour => wrap(12 - sun(julian + hour / 24).equation, 24);
+    // Hour at which the sun stands `angle` degrees below the horizon (negative: above it).
+    const at = (angle, hour, before) => {
+      const { declination } = sun(julian + hour / 24);
+      const value = (-sin(angle) - sin(declination) * sin(place.lat)) / (cos(declination) * cos(place.lat));
+      if (Math.abs(value) > 1) return NaN;
+      return noon(hour) + (before ? -1 : 1) * degrees(Math.acos(value)) / 15;
+    };
+    const rule = METHODS[method] || METHODS.mwl;
+    const sunrise = at(.833, 6, true), sunset = at(.833, 18, false);
+    const asrAngle = -degrees(Math.atan(1 / (asrFactor + tan(Math.abs(place.lat - sun(julian + 13 / 24).declination)))));
+    let fajr = at(rule.fajr, 5, true), isha = rule.ishaMinutes ? sunset + rule.ishaMinutes / 60 : at(rule.isha, 19, false);
+    // Far north or south, twilight may never end: share out the night by the angle instead.
+    const night = 24 - sunset + sunrise;
+    if (!(sunrise - fajr <= night * rule.fajr / 60)) fajr = sunrise - night * rule.fajr / 60;
+    if (!rule.ishaMinutes && !(isha - sunset <= night * rule.isha / 60)) isha = sunset + night * rule.isha / 60;
+    const hours = [fajr, sunrise, noon(12), at(asrAngle, 15, false), sunset, isha];
+    const midnight = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    return hours.map((hour, i) => {
+      if (!Number.isFinite(hour)) return { name: PRAYERS[i], time: null };
+      const local = new Date(midnight + Math.round((hour + zone - place.lon / 15) * 60) * 60000);
+      return { name: PRAYERS[i], time: new Date(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), local.getUTCHours(), local.getUTCMinutes()) };
+    });
+  }
+  const prayerSettings = () => ({ method: 'mwl', asr: 1, notify: false, ...read().prayer });
+  const clock = time => time ? time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '—';
+  function renderPrayers() {
+    const host = $('#s3-prayer-list');
+    if (!host) return;
+    const place = read().place, settings = prayerSettings(), now = new Date();
+    if (!place) { host.innerHTML = '<p class="s3-empty">Tap “Use my location” once. Prayer times then work without internet.</p>'; say('#s3-next-prayer', 'Set your location'); return; }
+    const today = prayerTimes(now, place, settings.method, settings.asr);
+    let next = today.find(p => p.name !== 'Sunrise' && p.time > now);
+    if (!next) next = prayerTimes(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), place, settings.method, settings.asr)[0];
+    const minutes = Math.max(1, Math.round((next.time - now) / 60000));
+    say('#s3-next-prayer', next.name + ' in ' + (minutes >= 60 ? Math.floor(minutes / 60) + ' h ' : '') + (minutes % 60) + ' min');
+    host.innerHTML = today.map(p => '<div class="s3-prayer' + (p.name === next.name ? ' next' : '') + '"><span>' + p.name + '</span><b>' + clock(p.time) + '</b></div>').join('');
+    say('#s3-prayer-place', 'For ' + place.lat.toFixed(2) + ', ' + place.lon.toFixed(2) + ' · ' + now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }));
+  }
+  // Android delivers reminders with the app closed, so the coming days are booked in advance.
+  async function schedulePrayers() {
+    const settings = prayerSettings(), place = read().place, plugin = nativeNotifications();
+    const status = message => say('#s3-prayer-status', message);
+    if (!plugin) { if (settings.notify) status('Prayer notifications need the Android app.'); return; }
+    try {
+      await plugin.cancel({ notifications: Array.from({ length: PRAYER_DAYS * 6 }, (_, i) => ({ id: PRAYER_IDS + i })) });
+      if (!settings.notify) { status('Prayer notifications are off.'); return; }
+      if (!place) throw new Error('Set your location first.');
+      let permission = await plugin.checkPermissions();
+      if (permission.display !== 'granted') permission = await plugin.requestPermissions();
+      if (permission.display !== 'granted') throw new Error('Notification permission was not granted.');
+      const notifications = [], now = new Date();
+      for (let day = 0; day < PRAYER_DAYS; day++) {
+        prayerTimes(new Date(now.getFullYear(), now.getMonth(), now.getDate() + day), place, settings.method, settings.asr).forEach((p, i) => {
+          if (p.name !== 'Sunrise' && p.time > now) notifications.push({ id: PRAYER_IDS + day * 6 + i, title: p.name + ' prayer', body: 'It is time for ' + p.name + ' (' + clock(p.time) + ').', schedule: { at: p.time, allowWhileIdle: true } });
+        });
+      }
+      await plugin.schedule({ notifications });
+      status('Notifications are set for the next ' + PRAYER_DAYS + ' days. Open the app now and then to keep them going. Your phone may deliver them a few minutes late.');
+    } catch (error) { status('Could not set prayer notifications: ' + error.message); }
+  }
+  async function getPosition() {
+    const nativeGeo = window.Capacitor?.Plugins?.Geolocation;
+    let position;
+    if (nativeGeo) {
+      let permission = await nativeGeo.checkPermissions();
+      if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') permission = await nativeGeo.requestPermissions();
+      if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') throw new Error('Location permission was not granted.');
+      position = await nativeGeo.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 });
+    } else {
+      if (!navigator.geolocation) throw new Error('Location is not supported by this browser.');
+      position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }));
+    }
+    // Kept on the phone so prayer times and Qibla work later without asking again.
+    save({ place: { lat: position.coords.latitude, lon: position.coords.longitude } });
+    return position;
+  }
+  async function locatePrayers() {
+    say('#s3-prayer-status', 'Finding your location…');
+    try { await getPosition(); say('#s3-prayer-status', 'Location saved.'); renderPrayers(); await schedulePrayers(); }
+    catch (error) { say('#s3-prayer-status', 'Could not get your location: ' + error.message); }
+  }
+  function changePrayerSettings() {
+    save({ prayer: { method: $('#s3-method').value, asr: Number($('#s3-asr').value), notify: $('#s3-prayer-notify').checked } });
+    renderPrayers();
+    schedulePrayers();
+  }
+
   function setStatus(message, error = false) {
     const host = $('#s3-qibla-status');
     if (host) { host.textContent = message; host.dataset.error = String(error); }
@@ -33,19 +150,9 @@
     if (readout) readout.textContent = heading === null ? 'Compass not available' : 'Phone heading ' + Math.round(heading) + '°';
   }
   async function startCompass() {
-    const nativeGeo = window.Capacitor?.Plugins?.Geolocation || null;
-    if (!nativeGeo && !navigator.geolocation) { setStatus('Location is not supported by this browser.', true); return; }
     setStatus('Requesting your location…');
     try {
-      let position;
-      if (nativeGeo) {
-        let permission = await nativeGeo.checkPermissions();
-        if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') permission = await nativeGeo.requestPermissions();
-        if (permission.location !== 'granted' && permission.coarseLocation !== 'granted') throw new Error('Location permission was not granted.');
-        position = await nativeGeo.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 });
-      } else {
-        position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }));
-      }
+      const position = await getPosition();
       location = { lat: position.coords.latitude, lon: position.coords.longitude };
       bearing = qiblaBearing(location.lat, location.lon);
       $('#s3-bearing').textContent = Math.round(bearing) + '° from true north';
@@ -72,9 +179,11 @@
   }
   function nativeNotifications() { return window.Capacitor?.Plugins?.LocalNotifications || null; }
   async function saveReminders() {
-    const daily = $('#s3-daily-enabled').checked, friday = $('#s3-friday-enabled').checked;
-    const dailyTime = $('#s3-daily-time').value || '20:00', fridayTime = $('#s3-friday-time').value || '09:00';
-    const settings = { daily, friday, dailyTime, fridayTime };
+    const settings = {};
+    REMINDERS.forEach(([, key, fallback]) => {
+      settings[key] = $('#s3-' + key + '-enabled').checked;
+      settings[key + 'Time'] = $('#s3-' + key + '-time').value || fallback;
+    });
     save({ reminders: settings });
     const plugin = nativeNotifications();
     const status = $('#s3-reminder-status');
@@ -87,141 +196,218 @@
       if (permission.display !== 'granted') permission = await plugin.requestPermissions();
       if (permission.display !== 'granted') throw new Error('Notification permission was not granted.');
       await plugin.cancel({ notifications: NOTIFY_IDS.map(id => ({ id })) });
-      const notifications = [];
-      if (daily) {
-        const [hour, minute] = dailyTime.split(':').map(Number);
-        notifications.push({ id: NOTIFY_IDS[0], title: 'Your daily Quran reading', body: 'Take a few moments for your daily Quran reading.', schedule: { on: { hour, minute } } });
-      }
-      if (friday) {
-        const [hour, minute] = fridayTime.split(':').map(Number);
-        notifications.push({ id: NOTIFY_IDS[1], title: 'Surah Al-Kahf', body: 'Make time to read Surah Al-Kahf today.', schedule: { on: { weekday: 6, hour, minute } } });
-      }
+      const notifications = REMINDERS.filter(([, key]) => settings[key]).map(([id, key, , title, , body, weekday]) => {
+        const [hour, minute] = settings[key + 'Time'].split(':').map(Number);
+        return { id, title, body, schedule: { on: { ...(weekday ? { weekday } : {}), hour, minute }, allowWhileIdle: true } };
+      });
       if (notifications.length) await plugin.schedule({ notifications });
       if (status) status.textContent = 'Reminder schedule saved on Android.';
     } catch (error) {
       if (status) status.textContent = 'Could not schedule reminders: ' + error.message;
     }
   }
-  function selectedReciter() {
-    const profile = (() => { try { return JSON.parse(localStorage.getItem('quranStudioProfile') || '{}'); } catch (_) { return {}; } })();
-    return $('#s3-reciter')?.value || profile.reciter || 'abu-bakr-shatri';
+  /* ---------- offline Quran: audio and text kept on this device ---------- */
+  const PACKS_KEY = 'quranStudioOfflinePacks', RECITERS_KEY = 'quranStudioOfflineReciters', TEXT_CACHE = 'quran-studio-text';
+  const audioKey = (reciter, surah, ayah) => 'stage3-audio-' + reciter + '-' + surah + '-' + ayah;
+  const readJson = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (_) { return fallback; } };
+  const writeJson = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+  const profileReciter = () => readJson('quranStudioProfile', {}).reciter || 'abu-bakr-shatri';
+  const reciterTitle = id => QuranData.availableReciters.find(r => r.id === id)?.name || id;
+  // One entry per downloaded Surah, written only when every verse of it has been saved.
+  const packs = () => readJson(PACKS_KEY, {});
+
+  async function cachedJson(key, load) {
+    const url = './quran-text/' + key;
+    let store;
+    try { store = await caches.open(TEXT_CACHE); const hit = await store.match(url); if (hit) return await hit.json(); } catch (_) {}
+    const data = await load();
+    try { await store?.put(url, new Response(JSON.stringify(data))); } catch (_) {}
+    return data;
   }
-  function audioKey(reciter, surah, ayah) { return 'stage3-audio-' + reciter + '-' + surah + '-' + ayah; }
-  async function downloadSurah() {
-    const surah = Number($('#s3-surah')?.value || 1), reciter = selectedReciter();
-    const button = $('#s3-download');
-    button.disabled = true; downloadCancelled = false;
-    $('#s3-download-progress').textContent = 'Preparing recitation…';
-    try {
-      const pack = await QuranData.recitation(surah, reciter);
-      const tracks = [...(pack.bismillah ? [pack.bismillah] : []), ...(pack.ayahs || [])];
-      if (!tracks.length) throw new Error('No audio tracks are available for this Surah and reciter.');
-      let savedCount = 0;
-      const holders = new Map();
-      for (const track of tracks) {
-        if (downloadCancelled) break;
-        const ayah = Number(track.numberInSurah);
-        const id = audioKey(reciter, surah, ayah);
-        let source = holders.get(track.audioUrl), blob = null;
-        if (!source) {
-          const response = await fetch(track.audioUrl, { cache: 'no-store' });
-          if (!response.ok) throw new Error('Audio download failed for ayah ' + ayah + ' (' + response.status + ').');
-          blob = await response.blob();
-          if (!blob.size) throw new Error('The audio file for ayah ' + ayah + ' was empty.');
-        }
-        await QuranLocalStore.put({ id, kind: 'stage3-audio', reciter, surah, ayah, name: 'Surah ' + surah + ' · Ayah ' + ayah, mimeType: blob?.type || 'audio/mpeg', size: blob?.size || 0, updatedAt: Date.now(), blob, source: source || null, startMs: track.segmentStartMs ?? null, endMs: track.segmentEndMs ?? null });
-        if (!source) holders.set(track.audioUrl, id);
-        savedCount++;
-        $('#s3-download-progress').textContent = 'Downloaded ' + savedCount + ' of ' + tracks.length + ' ayahs…';
+  async function saveText(surah, reciter) {
+    const edition = QuranData.textEditionForReciter(reciter);
+    await cachedJson('surahs', () => QuranData.surahs());
+    // Some riwayat have no verified digital text; their audio still downloads.
+    if (edition) await cachedJson('surah-pages-' + edition + '-' + surah, () => QuranData.verses(surah, reciter));
+  }
+  async function fetchAudio(track) {
+    let failure;
+    for (const url of [track.audioUrl, ...(track.audioSecondary || []), track.audioUrl]) {
+      if (downloadCancelled) throw new Error('Stopped.');
+      try {
+        const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout?.(120000) });
+        if (!response.ok) { failure = new Error('Server replied ' + response.status + '.'); continue; }
+        const blob = await response.blob();
+        if (blob.size) return blob;
+        failure = new Error('The file was empty.');
+      } catch (error) { failure = error; }
+    }
+    throw failure;
+  }
+  async function saveSurah(surah, reciter, progress) {
+    await saveText(surah, reciter);
+    if (packs()[reciter]?.[surah]) return;
+    const pack = await QuranData.recitation(surah, reciter);
+    const tracks = [...(pack.bismillah ? [pack.bismillah] : []), ...(pack.ayahs || [])];
+    if (!tracks.length) throw new Error('No audio is available for this Surah.');
+    // Verses that share one long recording are saved against a single copy of it.
+    const holders = new Map(), jobs = [], index = [];
+    let size = 0, done = 0, cursor = 0;
+    for (const track of tracks) {
+      const id = audioKey(reciter, surah, Number(track.numberInSurah));
+      const holder = holders.get(track.audioUrl);
+      if (!holder) holders.set(track.audioUrl, id);
+      jobs.push({ track, id, holder });
+    }
+    const worker = async () => {
+      while (cursor < jobs.length) {
+        const { track, id, holder } = jobs[cursor++], ayah = Number(track.numberInSurah);
+        const existing = await QuranLocalStore.get(id);
+        let blob = existing?.blob || null;
+        if (!holder && !blob) blob = await fetchAudio(track);
+        const startMs = track.segmentStartMs ?? null, endMs = track.segmentEndMs ?? null;
+        await QuranLocalStore.put({ id, kind: 'stage3-audio', reciter, surah, ayah, name: 'Surah ' + surah + ' · Ayah ' + ayah, mimeType: blob?.type || 'audio/mpeg', size: blob?.size || 0, updatedAt: Date.now(), blob, source: holder || null, startMs, endMs }, { silent: true });
+        size += blob?.size || 0;
+        index.push({ ayah, key: holder || id, startMs, endMs });
+        progress(++done, jobs.length);
       }
-      $('#s3-download-progress').textContent = downloadCancelled ? 'Download stopped. ' + savedCount + ' ayahs saved.' : 'Surah downloaded: ' + savedCount + ' audio files saved offline.';
-      await renderDownloads();
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    const all = packs();
+    (all[reciter] ||= {})[surah] = { size, tracks: index.sort((a, b) => a.ayah - b.ayah) };
+    writeJson(PACKS_KEY, all);
+    const meta = QuranData.availableReciters.find(r => r.id === reciter);
+    if (meta) writeJson(RECITERS_KEY, [...readJson(RECITERS_KEY, []).filter(r => r.id !== reciter), meta]);
+  }
+
+  // What the listening screen uses: the same shape as an online recitation.
+  window.QuranOffline = {
+    async recitation(surah, reciter) {
+      const saved = packs()[reciter]?.[surah];
+      if (!saved) return null;
+      const tracks = saved.tracks.map(t => ({ numberInSurah: t.ayah, audioUrl: 'offline:' + t.key, audioSecondary: [], ...(t.startMs === null ? {} : { segmentStartMs: t.startMs, segmentEndMs: t.endMs }) }));
+      return { surahNumber: surah, bismillah: tracks.find(t => t.numberInSurah === 0) || null, ayahs: tracks.filter(t => t.numberInSurah > 0) };
+    },
+    async response(url) {
+      const item = await QuranLocalStore.get(url.slice('offline:'.length));
+      return item?.blob ? new Response(item.blob) : new Response(null, { status: 404 });
+    },
+    async downloaded(reciter) { return new Set(Object.keys(packs()[reciter] || {}).map(Number)); }
+  };
+
+  let downloading = false;
+  const say = (selector, message) => { const node = $(selector); if (node) node.textContent = message; };
+  async function download(wholeQuran) {
+    if (downloading) return;
+    const reciter = $('#s3-reciter').value || profileReciter();
+    const report = message => say('#s3-download-progress', message);
+    if (wholeQuran && !window.confirm('Download the whole Quran by ' + reciterTitle(reciter) + '?\n\nThis can use about 0.5–1.5 GB of storage and data. Wi-Fi is best.')) return;
+    downloading = true; downloadCancelled = false;
+    $('#s3-download').disabled = $('#s3-download-all').disabled = true;
+    let lock = null, finished = 0, list = [];
+    try {
+      try { await navigator.storage?.persist?.(); } catch (_) {}
+      try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+      list = wholeQuran ? (await QuranData.surahsForReciter(reciter)).map(s => Number(s.number)) : [Number($('#s3-surah').value || 1)];
+      if (!list.length) throw new Error('This reciter has no Surahs to download.');
+      for (const surah of list) {
+        if (downloadCancelled) break;
+        const title = wholeQuran ? 'Surah ' + surah + ' (' + (finished + 1) + ' of ' + list.length + ')' : 'Surah ' + surah;
+        report(title + ': preparing…');
+        await saveSurah(surah, reciter, (done, total) => report(title + ': ' + done + ' of ' + total + ' verses saved'));
+        finished++;
+        if (wholeQuran) await renderDownloads();
+      }
+      report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
+        : finished + ' Surah(s) ready to play without internet.');
     } catch (error) {
-      $('#s3-download-progress').textContent = 'Download incomplete: ' + error.message + ' Any completed ayahs remain saved.';
-    } finally { button.disabled = false; }
+      report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
+        : 'Download paused after ' + finished + ' Surah(s): ' + error.message + ' Check your connection and free space, then tap download again to continue.');
+    } finally {
+      downloading = false;
+      try { await lock?.release(); } catch (_) {}
+      $('#s3-download').disabled = $('#s3-download-all').disabled = false;
+      await renderDownloads();
+    }
   }
   async function renderDownloads() {
     const host = $('#s3-download-list');
-    if (!host || !window.QuranLocalStore) return;
-    const items = (await QuranLocalStore.all()).filter(item => item.kind === 'stage3-audio')
-      .sort((a,b) => a.surah - b.surah || a.ayah - b.ayah || a.reciter.localeCompare(b.reciter));
-    if (!items.length) { host.innerHTML = '<p class="s3-empty">No recitations downloaded yet.</p>'; return; }
-    const groups = new Map();
-    items.forEach(item => { const key = item.reciter + ':' + item.surah; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(item); });
-    host.innerHTML = [...groups.entries()].map(([key, tracks]) => {
-      const [reciter, surah] = key.split(':');
-      const size = tracks.reduce((sum, item) => sum + (item.size || 0), 0);
-      return '<article class="s3-download-row"><div><b>Surah ' + esc(surah) + '</b><small>' + tracks.length + ' ayahs · ' + (size / 1048576).toFixed(1) + ' MB · ' + esc(QuranData.availableReciters.find(r => r.id === reciter)?.name || reciter) + '</small></div><div class="s3-actions"><button type="button" class="secondary" data-s3-play="' + esc(key) + '">Play offline</button><button type="button" class="secondary" data-s3-delete="' + esc(key) + '">Delete</button></div></article>';
+    if (!host) return;
+    const open = new Set([...host.querySelectorAll('details[open]')].map(d => d.dataset.reciter));
+    const groups = Object.entries(packs()).filter(([, surahs]) => Object.keys(surahs).length);
+    if (!groups.length) { host.innerHTML = '<p class="s3-empty">Nothing downloaded yet.</p>'; return; }
+    let names = [];
+    try { names = await cachedJson('surahs', () => QuranData.surahs()); } catch (_) {}
+    const title = n => names.find(s => Number(s.number) === Number(n))?.englishName || 'Surah ' + n;
+    host.innerHTML = groups.map(([reciter, surahs]) => {
+      const numbers = Object.keys(surahs).map(Number).sort((a, b) => a - b);
+      const size = numbers.reduce((sum, n) => sum + (surahs[n].size || 0), 0);
+      return '<details class="s3-reciter-group" data-reciter="' + esc(reciter) + '"' + (open.has(reciter) || groups.length === 1 ? ' open' : '') + '><summary><b>' + esc(reciterTitle(reciter)) + '</b><small>' + numbers.length + ' of 114 Surahs · ' + (size / 1048576).toFixed(1) + ' MB</small></summary>' +
+        numbers.map(n => '<div class="s3-download-row"><div><b>' + n + '. ' + esc(title(n)) + '</b></div><div class="s3-actions"><button type="button" class="secondary" data-s3-play="' + esc(reciter + '|' + n) + '">▶ Play</button><button type="button" class="secondary" data-s3-delete="' + esc(reciter + '|' + n) + '">Delete</button></div></div>').join('') +
+        '<button type="button" class="secondary" data-s3-delete="' + esc(reciter + '|all') + '">Delete all by this reciter</button></details>';
     }).join('');
   }
-  function stopOfflinePlayback() {
-    if (playing?.audio) { playing.audio.pause(); playing.audio.onended = null; playing.audio.ontimeupdate = null; playing.audio.onloadedmetadata = null; playing.audio.onerror = null; playing.audio.src = ''; }
-    if (playing?.url) URL.revokeObjectURL(playing.url);
-    playing = null;
-    const status = $('#s3-play-status'); if (status) status.textContent = 'Offline playback stopped.';
-  }
   async function playOffline(key) {
-    stopOfflinePlayback();
-    const [reciter, surah] = key.split(':');
-    const tracks = (await QuranLocalStore.all()).filter(item => item.kind === 'stage3-audio' && item.reciter === reciter && Number(item.surah) === Number(surah)).sort((a,b) => a.ayah - b.ayah);
-    if (!tracks.length) return;
-    const blobs = new Map(tracks.filter(item => item.blob).map(item => [item.id, item.blob]));
-    const audio = new Audio();
-    playing = { tracks, index: 0, audio, url: null, source: null };
-    const say = message => { const node = $('#s3-play-status'); if (node) node.textContent = message; };
-    const next = () => {
-      if (!playing || playing.audio !== audio) return;
-      if (playing.index >= playing.tracks.length) { stopOfflinePlayback(); say('Surah playback finished.'); return; }
-      const item = playing.tracks[playing.index++];
-      const source = item.blob ? item.id : item.source;
-      const start = Number.isFinite(item.startMs) ? item.startMs / 1000 : 0;
-      const end = Number.isFinite(item.endMs) ? item.endMs / 1000 : null;
-      let finished = false;
-      const advance = () => { if (finished) return; finished = true; next(); };
-      audio.onended = advance;
-      audio.ontimeupdate = () => { if (end !== null && audio.currentTime >= end) advance(); };
-      audio.onerror = () => say('Could not play saved audio for ayah ' + item.ayah + '.');
-      const begin = () => {
-        audio.currentTime = start;
-        say('Playing Surah ' + item.surah + ', ayah ' + item.ayah + ' offline.');
-        audio.play().catch(error => say('Playback needs a tap to start: ' + error.message));
-      };
-      if (playing.source === source) { begin(); return; }
-      const blob = blobs.get(source);
-      if (!blob) { say('The saved audio for ayah ' + item.ayah + ' is missing. Delete and download this Surah again.'); return; }
-      if (playing.url) URL.revokeObjectURL(playing.url);
-      playing.url = URL.createObjectURL(blob);
-      playing.source = source;
-      audio.onloadedmetadata = begin;
-      audio.src = playing.url;
-    };
-    next();
+    const [reciter, surah] = key.split('|');
+    await window.QuranReader.playDownloaded(Number(surah), reciter);
   }
   async function deleteDownload(key) {
-    const [reciter, surah] = key.split(':');
-    const items = (await QuranLocalStore.all()).filter(item => item.kind === 'stage3-audio' && item.reciter === reciter && Number(item.surah) === Number(surah));
-    items.forEach(item => { if (playing?.tracks.some(track => track.id === item.id)) stopOfflinePlayback(); });
-    for (const item of items) await QuranLocalStore.remove(item.id);
+    const [reciter, surah] = key.split('|');
+    if (surah === 'all' && !window.confirm('Delete every downloaded Surah by ' + reciterTitle(reciter) + '?')) return;
+    const all = packs();
+    const numbers = surah === 'all' ? Object.keys(all[reciter] || {}) : [surah];
+    for (const n of numbers) {
+      for (const track of all[reciter]?.[n]?.tracks || []) await QuranLocalStore.remove(audioKey(reciter, n, track.ayah));
+      delete all[reciter]?.[n];
+      writeJson(PACKS_KEY, all);
+    }
     await renderDownloads();
   }
+  // Surahs saved by the earlier version become playable in Listen once all their verses are there.
+  async function adoptOldDownloads() {
+    if (localStorage.getItem(PACKS_KEY)) return;
+    const items = (await QuranLocalStore.all()).filter(item => item.kind === 'stage3-audio');
+    if (!items.length) return;
+    let list;
+    try { list = await cachedJson('surahs', () => QuranData.surahs()); } catch (_) { return; }
+    const all = {}, groups = new Map();
+    items.forEach(item => { const key = item.reciter + '|' + item.surah; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(item); });
+    for (const [key, tracks] of groups) {
+      const [reciter, surah] = key.split('|');
+      const verses = tracks.filter(t => t.ayah > 0).map(t => t.ayah).sort((a, b) => a - b);
+      const total = list.find(s => Number(s.number) === Number(surah))?.numberOfAyahs;
+      if (verses.length !== total || verses.some((n, i) => n !== i + 1)) continue;
+      (all[reciter] ||= {})[surah] = { size: tracks.reduce((sum, t) => sum + (t.size || 0), 0), tracks: tracks.sort((a, b) => a.ayah - b.ayah).map(t => ({ ayah: t.ayah, key: t.source || t.id, startMs: t.startMs, endMs: t.endMs })) };
+      try { await saveText(Number(surah), reciter); } catch (_) {}
+    }
+    writeJson(PACKS_KEY, all);
+  }
+
   function render() {
     const host = $('#stage3-view');
     if (!host) return;
-    const reminder = read().reminders || {};
+    const reminder = read().reminders || {}, prayer = prayerSettings();
     const reciters = QuranData.availableReciters || [];
-    const profile = (() => { try { return JSON.parse(localStorage.getItem('quranStudioProfile') || '{}'); } catch (_) { return {}; } })();
-    const selected = reciters.some(r => r.id === profile.reciter) ? profile.reciter : 'abu-bakr-shatri';
-    host.innerHTML = '<div class="s3-hero"><span class="eyebrow">PHONE FEATURES</span><h2>Make Quran Studio part of your daily routine</h2><p>Find the Qibla, set reading reminders and keep recitations available offline.</p></div>' +
-      '<div class="s3-tabs" role="tablist"><button type="button" data-s3-tab="qibla" aria-pressed="true">Qibla</button><button type="button" data-s3-tab="reminders" aria-pressed="false">Reminders</button><button type="button" data-s3-tab="offline" aria-pressed="false">Offline audio</button></div>' +
-      '<section class="s3-panel" id="s3-qibla-panel"><div class="s3-section-head"><div><span class="eyebrow">DIRECTION OF THE KAABA</span><h3>Qibla compass</h3><p>Allow location and compass access, then hold your phone flat.</p></div></div><div class="s3-compass-wrap"><div class="s3-compass"><span class="s3-north">N</span><span class="s3-east">E</span><span class="s3-south">S</span><span class="s3-west">W</span><div class="s3-needle" id="s3-compass-needle"><span>▲</span></div></div><div><b id="s3-bearing">Not calculated</b><small id="s3-heading">Compass not active</small><small id="s3-location">Your location is used only to calculate the direction.</small></div></div><button type="button" class="primary" id="s3-find-qibla">Find Qibla direction</button><p class="s3-status" id="s3-qibla-status" aria-live="polite">Your location is not requested until you tap the button.</p></section>' +
-      '<section class="s3-panel hidden" id="s3-reminders-panel"><div class="s3-section-head"><div><span class="eyebrow">BUILD A CONSISTENT HABIT</span><h3>Reading reminders</h3><p>Choose when Quran Studio should remind you.</p></div></div><label class="s3-setting"><span><b>Daily Quran reading</b><small>A gentle daily reminder to read.</small></span><input type="checkbox" id="s3-daily-enabled" ' + (reminder.daily ? 'checked' : '') + '></label><label class="s3-time">Daily reminder time<input type="time" id="s3-daily-time" value="' + esc(reminder.dailyTime || '20:00') + '"></label><label class="s3-setting"><span><b>Friday · Surah Al-Kahf</b><small>A weekly reminder every Friday.</small></span><input type="checkbox" id="s3-friday-enabled" ' + (reminder.friday ? 'checked' : '') + '></label><label class="s3-time">Friday reminder time<input type="time" id="s3-friday-time" value="' + esc(reminder.fridayTime || '09:00') + '"></label><button type="button" class="primary" id="s3-save-reminders">Save reminders</button><p class="s3-status" id="s3-reminder-status" aria-live="polite">On Android, reminders can be delivered when the app is closed.</p></section>' +
-      '<section class="s3-panel hidden" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download recitations</h3><p>Download one Surah at a time. Audio is stored on this device.</p></div></div><div class="s3-download-controls"><label>Surah<select id="s3-surah"></select></label><label>Reciter<select id="s3-reciter"></select></label></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Choose a Surah and reciter to begin.</p><p class="s3-status" id="s3-play-status" aria-live="polite"></p><h4>Saved recitations</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
+    const selected = reciters.some(r => r.id === profileReciter()) ? profileReciter() : 'abu-bakr-shatri';
+    const tabs = [['prayer', 'Prayer times'], ['qibla', 'Qibla'], ['reminders', 'Reminders'], ['offline', 'Offline Quran']];
+    host.innerHTML = '<div class="s3-hero"><span class="eyebrow">PHONE FEATURES</span><h2>Make Quran Studio part of your daily routine</h2><p>Prayer times, Qibla, reminders and the Quran without internet.</p></div>' +
+      '<div class="s3-tabs" role="tablist">' + tabs.map(([id, name], i) => '<button type="button" data-s3-tab="' + id + '" aria-pressed="' + (i === 0) + '">' + name + '</button>').join('') + '</div>' +
+      '<section class="s3-panel" id="s3-prayer-panel"><div class="s3-section-head"><div><span class="eyebrow">NEXT PRAYER</span><h3 id="s3-next-prayer">Set your location</h3><p id="s3-prayer-place">Times are worked out on your phone.</p></div></div><div id="s3-prayer-list"></div><button type="button" class="primary" id="s3-locate">Use my location</button><label class="s3-setting"><span><b>Notify me at prayer times</b><small>Android app only.</small></span><input type="checkbox" id="s3-prayer-notify" ' + (prayer.notify ? 'checked' : '') + '></label><div class="s3-download-controls"><label>Calculation method<select id="s3-method">' + Object.entries(METHODS).map(([id, m]) => '<option value="' + id + '">' + esc(m.name) + '</option>').join('') + '</select></label><label>Asr time<select id="s3-asr"><option value="1">Shafiʿi, Maliki, Hanbali</option><option value="2">Hanafi</option></select></label></div><p class="s3-status" id="s3-prayer-status" aria-live="polite">Please compare with your local mosque’s timetable.</p></section>' +
+      '<section class="s3-panel hidden" id="s3-qibla-panel"><div class="s3-section-head"><div><span class="eyebrow">DIRECTION OF THE KAABA</span><h3>Qibla compass</h3><p>Allow location and compass access, then hold your phone flat.</p></div></div><div class="s3-compass-wrap"><div class="s3-compass"><span class="s3-north">N</span><span class="s3-east">E</span><span class="s3-south">S</span><span class="s3-west">W</span><div class="s3-needle" id="s3-compass-needle"><span>▲</span></div></div><div><b id="s3-bearing">Not calculated</b><small id="s3-heading">Compass not active</small><small id="s3-location">Your location stays on this phone.</small></div></div><button type="button" class="primary" id="s3-find-qibla">Find Qibla direction</button><p class="s3-status" id="s3-qibla-status" aria-live="polite">Tap the button to start the compass.</p></section>' +
+      '<section class="s3-panel hidden" id="s3-reminders-panel"><div class="s3-section-head"><div><span class="eyebrow">BUILD A CONSISTENT HABIT</span><h3>Reminders</h3><p>Choose when Quran Studio should remind you.</p></div></div>' +
+      REMINDERS.map(([, key, fallback, title, hint]) => '<label class="s3-setting"><span><b>' + title + '</b><small>' + hint + '</small></span><input type="checkbox" id="s3-' + key + '-enabled" ' + (reminder[key] ? 'checked' : '') + '></label><label class="s3-time">Time<input type="time" id="s3-' + key + '-time" value="' + esc(reminder[key + 'Time'] || fallback) + '"></label>').join('') +
+      '<button type="button" class="primary" id="s3-save-reminders">Save reminders</button><p class="s3-status" id="s3-reminder-status" aria-live="polite">On Android, reminders can be delivered when the app is closed.</p></section>' +
+      '<section class="s3-panel hidden" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download whole Quran</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
+    $('#s3-method').value = prayer.method;
+    $('#s3-asr').value = String(prayer.asr);
+    ['#s3-method', '#s3-asr', '#s3-prayer-notify'].forEach(id => $(id).addEventListener('change', changePrayerSettings));
     const surahSelect = $('#s3-surah');
-    QuranData.surahs().then(list => { if (surahSelect) surahSelect.innerHTML = list.map(item => '<option value="' + item.number + '">' + item.number + '. ' + esc(item.englishName) + '</option>').join(''); }).catch(() => {});
+    cachedJson('surahs', () => QuranData.surahs()).then(list => { if (surahSelect) surahSelect.innerHTML = list.map(item => '<option value="' + item.number + '">' + item.number + '. ' + esc(item.englishName) + '</option>').join(''); }).catch(() => {});
     $('#s3-reciter').innerHTML = reciters.map(item => '<option value="' + esc(item.id) + '">' + esc(item.name) + '</option>').join('');
     $('#s3-reciter').value = reciters.some(r => r.id === selected) ? selected : (reciters[0]?.id || '');
     host.addEventListener('click', onClick);
-    renderDownloads().catch(() => {});
+    renderPrayers();
+    adoptOldDownloads().then(renderDownloads).catch(() => {});
   }
   async function onClick(event) {
     const tab = event.target.closest('[data-s3-tab]');
@@ -232,7 +418,9 @@
     }
     if (event.target.closest('#s3-find-qibla')) return startCompass();
     if (event.target.closest('#s3-save-reminders')) return saveReminders();
-    if (event.target.closest('#s3-download')) return downloadSurah();
+    if (event.target.closest('#s3-locate')) return locatePrayers();
+    if (event.target.closest('#s3-download')) return download(false);
+    if (event.target.closest('#s3-download-all')) return download(true);
     if (event.target.closest('#s3-cancel-download')) { downloadCancelled = true; return; }
     const play = event.target.closest('[data-s3-play]');
     if (play) return playOffline(play.dataset.s3Play);
@@ -240,7 +428,7 @@
     if (remove) return deleteDownload(remove.dataset.s3Delete);
   }
   function hostTab(tab) {
-    ['qibla','reminders','offline'].forEach(name => {
+    ['prayer','qibla','reminders','offline'].forEach(name => {
       $('#s3-' + name + '-panel')?.classList.toggle('hidden', name !== tab);
       $('[data-s3-tab="' + name + '"]')?.setAttribute('aria-pressed', String(name === tab));
     });
@@ -253,10 +441,12 @@
     if (footer) footer.before(section); else main.append(section);
     render();
     document.addEventListener('viewchange', event => {
-      if (event.detail === 'stage3') { renderDownloads().catch(() => {}); }
+      if (event.detail === 'stage3') { renderPrayers(); renderDownloads().catch(() => {}); }
       else stopCompass();
     });
-    window.addEventListener('quranstorechange', () => { if (document.body.dataset.view === 'stage3') renderDownloads().catch(() => {}); });
+    setInterval(() => { if (document.body.dataset.view === 'stage3') renderPrayers(); }, 30000);
+    if (prayerSettings().notify) schedulePrayers();
   }
+  window.QuranPrayer = { times: prayerTimes };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

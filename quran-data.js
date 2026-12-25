@@ -126,6 +126,7 @@
       }catch(error){console.warn('Could not refresh live reciter catalogue from '+host,error)}
     }
     try{await loadMP3QuranReciters()}catch(error){console.warn('Could not refresh riwayah catalogue',error)}
+    addDownloadedReciters();
     availableReciters.sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
     return availableReciters;
   }
@@ -146,7 +147,23 @@
     if(payload.code!==200 || !payload.data) throw new Error(payload.status||'Quran data unavailable');
     return payload.data;
   }
-  async function surahs(){return get('/surah');}
+  async function surahs(){
+    try{return await get('/surah');}
+    catch(error){
+      // Offline: use the list saved with the text.
+      const saved=await (await window.caches?.open('quran-studio-text'))?.match('./quran-text/surahs');
+      if(saved)return saved.json();
+      throw error;
+    }
+  }
+  // Reciters with downloads stay listed even when the online catalogue cannot be reached.
+  function addDownloadedReciters(){
+    try{
+      const saved=JSON.parse(localStorage.getItem('quranStudioOfflineReciters')||'[]');
+      availableReciters.push(...saved.filter(item=>!availableReciters.some(known=>known.id===item.id)));
+    }catch(error){}
+  }
+  addDownloadedReciters();
   // Every Surah except At-Tawbah (9) opens with the Bismillah. In Al-Fatihah it is
   // verse 1; elsewhere it is shown and recited on its own before verse 1.
   const BISMILLAH={arabic:'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ',english:'In the name of Allah, the Entirely Merciful, the Especially Merciful.'};
