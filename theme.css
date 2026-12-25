@@ -171,3 +171,27 @@ body[data-page=night] #reader-view[data-mode="listen"][data-reading-layout="mush
 /* Keep the sleep timer only in its player dialog; pin its trigger to the right. */
 .player-buttons #sleep-timer-open { margin-left: 0; margin-right: auto; }
 .sleep-timer-panel:not(dialog .sleep-timer-panel) { display: none !important; }
+
+
+/* Reader controls stay below Android/browser safe areas and remain easy to tap. */
+#reader-view .reader-bar {
+  top: env(safe-area-inset-top, 0px);
+  scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 12px);
+}
+#reader-view .reader-row > button,
+#reader-view .reader-row > select,
+#reader-view .segmented button,
+#reader-view .reader-options .secondary,
+#reader-view .reading-layout-switch button { min-height:44px; }
+#reader-view #surah-jump { min-height:48px; padding-block:10px; }
+@media (max-width:640px) {
+  #reader-view .reader-bar { padding-top:10px; padding-bottom:10px; }
+  #reader-view .reader-row { gap:8px; }
+  #reader-view .reader-row > button,
+  #reader-view .reader-row > select,
+  #reader-view .segmented button,
+  #reader-view .reader-options .secondary,
+  #reader-view .reading-layout-switch button { min-height:46px; }
+  #reader-view .segmented button { padding-inline:15px; }
+  #reader-view #surah-jump { font-size:16px; }
+}
