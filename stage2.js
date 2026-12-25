@@ -5,7 +5,11 @@
   const $=s=>document.querySelector(s);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return {}}};
-  const state=()=>({hifz:[],plan:null,logs:{},...read()});
+  const state=()=>({hifz:[],plan:null,logs:{},activity:{},...read()});
+  const touch=data=>{data.activity=data.activity||{};data.activity[today()]=true};
+  // Days in a row with some memorising, revising or reading. Today not being done yet does not break it.
+  const streak=data=>{let n=0;const day=new Date();if(!data.activity?.[dateKey(day)])day.setDate(day.getDate()-1);while(data.activity?.[dateKey(day)]){n++;day.setDate(day.getDate()-1)}return n};
+  const PAGES=604;
   const write=data=>{try{localStorage.setItem(KEY,JSON.stringify(data));document.dispatchEvent(new CustomEvent('quran:stage2-updated'))}catch(e){console.warn('Stage 2 progress could not be saved',e)}};
   const dateKey=(date=new Date())=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
   const today=()=>dateKey();
@@ -36,7 +40,10 @@
     section.addEventListener('change',onChange);
     render();
   }
-  let revealed=false,practiceKey='',selectedAyah=null,selectionSurah=1,surahCatalog=[],selectionVerses=[],loadedSelectionSurah=0,selectionLoadToken=0;
+  let revealed=false,practiceKey='',selectedAyah=null,selectionSurah=1,surahCatalog=[],selectionVerses=[],loadedSelectionSurah=0,selectionLoadToken=0,hideMode='some',sessionOn=false;
+  const shown=new Set();
+  const surahName=n=>surahCatalog.find(x=>Number(x.number)===Number(n))?.englishName||'Surah '+n;
+  const label=x=>esc(surahName(x.surah))+' '+Number(x.surah)+':'+Number(x.ayah);
   const practiceAyah=()=>selectedAyah||currentAyah();
   async function setupAyahSelector(){
     try{
@@ -59,34 +66,65 @@
       if(token!==selectionLoadToken)return;
       const chosen=selectionVerses.find(x=>Number(x.numberInSurah)===Number(ayahNumber));
       if(!chosen)throw new Error('That ayah is not available in the selected text edition.');
-      selectedAyah={surah:selectionSurah,ayah:Number(chosen.numberInSurah),arabic:String(chosen.arabic||''),textEdition:edition()};
+      selectedAyah={surah:selectionSurah,ayah:Number(chosen.numberInSurah),arabic:String(chosen.arabic||''),english:String(chosen.english||''),textEdition:edition()};
       if(select){select.innerHTML=selectionVerses.filter(x=>Number(x.numberInSurah)>0).map(x=>'<option value="'+Number(x.numberInSurah)+'">Ayah '+Number(x.numberInSurah)+'</option>').join('');select.value=String(selectedAyah.ayah);}
       renderHifz();
     }catch(error){if(token!==selectionLoadToken)return;selectedAyah=null;const host=$('#s2-hifz-panel');if(host)host.insertAdjacentHTML('afterbegin','<p class="s2-status" role="status">'+esc(error.message||'Could not load this ayah.')+'</p>');}
   }
+  const ayahCount=()=>Number(surahCatalog.find(x=>Number(x.number)===selectionSurah)?.numberOfAyahs)||1;
+  const options=(from,to,chosen)=>Array.from({length:Math.max(0,to-from+1)},(_,i)=>'<option value="'+(from+i)+'" '+(from+i===chosen?'selected':'')+'>Ayah '+(from+i)+'</option>').join('');
+  function practiceText(current,practice){
+    if(!practice||revealed)return esc(current.arabic);
+    const words=current.arabic.split(/\s+/).filter(Boolean);
+    return words.map((w,i)=>{
+      const hidden=hideMode!=='some'||i%3===1||i===words.length-1;
+      if(!hidden||shown.has(i))return esc(w);
+      const first=hideMode==='letters'?(w.match(/^\P{M}\p{M}*/u)?.[0]||''):'';
+      return '<button type="button" class="s2-hidden-word" data-s2-action="show-word" data-word="'+i+'" aria-label="Hidden word, tap to show">'+esc(first)+'•••</button>';
+    }).join(' ');
+  }
+  const row=x=>'<article class="s2-review-row"><div><b>'+label(x)+'</b><small>'+esc(x.status)+' · '+(x.dueAt<=Date.now()?'Due now':'Due '+new Date(x.dueAt).toLocaleDateString())+'</small></div><div class="s2-row-actions"><button type="button" class="secondary" data-s2-action="open-review" data-key="'+esc(x.key)+'">Practise</button><button type="button" class="secondary" data-s2-action="remove" data-key="'+esc(x.key)+'" aria-label="Remove '+label(x)+'">✕</button></div></article>';
   function renderHifz(){
     const host=$('#s2-hifz-panel');if(!host)return;
-    const current=practiceAyah(),item=current?getItem(current.surah,current.ayah,current.textEdition):null;
-    const words=current?.arabic.split(/\s+/).filter(Boolean)||[];
-    const hide=words.map((word,i)=>({word,i})).filter(x=>x.i%3===1||x.i===words.length-1);
+    const data=state(),current=practiceAyah(),item=current?getItem(current.surah,current.ayah,current.textEdition):null;
     const practice=current&&practiceKey===key(current.surah,current.ayah,current.textEdition);
-    const due=state().hifz.filter(x=>x.dueAt<=Date.now()).length;
-    host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">MEMORISATION MODE</span><h3>Choose an ayah to memorise</h3><p>Select a Surah and ayah here, or open an ayah in the Quran reader.</p></div><span class="s2-count">'+state().hifz.length+' saved</span></div><div class="s2-ayah-picker"><label for="s2-surah-select">Surah<select id="s2-surah-select">'+surahCatalog.map(x=>'<option value="'+Number(x.number)+'" '+(Number(x.number)===selectionSurah?'selected':'')+'>'+Number(x.number)+'. '+esc(x.englishName)+'</option>').join('')+'</select></label><label for="s2-ayah-select">Ayah<select id="s2-ayah-select">'+Array.from({length:Number(surahCatalog.find(x=>Number(x.number)===selectionSurah)?.numberOfAyahs)||1},(_,i)=>'<option value="'+(i+1)+'" '+(current&&Number(i+1)===Number(current.ayah)?'selected':'')+'>Ayah '+(i+1)+'</option>').join('')+'</select></label></div>'+
-      (current?'<article class="s2-current"><div class="s2-reference">CURRENT AYAH · '+current.surah+':'+current.ayah+'</div><p class="s2-arabic" dir="rtl" lang="ar">'+(practice&&!revealed?words.map((w,i)=>hide.some(h=>h.i===i)?'<span class="s2-hidden-word" aria-label="Hidden word">•••</span>':esc(w)).join(' '):esc(current.arabic))+'</p><div class="s2-actions"><button type="button" class="primary" data-s2-action="add-current">'+(item?'Saved to Hifz':'Add ayah to Hifz')+'</button><button type="button" class="secondary" data-s2-action="repeat-ayah">Repeat Ayah</button><button type="button" class="secondary" data-s2-action="repeat-surah">Repeat Surah</button><button type="button" class="secondary" data-s2-action="repeat-off">Repeat off</button><span id="s2-repeat-status" class="s2-repeat-status" aria-live="polite">Choose Repeat Ayah or Repeat Surah.</span><button type="button" class="secondary" data-s2-action="practice-current">'+(practice?'Restart practice':'Hide words')+'</button><button type="button" class="secondary" data-s2-action="reveal" '+(!practice?'disabled':'')+'>'+(revealed?'Hide again':'Reveal answer')+'</button></div><p class="s2-status" aria-live="polite">'+(item?'Status: '+esc(item.status)+' · '+(item.dueAt<=Date.now()?'Due for revision':'Next review '+new Date(item.dueAt).toLocaleDateString()):'Add this ayah to begin tracking memorisation.')+'</p><div class="s2-actions"><button type="button" class="secondary" data-s2-action="memorised" '+(!item?'disabled':'')+'>I memorised it</button><button type="button" class="secondary" data-s2-action="again" '+(!item?'disabled':'')+'>Review again</button></div></article>':'<div class="s2-empty">Open the Quran reader and choose an ayah to start memorising.</div>')+
-      '<div class="s2-summary-grid"><div><b>'+state().hifz.filter(x=>x.status==='memorised').length+'</b><span>Memorised</span></div><div><b>'+due+'</b><span>Due to revise</span></div><div><b>'+state().hifz.length+'</b><span>In your list</span></div></div>'+ (state().hifz.length?'<h4>Your memorisation list</h4>'+state().hifz.map(x=>'<article class=\'s2-review-row\'><div><b>Surah '+x.surah+' · Ayah '+x.ayah+'</b><small>'+esc(x.status)+'</small></div><button type=\'button\' class=\'secondary\' data-s2-action=\'open-review\' data-key=\''+esc(x.key)+'\'>Practise</button></article>').join(''):'<div class=\'s2-empty\'>Your saved ayahs will appear here.</div>');
+    const due=data.hifz.filter(x=>x.dueAt<=Date.now()).length,total=ayahCount();
+    const button=(action,text,extra='',cls='secondary')=>'<button type="button" class="'+cls+'" data-s2-action="'+action+'" '+extra+'>'+text+'</button>';
+    host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">MEMORISATION MODE</span><h3>Choose what to memorise</h3><p>Pick one ayah, or add a range of ayahs at once.</p></div><span class="s2-count">🔥 '+streak(data)+' day streak</span></div>'+
+      '<div class="s2-ayah-picker"><label for="s2-surah-select">Surah<select id="s2-surah-select">'+surahCatalog.map(x=>'<option value="'+Number(x.number)+'" '+(Number(x.number)===selectionSurah?'selected':'')+'>'+Number(x.number)+'. '+esc(x.englishName)+'</option>').join('')+'</select></label><label for="s2-ayah-select">Ayah<select id="s2-ayah-select">'+options(1,total,Number(current?.ayah))+'</select></label><label for="s2-ayah-to">Up to ayah<select id="s2-ayah-to">'+options(Number(current?.ayah)||1,total,Number(current?.ayah)||1)+'</select></label>'+button('add-range','Add range to Hifz')+'</div>'+
+      (current?'<article class="s2-current"><div class="s2-reference">'+label(current)+(sessionOn?' · REVIEW SESSION, '+due+' left':'')+'</div><p class="s2-arabic" dir="rtl" lang="ar">'+practiceText(current,practice)+'</p>'+(current.english?'<p class="s2-meaning">'+esc(current.english)+'</p>':'')+
+        '<div class="s2-actions">'+button('add-current',item?'Saved to Hifz':'Add ayah to Hifz','','primary')+button('repeat-ayah','Repeat Ayah')+button('repeat-surah','Repeat Surah')+button('repeat-off','Repeat off')+'<span id="s2-repeat-status" class="s2-repeat-status" aria-live="polite">Choose Repeat Ayah or Repeat Surah.</span></div>'+
+        '<div class="s2-actions"><select id="s2-hide-mode" aria-label="How to hide the ayah"><option value="some"'+(hideMode==='some'?' selected':'')+'>Hide some words</option><option value="letters"'+(hideMode==='letters'?' selected':'')+'>Show first letters only</option><option value="all"'+(hideMode==='all'?' selected':'')+'>Hide all words</option></select>'+button('practice-current',practice?'Restart practice':'Hide words')+button('reveal',revealed?'Hide again':'Reveal answer',practice?'':'disabled')+'</div>'+
+        '<p class="s2-status" aria-live="polite">'+(item?'Status: '+esc(item.status)+' · '+(item.dueAt<=Date.now()?'Due for revision':'Next review '+new Date(item.dueAt).toLocaleDateString()):'Add this ayah to begin tracking memorisation.')+(practice&&!revealed?' · Tap a hidden word to show it.':'')+'</p><div class="s2-actions">'+button('memorised','I memorised it',item?'':'disabled')+button('again','Review again',item?'':'disabled')+'</div></article>':'<div class="s2-empty">Choose a Surah and ayah to start memorising.</div>')+
+      '<div class="s2-summary-grid"><div><b>'+data.hifz.filter(x=>x.status==='memorised').length+'</b><span>Memorised</span></div><div><b>'+due+'</b><span>Due to revise</span></div><div><b>'+data.hifz.length+'</b><span>In your list</span></div></div>'+
+      (data.hifz.length?'<h4>Your memorisation list</h4>'+data.hifz.slice().sort((a,b)=>a.surah-b.surah||a.ayah-b.ayah).map(row).join(''):'<div class="s2-empty">Your saved ayahs will appear here.</div>');
   }
   function renderReview(){
     const host=$('#s2-review-panel');if(!host)return;
     const items=state().hifz.slice().sort((a,b)=>a.dueAt-b.dueAt),due=items.filter(x=>x.dueAt<=Date.now()),later=items.filter(x=>x.dueAt>Date.now());
-    const row=x=>'<article class="s2-review-row"><div><b>Surah '+x.surah+' · Ayah '+x.ayah+'</b><small>'+esc(x.textEdition||'Quran text')+' · '+esc(x.status)+' · '+(x.dueAt<=Date.now()?'Due now':'Due '+new Date(x.dueAt).toLocaleDateString())+'</small></div><button type="button" class="secondary" data-s2-action="open-review" data-key="'+esc(x.key)+'">Practise</button></article>';
-    host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">MURAJAAH · SPACED REVISION</span><h3>Your Muraja’ah queue</h3><p>Review ayahs when they are due. Each successful review moves the next reminder further out.</p></div><span class="s2-count">'+due.length+' due</span></div>'+(due.length?'<h4>Due now</h4>'+due.map(row).join(''):'<div class="s2-empty">Nothing is due right now. Keep memorising and your next reviews will appear here.</div>')+(later.length?'<h4 class="s2-later-heading">Coming up</h4>'+later.map(row).join(''):'')+'<p class="s2-note">Review intervals: 1, 3, 7, 14 and 30 days. Mark an ayah memorised after practising it to schedule its next review.</p>';
+    host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">MURAJAAH · SPACED REVISION</span><h3>Your Muraja’ah queue</h3><p>Review ayahs when they are due. Each successful review moves the next reminder further out.</p></div><span class="s2-count">'+due.length+' due</span></div>'+(due.length?'<button type="button" class="primary" data-s2-action="start-session">Start review session ('+due.length+')</button><h4>Due now</h4>'+due.map(row).join(''):'<div class="s2-empty">Nothing is due right now. Keep memorising and your next reviews will appear here.</div>')+(later.length?'<h4 class="s2-later-heading">Coming up</h4>'+later.map(row).join(''):'')+'<p class="s2-note">Review intervals: 1, 3, 7, 14 and 30 days. Mark an ayah memorised after practising it to schedule its next review.</p>';
+  }
+  function planNumbers(data){
+    const plan=data.plan,before=Number(plan.startPage||1)-1,logged=Object.values(data.logs||{}).reduce((n,v)=>n+Number(v||0),0),done=Math.min(PAGES,before+logged),todayCount=Number(data.logs?.[today()]||0);
+    const start=new Date(plan.startedAt);start.setHours(0,0,0,0);const now=new Date();now.setHours(0,0,0,0);
+    const elapsed=Math.max(0,Math.round((now-start)/86400000)),daysLeft=Math.max(1,plan.days-elapsed);
+    // Today's portion is worked out from where you stood this morning, so it does not move as you log.
+    const morning=done-todayCount,target=Math.ceil((PAGES-morning)/daysLeft);
+    // On track means anywhere between yesterday's share and today's.
+    const due=d=>Math.min(PAGES,before+Math.ceil((PAGES-before)*Math.min(d,plan.days)/plan.days));
+    const gap=done>due(elapsed+1)?done-due(elapsed+1):Math.min(0,done-due(elapsed));
+    return {done,todayCount,daysLeft:Math.max(0,plan.days-elapsed),target,gap,morning,from:Math.min(PAGES,morning+1),to:Math.min(PAGES,morning+target)};
   }
   function renderPlan(){
     const host=$('#s2-plan-panel');if(!host)return;
-    const data=state(),plan=data.plan,done=Object.values(data.logs||{}).reduce((n,v)=>n+Number(v||0),0);
-    if(!plan){host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">READING PLANS</span><h3>Start a Khatmah plan</h3><p>Choose a target duration and log the pages you read each day.</p></div></div><div class="s2-plan-create"><label>Complete the Quran in<select id="s2-plan-days"><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option></select></label><button type="button" class="primary" data-s2-action="start-plan">Start reading plan</button></div><p class="s2-note">The plan uses the 604-page Madinah Mushaf as its reference. Your daily target is balanced across the selected number of days.</p>';return}
-    const elapsed=Math.max(0,Math.floor((Date.now()-plan.startedAt)/86400000)),daysLeft=Math.max(0,plan.days-elapsed),target=Math.ceil(Math.max(0,604-done)/Math.max(1,daysLeft)),todayCount=Number(data.logs?.[today()]||0),percent=Math.min(100,done/604*100);
-    host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">YOUR KHATMAH</span><h3>'+plan.days+'-day Quran reading plan</h3><p>Started '+new Date(plan.startedAt).toLocaleDateString()+' · '+daysLeft+' days remaining</p></div><span class="s2-count">'+Math.round(percent)+'%</span></div><div class="s2-progress"><span style="width:'+percent+'%"></span></div><div class="s2-plan-stats"><div><b>'+done+'</b><span>of 604 pages</span></div><div><b>'+target+'</b><span>pages daily target</span></div><div><b>'+todayCount+'</b><span>pages logged today</span></div></div><div class="s2-plan-log"><label for="s2-pages-read">Pages read today</label><input id="s2-pages-read" type="number" min="1" max="604" step="1" value="'+Math.max(1,target)+'"><button type="button" class="primary" data-s2-action="log-pages">Log pages</button></div><p class="s2-status" aria-live="polite">Log the pages you completed today. Your progress stays on this device.</p><div class="s2-actions"><button type="button" class="secondary" data-s2-action="reset-plan">Reset plan</button></div>';
+    const data=state(),plan=data.plan;
+    if(!plan){host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">READING PLANS</span><h3>Start a Khatmah plan</h3><p>Choose how long you want to take. You can continue from the page you have already reached.</p></div></div><div class="s2-plan-create"><label>Complete the Quran in<select id="s2-plan-days"><option value="7">7 days</option><option value="15">15 days</option><option value="30" selected>30 days</option><option value="60">60 days</option><option value="90">90 days</option><option value="180">6 months</option><option value="365">1 year</option></select></label><label>Start from page<input id="s2-start-page" type="number" min="1" max="604" value="1"></label><button type="button" class="primary" data-s2-action="start-plan">Start reading plan</button></div><p class="s2-status" aria-live="polite"></p><p class="s2-note">The plan uses the 604-page Madinah Mushaf as its reference. Your daily target is balanced across the selected number of days.</p>';return}
+    const n=planNumbers(data),percent=n.done/PAGES*100,finished=n.done>=PAGES,left=Math.max(0,n.to-n.done),gap=n.gap;
+    const week=Array.from({length:7},(_,i)=>{const day=new Date();day.setDate(day.getDate()-6+i);return '<div><b>'+Number(data.logs?.[dateKey(day)]||0)+'</b><span>'+day.toLocaleDateString(undefined,{weekday:'short'})+'</span></div>'}).join('');
+    host.innerHTML='<div class="s2-section-head"><div><span class="eyebrow">YOUR KHATMAH</span><h3>'+plan.days+'-day Quran reading plan</h3><p>Started '+new Date(plan.startedAt).toLocaleDateString()+' · '+n.daysLeft+' days remaining · '+(finished?'Completed':gap>0?gap+' pages ahead':gap<0?-gap+' pages behind':'On track')+'</p></div><span class="s2-count">🔥 '+streak(data)+'</span></div><div class="s2-progress"><span style="width:'+percent+'%"></span></div><div class="s2-plan-stats"><div><b>'+n.done+'</b><span>of 604 pages ('+Math.floor(percent)+'%)</span></div><div><b>'+(finished?0:n.target)+'</b><span>pages daily target</span></div><div><b>'+n.todayCount+'</b><span>pages logged today</span></div></div>'+
+      (finished?'<div class="s2-current"><h4>Khatmah complete. May Allah accept it from you.</h4></div>':'<div class="s2-current"><div class="s2-reference">TODAY’S READING</div><h4>'+(left?'Pages '+(n.done+1)+(n.to>n.done+1?'–'+n.to:''):'Done for today ✓')+'</h4><div class="s2-actions">'+(left?'<button type="button" class="primary" data-s2-action="read-today">Read now</button><button type="button" class="secondary" data-s2-action="finish-today">Mark today done</button>':'')+'</div></div>'+
+      '<div class="s2-plan-log"><label for="s2-pages-read">Or enter the pages you read</label><input id="s2-pages-read" type="number" min="1" max="604" step="1" value="'+Math.max(1,left||n.target)+'"><button type="button" class="secondary" data-s2-action="log-pages">Log pages</button></div>')+
+      '<p class="s2-status" aria-live="polite">Your progress stays on this device.</p><h4>Last 7 days</h4><div class="s2-week">'+week+'</div><div class="s2-actions">'+(n.todayCount?'<button type="button" class="secondary" data-s2-action="undo-today">Undo today’s pages</button>':'')+'<button type="button" class="secondary" data-s2-action="reset-plan">Reset plan</button></div>';
   }
   function render(){renderHifz();renderReview();renderPlan()}
   function openTab(tab){
@@ -101,36 +139,73 @@
     const tab=event.target.closest('[data-s2-tab]');if(tab){openTab(tab.dataset.s2Tab);return}
     const button=event.target.closest('[data-s2-action]');if(!button)return;
     const action=button.dataset.s2Action,data=state(),current=practiceAyah();
+    if(action==='show-word'){shown.add(Number(button.dataset.word));renderHifz();return}
+    if(action==='remove'){if(!window.confirm('Remove this ayah from your Hifz list?'))return;data.hifz=data.hifz.filter(x=>x.key!==button.dataset.key);write(data);render();return}
+    if(action==='add-range'){addRange();return}
+    if(action==='start-session'){startNext(true);return}
     if(action==='add-current'&&current){
-      if(!getItem(current.surah,current.ayah,current.textEdition)){data.hifz.unshift({key:key(current.surah,current.ayah,current.textEdition),surah:current.surah,ayah:current.ayah,textEdition:current.textEdition,arabic:current.arabic,status:'learning',stage:0,dueAt:Date.now(),createdAt:Date.now()});write(data)}
+      if(!getItem(current.surah,current.ayah,current.textEdition)){data.hifz.unshift({key:key(current.surah,current.ayah,current.textEdition),surah:current.surah,ayah:current.ayah,textEdition:current.textEdition,arabic:current.arabic,status:'learning',stage:0,dueAt:Date.now(),createdAt:Date.now(),english:current.english||''});touch(data);write(data)}
       render();return;
     }
     if(action==='repeat-ayah'||action==='repeat-surah'||action==='repeat-off'){const mode=action==='repeat-ayah'?'ayah':action==='repeat-surah'?'surah':'off';document.dispatchEvent(new CustomEvent('quran:repeat-mode',{detail:{mode}}));const note=$('#s2-repeat-status');if(note)note.textContent=mode==='off'?'Repeat is off':mode==='ayah'?'Repeating the current ayah':'Repeating the whole Surah';return}
-    if(action==='practice-current'&&current){practiceKey=key(current.surah,current.ayah,current.textEdition);revealed=false;renderHifz();return}
+    if(action==='practice-current'&&current){practiceKey=key(current.surah,current.ayah,current.textEdition);revealed=false;shown.clear();renderHifz();return}
     if(action==='reveal'){revealed=!revealed;renderHifz();return}
     if((action==='memorised'||action==='again')&&current){
       const item=data.hifz.find(x=>x.key===key(current.surah,current.ayah,current.textEdition));if(!item)return;
       if(action==='again'){item.status='review';item.stage=0;item.dueAt=Date.now()}
       else{item.status='memorised';item.stage=Math.min(5,Number(item.stage||0)+1);const days=[1,3,7,14,30][Math.max(0,item.stage-1)];item.dueAt=Date.now()+days*86400000;item.lastReviewed=Date.now()}
-      write(data);revealed=false;render();return;
+      touch(data);write(data);revealed=false;shown.clear();render();if(sessionOn)startNext(false);return;
     }
-    if(action==='open-review'){
-      const item=data.hifz.find(x=>x.key===button.dataset.key);if(item){selectionSurah=Number(item.surah);practiceKey=item.key;revealed=false;selectedAyah={surah:selectionSurah,ayah:Number(item.ayah),arabic:String(item.arabic||''),textEdition:item.textEdition||edition()};openTab('hifz');const surahSelect=$('#s2-surah-select');if(surahSelect)surahSelect.value=String(selectionSurah);const total=Number(surahCatalog.find(x=>Number(x.number)===selectionSurah)?.numberOfAyahs)||Number(item.ayah);const ayahSelect=$('#s2-ayah-select');if(ayahSelect){ayahSelect.innerHTML=Array.from({length:total},(_,i)=>'<option value="'+(i+1)+'">Ayah '+(i+1)+'</option>').join('');ayahSelect.value=String(item.ayah);}renderHifz();}return;
-    }
+    if(action==='open-review'){const item=data.hifz.find(x=>x.key===button.dataset.key);if(item){sessionOn=false;openItem(item)}return}
     if(action==='start-plan'){
-      const days=Number($('#s2-plan-days')?.value||30);data.plan={days,startedAt:Date.now()};data.logs={};write(data);renderPlan();return;
+      const days=Number($('#s2-plan-days')?.value||30),startPage=Number($('#s2-start-page')?.value||1);
+      if(!Number.isSafeInteger(startPage)||startPage<1||startPage>PAGES){hostStatus('Start page must be from 1 to 604.');return}
+      data.plan={days,startPage,startedAt:Date.now()};data.logs={};write(data);renderPlan();return;
     }
-    if(action==='log-pages'){
-      const amount=Number($('#s2-pages-read')?.value),logged=Object.values(data.logs||{}).reduce((n,v)=>n+Number(v||0),0),remaining=Math.max(0,604-logged);if(!Number.isSafeInteger(amount)||amount<1||amount>remaining){hostStatus('Enter a whole number from 1 to '+remaining+' remaining pages.');return}
-      data.logs=data.logs||{};data.logs[today()]=Number(data.logs[today()]||0)+amount;write(data);renderPlan();return;
+    if(action==='log-pages'||action==='finish-today'){
+      const n=planNumbers(data),remaining=PAGES-n.done,amount=action==='finish-today'?n.to-n.done:Number($('#s2-pages-read')?.value);
+      if(!Number.isSafeInteger(amount)||amount<1||amount>remaining){hostStatus('Enter a whole number from 1 to '+remaining+' remaining pages.');return}
+      data.logs=data.logs||{};data.logs[today()]=Number(data.logs[today()]||0)+amount;touch(data);write(data);renderPlan();return;
     }
-    if(action==='reset-plan'){data.plan=null;data.logs={};write(data);renderPlan()}
+    if(action==='read-today'){readPage(planNumbers(data).done+1);return}
+    if(action==='undo-today'){delete data.logs[today()];write(data);renderPlan();return}
+    if(action==='reset-plan'){if(!window.confirm('Reset your reading plan and its progress?'))return;data.plan=null;data.logs={};write(data);renderPlan()}
+  }
+  function openItem(item){
+    selectionSurah=Number(item.surah);practiceKey=item.key;revealed=false;shown.clear();selectionLoadToken++;
+    selectedAyah={surah:selectionSurah,ayah:Number(item.ayah),arabic:String(item.arabic||''),english:String(item.english||''),textEdition:item.textEdition||edition()};
+    openTab('hifz');
+  }
+  // A review session walks through everything that is due, one hidden ayah at a time.
+  function startNext(first){
+    const next=state().hifz.filter(x=>x.dueAt<=Date.now()&&(first||x.key!==practiceKey)).sort((a,b)=>a.dueAt-b.dueAt)[0];
+    sessionOn=!!next;
+    if(next)openItem(next);else openTab('review');
+  }
+  async function addRange(){
+    const from=Number($('#s2-ayah-select')?.value),to=Number($('#s2-ayah-to')?.value),surah=selectionSurah;
+    if(!from||!to||to<from)return;
+    try{
+      const reciter=(()=>{try{return JSON.parse(localStorage.getItem('quranStudioProfile')||'{}').reciter||'abu-bakr-shatri'}catch(_){return 'abu-bakr-shatri'}})();
+      const list=await window.QuranData.verses(surah,reciter),data=state(),e=edition();
+      list.filter(x=>Number(x.numberInSurah)>=from&&Number(x.numberInSurah)<=to).forEach(x=>{const id=key(surah,x.numberInSurah,e);if(!data.hifz.some(y=>y.key===id))data.hifz.push({key:id,surah,ayah:Number(x.numberInSurah),textEdition:e,arabic:String(x.arabic||''),english:String(x.english||''),status:'learning',stage:0,dueAt:Date.now(),createdAt:Date.now()})});
+      touch(data);write(data);render();
+    }catch(error){const host=$('#s2-hifz-panel');host?.insertAdjacentHTML('afterbegin','<p class="s2-status" role="status">Could not add those ayahs. Check your connection and try again.</p>')}
+  }
+  async function readPage(page){
+    hostStatus('Opening page '+page+'…');
+    try{
+      const response=await fetch('https://api.alquran.cloud/v1/page/'+page+'/quran-uthmani',{cache:'force-cache',signal:AbortSignal.timeout?.(12000)});
+      const first=(await response.json()).data.ayahs[0];
+      openReader(first.surah.number,first.numberInSurah);
+    }catch(error){hostStatus('Could not open page '+page+'. Check your connection, or open it from the Quran tab.')}
   }
   function hostStatus(message){const el=$('#s2-plan-panel .s2-status');if(el)el.textContent=message}
   async function onChange(event){
-    if(event.target.id==='s2-plan-days'){renderPlan();return}
+    if(event.target.id==='s2-hide-mode'){hideMode=event.target.value;shown.clear();renderHifz();return}
+    if(event.target.id==='s2-ayah-to')return;
     if(event.target.id==='s2-surah-select'){
-      selectionSurah=Number(event.target.value)||1;selectionVerses=[];selectedAyah=null;
+      sessionOn=false;selectionSurah=Number(event.target.value)||1;selectionVerses=[];selectedAyah=null;
       await loadSelectedAyah(1);return;
     }
     if(event.target.id==='s2-ayah-select'){await loadSelectedAyah(Number(event.target.value));}
