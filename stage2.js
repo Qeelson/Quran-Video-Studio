@@ -36,7 +36,7 @@
     section.addEventListener('change',onChange);
     render();
   }
-  let revealed=false,practiceKey='',selectedAyah=null,selectionSurah=1,surahCatalog=[],selectionVerses=[];
+  let revealed=false,practiceKey='',selectedAyah=null,selectionSurah=1,surahCatalog=[],selectionVerses=[],loadedSelectionSurah=0;
   const practiceAyah=()=>selectedAyah||currentAyah();
   async function setupAyahSelector(){
     try{
@@ -52,9 +52,9 @@
   async function loadSelectedAyah(ayahNumber){
     const select=$('#s2-ayah-select');
     try{
-      if(!selectionVerses.length||Number(selectionVerses[0]?.surah)!==selectionSurah){
+      if(!selectionVerses.length||loadedSelectionSurah!==selectionSurah){
         const reciter=(()=>{try{return JSON.parse(localStorage.getItem('quranStudioProfile')||'{}').reciter||'abu-bakr-shatri'}catch(_){return 'abu-bakr-shatri'}})();
-        selectionVerses=await window.QuranData.verses(selectionSurah,reciter);
+        selectionVerses=await window.QuranData.verses(selectionSurah,reciter);loadedSelectionSurah=selectionSurah;
       }
       const chosen=selectionVerses.find(x=>Number(x.numberInSurah)===Number(ayahNumber));
       if(!chosen)throw new Error('That ayah is not available in the selected text edition.');
@@ -99,7 +99,7 @@
   function onClick(event){
     const tab=event.target.closest('[data-s2-tab]');if(tab){openTab(tab.dataset.s2Tab);return}
     const button=event.target.closest('[data-s2-action]');if(!button)return;
-    const action=button.dataset.s2Action,data=state(),current=currentAyah();
+    const action=button.dataset.s2Action,data=state(),current=practiceAyah();
     if(action==='add-current'&&current){
       if(!getItem(current.surah,current.ayah,current.textEdition)){data.hifz.unshift({key:key(current.surah,current.ayah,current.textEdition),surah:current.surah,ayah:current.ayah,textEdition:current.textEdition,arabic:current.arabic,status:'learning',stage:0,dueAt:Date.now(),createdAt:Date.now()});write(data)}
       render();return;
@@ -114,7 +114,7 @@
       write(data);revealed=false;render();return;
     }
     if(action==='open-review'){
-      const item=data.hifz.find(x=>x.key===button.dataset.key);if(item){selectedAyah={surah:Number(item.surah),ayah:Number(item.ayah),arabic:String(item.arabic||''),textEdition:item.textEdition||edition()};selectionSurah=Number(item.surah);practiceKey=item.key;revealed=false;openTab('hifz');renderHifz();}return;
+      const item=data.hifz.find(x=>x.key===button.dataset.key);if(item){selectedAyah={surah:Number(item.surah),ayah:Number(item.ayah),arabic:String(item.arabic||''),textEdition:item.textEdition||edition()};selectionSurah=Number(item.surah);practiceKey=item.key;revealed=false;openTab('hifz');const surahSelect=$('#s2-surah-select');if(surahSelect)surahSelect.value=String(selectionSurah);loadSelectedAyah(Number(item.ayah));}return;
     }
     if(action==='start-plan'){
       const days=Number($('#s2-plan-days')?.value||30);data.plan={days,startedAt:Date.now()};data.logs={};write(data);renderPlan();return;
