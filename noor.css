@@ -43,9 +43,10 @@ input[type=range],input[type=checkbox],input[type=radio]{accent-color:var(--prim
 #profile-continue .continue-progress{display:none}
 .continue-progress u{display:block;height:100%;background:var(--accent-gold)}
 #home-continue .continue-card:not(:first-child) .continue-progress{display:none}
-#home-view .quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
-#home-view .quick-grid button{flex-direction:column;justify-content:center;text-align:center;gap:6px;padding:14px 4px}
-#home-view .quick-grid small{display:none}
+#home-view .quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 10px}
+#home-view .quick-grid button{flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;gap:12px;padding:18px 16px}
+#home-view .quick-grid small{display:block}
+@media(min-width:761px){#home-view .quick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .quick-grid svg{color:var(--primary)}
 .home-surahs{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .empty-continue{background:#0d5c63;color:#fff;border-radius:24px;padding:22px 20px}
@@ -54,3 +55,21 @@ input[type=range],input[type=checkbox],input[type=radio]{accent-color:var(--prim
 .theme-choice button[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
 /* Menus must stay readable in both modes. */
 body select,body .preferences-panel select,body input[type=text],body input[type=number],body textarea{color:var(--text)!important;-webkit-text-fill-color:var(--text)!important;background-color:var(--inset)!important;opacity:1}
+
+/* Sleep timer popup, in the same surfaces and buttons as the rest of the app. */
+.sleep-timer-dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);width:min(430px,calc(100vw - 28px))}
+.sleep-timer-heading h3{color:var(--text);font-family:"Playfair Display",Georgia,serif;font-size:22px}
+.sleep-timer-panel>p{color:var(--muted)}
+.sleep-timer-panel button{min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.sleep-timer-custom label{color:var(--text);font-size:13px}
+.sleep-timer-custom>div{flex-wrap:nowrap}
+.sleep-timer-custom input{width:100%;min-height:44px;margin:0;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:inherit;font-size:14px}
+.sleep-timer-panel .sleep-timer-custom button{flex:0 0 auto;padding:0 18px;background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:600}
+.sleep-timer-panel .sleep-timer-off{background:transparent}
+.sleep-timer-error{color:var(--gold)}
+.sleep-timer-state{color:var(--muted)}
+/* Inputs and links that still had the browser's own look. */
+.s1-tasbih input{box-sizing:border-box;border-radius:14px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:22px Amiri,serif;text-align:center}
+.main a{color:var(--primary)}
+.studio-category-icon svg{width:34px;height:34px;color:var(--primary)}
+.reciter-list>div span{display:grid;gap:3px}

@@ -95,6 +95,14 @@ if (stage1.includes('Sleep timer') || !html.includes('id="sleep-timer-open"')) t
 if (!reader.includes("new CustomEvent('quran:ayah-played'")) throw new Error('Reader must report ayah playback progress to the sleep timer.');
 if (['off','ayah','surah'].some(mode => !html.includes('data-repeat="' + mode + '"'))) throw new Error('The player must offer ayah and Surah repeat.');
 if (!reader.includes("new CustomEvent('quran:profile-updated')")) throw new Error('Bookmark changes must notify the Stage 1 saved-ayah list.');
+// A stray closing tag here once pushed every later screen off the page.
+const opened = [];
+for (const [, closing, tag] of html.matchAll(/<(\/?)(main|section|div|dialog)\b/g)) {
+  if (!closing) opened.push(tag);
+  else if (opened.pop() !== tag) throw new Error('index.html has a mismatched </' + tag + '>.');
+}
+if (opened.length) throw new Error('index.html has unclosed tags: ' + opened.join(', '));
+
 console.log('Static assets, Android bundle, shared creator preview/export, local projects, reciter timing, per-item audio, repeats, Android release configuration and Stage 1 experience passed.');
 const stage2Updated = fs.readFileSync('stage2.js','utf8');
 for (const feature of ['Hide words','Reveal answer','repeat-ayah','repeat-surah','quran:repeat-mode','Your memorisation list','s2-plan-days','s2-pages-read']) if (!stage2Updated.includes(feature)) throw new Error('Stage 2 feature is missing: '+feature);

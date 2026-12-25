@@ -53,7 +53,6 @@ body[data-view=quran] .topbar,body[data-view=profile] .topbar,body[data-view=app
 .quick-grid svg,.continue-card svg{width:28px;height:28px;color:var(--gold);flex:none}
 .quick-grid span,.continue-card span,.surah-item-name{display:grid;gap:3px;min-width:0}
 .quick-grid small,.continue-card small,.surah-item small{color:var(--muted);font-size:11px}
-@media(max-width:600px){#home-view .quick-grid{grid-template-columns:repeat(4,1fr);gap:7px}#home-view .quick-grid button{flex-direction:column;text-align:center;gap:6px;padding:12px 4px}#home-view .quick-grid small{display:none}}
 .section-title{margin:22px 0 10px;font-size:16px}
 .continue-list{display:grid;gap:8px}
 .continue-card i{margin-left:auto;color:var(--gold);font-style:normal}

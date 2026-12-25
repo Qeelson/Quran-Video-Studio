@@ -2,9 +2,9 @@
 /* Dua video studio */
 .dua-video-grid{display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,1.2fr);gap:18px;align-items:start}
 .dua-video-grid>.panel:last-child{grid-column:1/-1}
-.dua-video-selection-summary{padding:10px 12px;margin:10px 0;background:var(--surface-2,#f2f4ef);border-radius:10px;font-size:13px}
+.dua-video-selection-summary{padding:10px 12px;margin:10px 0;background:var(--inset);color:var(--text);border-radius:10px;font-size:13px}
 .dua-video-entries{display:grid;gap:8px;max-height:560px;overflow:auto}
-.dua-video-entry-option{display:flex;gap:10px;align-items:flex-start;padding:11px;border:1px solid var(--border,#dfe5dc);border-radius:10px;cursor:pointer}
+.dua-video-entry-option{display:flex;gap:10px;align-items:flex-start;padding:11px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .dua-video-entry-option input{margin-top:4px;flex:0 0 auto}
 .dua-video-entry-option span{display:grid;gap:5px;min-width:0}
 .dua-video-entry-option b{font-size:13px}
@@ -26,7 +26,7 @@
 .saved-background-picker label span{overflow-wrap:anywhere}
 .saved-background-picker small{color:var(--muted,#777)}
 
-.dua-video-entry-option,.azkar-video-entry-option{display:grid;gap:8px;padding:11px;border:1px solid var(--border,#dfe5dc);border-radius:10px}
+.dua-video-entry-option,.azkar-video-entry-option{display:grid;gap:8px;padding:11px;border:1px solid var(--line);border-radius:10px}
 .creator-entry-choice{display:flex;align-items:flex-start;gap:10px;min-width:0;cursor:pointer}
 .creator-entry-choice>span{display:grid;gap:5px;min-width:0}
 .creator-entry-audio{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-left:28px}
