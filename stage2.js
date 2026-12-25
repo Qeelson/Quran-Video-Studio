@@ -15,7 +15,7 @@
     const all=[...document.querySelectorAll('#verses .verse[data-index]')];
     if(!all.length)return null;
     let active=document.querySelector('#verses .verse.active')||all[0];
-    const readNumber=node=>Number(node?.querySelector('.verse-number')?.textContent||node?.querySelector('.ayah-end')?.getAttribute('aria-label')?.match(/\\d+/)?.[0]||0);
+    const readNumber=node=>Number(node?.querySelector('.verse-number')?.textContent?.trim()||node?.querySelector('.ayah-end')?.getAttribute('aria-label')?.match(/\d+/)?.[0]||0);
     let ayah=readNumber(active),arabic=active?.querySelector('.verse-arabic')?.textContent?.trim()||'';
     if(!ayah){
       const index=Number(active?.dataset.index||0);
