@@ -484,3 +484,23 @@ body[data-text-edition="bazzi"]{--quran-riwayah-font:"Quran bazzi"}
 
 /* Keep the native sleep timer dialog hidden until explicitly opened. */
 .sleep-timer-dialog:not([open]) { display: none !important; }
+
+
+/* Mushaf page-turning reader. Each verified text page is shown on its own sheet. */
+#reader-view[data-reading-layout="mushaf"] #verses { max-width: 760px; margin: 14px auto 28px; }
+#reader-view[data-reading-layout="mushaf"] .mushaf-book { width: 100%; }
+#reader-view[data-reading-layout="mushaf"] .mushaf-page-controls { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 12px; }
+#reader-view[data-reading-layout="mushaf"] .mushaf-page-controls button { min-height:42px; }
+#reader-view[data-reading-layout="mushaf"] .mushaf-page-controls [data-mushaf-page-label] { color:var(--muted); font-size:13px; font-weight:700; }
+#reader-view[data-reading-layout="mushaf"] .mushaf-page[hidden] { display:none !important; }
+#reader-view[data-reading-layout="mushaf"] .mushaf-page { min-height:min(76vh,900px); display:flex; }
+#reader-view[data-reading-layout="mushaf"] .mushaf-frame { width:100%; min-height:inherit; display:flex; flex-direction:column; justify-content:space-between; padding:clamp(14px,3.5vw,30px) clamp(12px,4vw,34px); }
+#reader-view[data-reading-layout="mushaf"] .mushaf-text { flex:1; display:flex; flex-wrap:wrap; align-content:space-evenly; align-items:center; }
+#reader-view[data-reading-layout="mushaf"] .mushaf-swipe-hint { margin:10px 0 0; text-align:center; color:var(--muted); font-size:11px; }
+#reader-view[data-reading-layout="mushaf"] .mushaf-page { touch-action:none; user-select:none; }
+#reader-view[data-reading-layout="mushaf"] .mushaf-page .verse.active { background:#ecd99a; border-radius:4px; }
+@media(max-width:640px) {
+  #reader-view[data-reading-layout="mushaf"] #verses { margin:10px auto 22px; }
+  #reader-view[data-reading-layout="mushaf"] .mushaf-page { min-height:68vh; }
+  #reader-view[data-reading-layout="mushaf"] .mushaf-page-controls button { padding:9px 11px; font-size:12px; }
+}
