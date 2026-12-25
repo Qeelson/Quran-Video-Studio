@@ -1,4 +1,4 @@
-const CACHE = 'quran-studio-shell-v117';
+const CACHE = 'quran-studio-shell-v118';
 const CORE = ['./', './index.html', './styles.css', './fonts/amoshref-thulth.ttf', './app.js', './recorded-audio.js', './studio-settings.js', './preview-engine.js', './quran-data.js', './local-store.js', './local-renderer.js', './manifest.webmanifest', './icon.svg', './theme.css', './reader.js', './stage1.js', './stage1.css', './stage2.js', './stage2.css', './stage3.js', './stage3.css', './stage4.js', './stage4.css', './toolbar.js', './mode.js', './noor.css', './khalaf-ayah-extractor.html', './khalaf-ayah-extractor.js', './azkar.js', './azkar-data.js', './hisnul-muslim-data.js', './azkar-studio.js', './dua.js', './dua-data.js', './dua.css', './dua-studio.js', './assets/hero-quran.jpg', './assets/hero-mosque.jpg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(url => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting()));
