@@ -77,3 +77,18 @@ body select,body .preferences-panel select,body input[type=text],body input[type
 .dua-video-arabic,.azkar-video-arabic{font-size:18px!important;line-height:1.7!important;padding:0 16px;text-align:center}
 #dua-video-seconds,#azkar-video-seconds{width:100%;box-sizing:border-box;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--text);font:inherit}
 .creator-entry-audio small{display:inline-block;padding:8px 14px;border:1px dashed var(--line);border-radius:999px;color:var(--primary);font-weight:600;cursor:pointer}
+.saved-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;max-height:260px;overflow:auto;margin-top:8px}
+.saved-media-tile{position:relative;padding:0;aspect-ratio:1;border:2px solid transparent;border-radius:10px;overflow:hidden;background:var(--inset);cursor:pointer}
+.saved-media-tile img,.saved-media-tile video{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.saved-media-tile span{position:absolute;left:4px;bottom:4px;padding:1px 6px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font-size:9px}
+.saved-media-tile[aria-pressed="true"]{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary)}
+/* On phones the preview comes first, as in Quran video. */
+@media(max-width:650px){.dua-video-grid>.panel:nth-child(2),.azkar-video-grid>.azkar-video-preview-panel{order:-1;grid-row:auto}}
+#dua-video-download a.render-download,#azkar-video-download a.render-download{display:block;width:100%;box-sizing:border-box;padding:12px;text-align:center;color:var(--on-primary);font-size:13px}
+/* The still preview fits inside the canvas; playing uses the export renderer. */
+.dua-video-caption,.azkar-video-caption{gap:6px!important}
+.dua-video-arabic,.azkar-video-arabic{font-size:15px!important;line-height:1.6!important}
+.dua-video-translation,.azkar-video-translation{font-size:11px!important;line-height:1.4!important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.dua-video-title,.azkar-video-title{font-size:12px!important}
+.dua-video-caption,.azkar-video-caption{gap:3px!important}
+.dua-video-caption>*,.azkar-video-caption>*{margin:0!important;font-size-adjust:none}
