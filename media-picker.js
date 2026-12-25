@@ -1,7 +1,7 @@
 /* One library of saved backgrounds, shared by Quran, Dua and Azkar videos. */
 window.SavedMedia = (() => {
   const all = async () => (await QuranLocalStore.all()).filter(item => (item.kind === 'footage' || item.kind === 'background-image') && item.blob);
-  const same = (a, b) => a.kind === b.kind && a.name === b.name && a.blob.size === b.size;
+  const same = (a, b) => a.kind === b.kind && a.name === b.name && a.blob?.size === b.size;
   const renders = new WeakMap();
   // Save new uploads once, even if another creator already holds the same file.
   async function save(files, kind, creator) {
