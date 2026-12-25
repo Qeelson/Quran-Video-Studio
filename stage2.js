@@ -134,7 +134,7 @@
     }
     if(event.target.id==='s2-ayah-select'){await loadSelectedAyah(Number(event.target.value));}
   }
-  document.addEventListener('quran:opened',()=>{if($('#stage2-view'))renderHifz()});
+  document.addEventListener('quran:opened',event=>{if($('#stage2-view')){selectedAyah=null;const detail=event.detail||{};if(detail.surah&&detail.ayah){selectionSurah=Number(detail.surah);const select=$('#s2-surah-select');if(select)select.value=String(selectionSurah);selectionVerses=[];loadedSelectionSurah=0;loadSelectedAyah(Number(detail.ayah));}else renderHifz();}});
   document.addEventListener('viewchange',event=>{if(event.detail==='stage2'){ensureView();render()}});
   document.addEventListener('quran:profile-updated',()=>{if($('#stage2-view'))render()});
   document.addEventListener('click',event=>{const button=event.target.closest('[data-go="stage2"]');if(button){ensureView();document.querySelectorAll('.main > section[id$="-view"]').forEach(section=>section.classList.add('hidden'));$('#editor-view')?.classList.add('hidden');$('#stage2-view').classList.remove('hidden');document.body.dataset.view='stage2';$('#page-title').textContent='Hifz & Reading Plans';openTab('hifz')}});
