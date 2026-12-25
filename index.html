@@ -85,7 +85,7 @@
     <div class="dua-hero"><div><span class="eyebrow">SUPPLICATIONS</span><h2>الدُّعَاء</h2><p>Find a dua for the moments that matter.</p></div><div class="dua-hero-mark" aria-hidden="true"><svg><use href="#i-dua"/></svg></div></div>
     <div class="dua-toolbar"><input id="dua-search" type="search" placeholder="Search Arabic, transliteration or meaning…" aria-label="Search duas"><button type="button" class="secondary" id="dua-favourites">♡ Favourites</button><button type="button" class="secondary" id="dua-recent">Recently viewed</button></div>
     <div class="dua-featured" id="dua-featured"></div>
-    <div class="dua-section-heading"><div><span class="eyebrow">EXPLORE</span><h3>Browse by category</h3></div></div>
+    <div class="dua-section-heading" id="dua-browse-heading"><div><span class="eyebrow">EXPLORE</span><h3>Browse by category</h3></div></div>
     <div id="dua-categories" class="dua-categories"></div>
     <div class="dua-list-heading hidden" id="dua-results-heading"><button type="button" class="secondary" id="dua-back-categories">← Categories</button><div><h3 id="dua-results-title">Duas</h3><p id="dua-results-subtitle"></p></div></div>
     <div id="dua-results" class="dua-results"></div><p id="dua-status" class="hint" role="status" aria-live="polite">Dua favourites and recently viewed items are saved on this device.</p>
@@ -114,7 +114,7 @@
 <div class="intro"><div><span class="eyebrow">STUDIO · DUA VIDEO</span><h2>Create a Dua video.</h2><p>Choose sourced supplications, add your own background and create a shareable video.</p></div><button type="button" class="secondary" data-go="studio">← Studio</button></div>
 <div class="dua-video-grid">
 <section class="panel"><div class="panel-heading"><div><span class="eyebrow">01 · CONTENT</span><h3>Choose your duas</h3></div></div>
-<div class="field-group"><label for="dua-video-category">COLLECTION</label><select id="dua-video-category"><option value="all">All duas</option></select></div>
+<div class="field-group"><input id="dua-video-search" type="search" placeholder="Search: forgiveness, parents, ease…" aria-label="Search duas"><button type="button" class="secondary" id="dua-video-back" hidden>← All occasions</button><h4 id="dua-video-occasion-title" hidden></h4><div id="dua-video-occasions" class="occasion-list"></div><select id="dua-video-category" hidden><option value="all">All duas</option></select></div>
 <div class="dua-video-selection-summary" id="dua-video-selection-summary" aria-live="polite">0 duas selected</div>
 <div class="azkar-video-selection-actions"><button type="button" class="secondary" id="dua-video-select-all">Select all shown</button><button type="button" class="secondary" id="dua-video-clear">Clear selection</button></div>
 <div id="dua-video-entries" class="dua-video-entries"></div>
