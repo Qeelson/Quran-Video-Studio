@@ -198,3 +198,28 @@ for (const token of ['safe-area-inset-top','reader-options .secondary','min-heig
   if (!readerTheme.includes(token)) throw new Error('Reader toolbar safe-area/touch target rule missing: '+token);
 }
 console.log('Android native system-bar insets and Quran reader touch-target checks passed.');
+
+
+// Exercise the shared saved-media duplicate check against an existing local library.
+const vm = require('node:vm');
+async function verifySavedMediaDuplicates() {
+  const records = [];
+  const sandbox = {
+    window: {},
+    WeakMap,
+    URL,
+    QuranLocalStore: {
+      all: async () => records,
+      put: async record => { records.push(record); }
+    }
+  };
+  vm.runInNewContext(fs.readFileSync('media-picker.js','utf8'), sandbox);
+  const file = (name, size) => ({ name, size, type:'image/jpeg', lastModified:1 });
+  await sandbox.window.SavedMedia.save([file('first.jpg',100)],'background-image','dua');
+  await sandbox.window.SavedMedia.save([file('first.jpg',100)],'background-image','azkar');
+  if (records.length !== 1) throw new Error('Shared saved-media library stored a duplicate file twice.');
+  await sandbox.window.SavedMedia.save([file('second.jpg',200)],'background-image','azkar');
+  if (records.length !== 2) throw new Error('Shared saved-media library failed to store a new file after an existing item.');
+  console.log('Shared saved-media duplicate and subsequent upload checks passed.');
+}
+verifySavedMediaDuplicates().catch(error => { console.error(error); process.exitCode = 1; });
