@@ -185,3 +185,16 @@ if (!androidWorkflow.includes('@capacitor/android@^7')) {
   throw new Error('Android Capacitor platform build is missing.');
 }
 console.log('Android viewport, safe-area, touch-target and responsive-layout checks passed.');
+
+
+// Native Android system bars must not overlay the Quran reader toolbar.
+if (!workflow.includes('WindowCompat.setDecorFitsSystemWindows(getWindow(), true)') ||
+    !workflow.includes('setStatusBarColor(Color.rgb(8, 26, 20))') ||
+    !workflow.includes('setNavigationBarColor(Color.rgb(8, 26, 20))')) {
+  throw new Error('Android native status/navigation bar insets are not configured.');
+}
+const readerTheme = fs.readFileSync('theme.css','utf8');
+for (const token of ['safe-area-inset-top','reader-options .secondary','min-height:46px','#reader-view .reader-bar']) {
+  if (!readerTheme.includes(token)) throw new Error('Reader toolbar safe-area/touch target rule missing: '+token);
+}
+console.log('Android native system-bar insets and Quran reader touch-target checks passed.');
