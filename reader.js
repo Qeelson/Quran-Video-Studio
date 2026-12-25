@@ -35,7 +35,7 @@
   const label = ayah => ayah ? 'Verse ' + ayah : 'Bismillah';
 
   /* ---------- reader state ---------- */
-  let surah = 0, verses = [], mode = 'read', current = 0, loading = 0;
+  let surah = 0, verses = [], mode = 'read', current = 0, loading = 0, mushafPageIndex = 0;
   let loadedTextEdition = '', loadedReciterId = '';
   let tracks = [], tracksKey = '', wantPlay = false, repeatMode = 'off', lastSaved = 0, pendingSeek = 0;
   let sleepTimer = null;
@@ -126,19 +126,69 @@
       sheet.items.push({ v, i });
     });
     const name = esc(info(surah)?.name || '');
-    return pages.map((sheet, n) => {
+    const pageMarkup = pages.map((sheet, n) => {
       let title = '', text = '';
       sheet.items.forEach(({ v, i }) => {
         if (!v.numberInSurah) title += '<div class="verse bismillah" data-index="' + i + '"><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p></div>';
         else text += '<span class="verse" data-index="' + i + '"><span class="verse-arabic">' + esc(v.arabic) + '</span>\u00a0<span class="ayah-end" aria-label="Ayah ' + v.numberInSurah + '">' + arabicNumber(v.numberInSurah) + '</span></span> ';
       });
-      return '<section class="mushaf-page" dir="rtl" lang="ar"><div class="mushaf-frame">' +
+      const firstIndex = sheet.items[0]?.i ?? 0, lastIndex = sheet.items[sheet.items.length - 1]?.i ?? firstIndex;
+      return '<section class="mushaf-page" data-page-index="' + n + '" data-first-index="' + firstIndex + '" data-last-index="' + lastIndex + '" dir="rtl" lang="ar"><div class="mushaf-frame">' +
         '<header class="mushaf-head"><span>' + name + '</span><span>' + (sheet.juz ? 'الجزء ' + arabicNumber(sheet.juz) : '') + '</span></header>' +
         (n === 0 ? '<h3 class="mushaf-surah">' + name + '</h3>' : '') + title +
         '<p class="mushaf-text">' + text + '</p>' +
         (sheet.page ? '<footer class="mushaf-foot">' + arabicNumber(sheet.page) + '</footer>' : '') +
         '</div></section>';
     }).join('');
+    return '<div class="mushaf-book" aria-label="Mushaf pages">' +
+      '<div class="mushaf-page-controls"><button type="button" class="secondary" data-mushaf-page="-1" aria-label="Previous page">← Previous</button>' +
+      '<span data-mushaf-page-label aria-live="polite"></span>' +
+      '<button type="button" class="secondary" data-mushaf-page="1" aria-label="Next page">Next →</button></div>' +
+      '<div class="mushaf-pages">' + pageMarkup + '</div>' +
+      '<p class="mushaf-swipe-hint">Swipe left or up for the next page. Swipe right or down for the previous page.</p></div>';
+  }
+
+  function renderMushafPager(selectFirst = false) {
+    const book = $('#verses .mushaf-book');
+    if (!book) return;
+    const pages = [...book.querySelectorAll('.mushaf-page')];
+    if (!pages.length) return;
+    mushafPageIndex = Math.max(0, Math.min(pages.length - 1, mushafPageIndex));
+    pages.forEach((page, index) => {
+      const active = index === mushafPageIndex;
+      page.hidden = !active;
+      page.setAttribute('aria-hidden', String(!active));
+    });
+    const page = pages[mushafPageIndex];
+    const label = book.querySelector('[data-mushaf-page-label]');
+    if (label) {
+      const number = page.querySelector('.mushaf-foot')?.textContent || String(mushafPageIndex + 1);
+      label.textContent = 'Page ' + number;
+    }
+    const previous = book.querySelector('[data-mushaf-page="-1"]');
+    const next = book.querySelector('[data-mushaf-page="1"]');
+    if (previous) previous.disabled = mushafPageIndex === 0 && surah === 1;
+    if (next) next.disabled = mushafPageIndex === pages.length - 1 && surah === 114;
+    if (selectFirst) {
+      const first = Number(page.dataset.firstIndex);
+      if (Number.isInteger(first)) select(first, false);
+    }
+  }
+
+  function changeMushafPage(delta) {
+    const pages = [...document.querySelectorAll('#verses .mushaf-page')];
+    if (!pages.length) return;
+    const nextIndex = mushafPageIndex + delta;
+    if (nextIndex < 0) {
+      if (surah > 1) open(surah - 1, Number(info(surah - 1)?.numberOfAyahs) || 1, mode);
+      return;
+    }
+    if (nextIndex >= pages.length) {
+      if (surah < 114) open(surah + 1, 1, mode);
+      return;
+    }
+    mushafPageIndex = nextIndex;
+    renderMushafPager(true);
   }
 
   function renderVerses() {
@@ -157,7 +207,7 @@
     $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
     $('#surah-jump').value = surah;
     const nextButton = surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '';
-    if (readingLayout === 'mushaf') $('#verses').innerHTML = mushafPages() + nextButton;
+    if (readingLayout === 'mushaf') { mushafPageIndex = 0; $('#verses').innerHTML = mushafPages(); renderMushafPager(); }
     else $('#verses').innerHTML = verses.map((v, i) => {
       if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button>') + '</div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p>' + (readingLayout === 'translation' ? '<p class="verse-english">' + esc(v.english) + '</p>' : '') + '</article>';
       const marked = marks.some(m => m.surah === surah && m.ayah === v.numberInSurah && (m.textEdition || 'hafs') === currentTextEdition);
@@ -173,7 +223,16 @@
 
   function select(index, scroll) {
     current = Math.max(0, Math.min(verses.length - 1, index));
-    document.querySelectorAll('.verse').forEach((el, i) => el.classList.toggle('active', i === current));
+    if ($('#reader-view')?.dataset.readingLayout === 'mushaf') {
+      const activePage = document.querySelector('#verses .mushaf-page[data-first-index]');
+      const pageForVerse = [...document.querySelectorAll('#verses .mushaf-page')].find(page =>
+        current >= Number(page.dataset.firstIndex) && current <= Number(page.dataset.lastIndex));
+      if (pageForVerse) {
+        mushafPageIndex = Number(pageForVerse.dataset.pageIndex);
+        renderMushafPager();
+      }
+    }
+    document.querySelectorAll('.verse').forEach((el, i) => el.classList.toggle('active', Number(el.dataset.index) === current));
     const v = verses[current];
     if (!v) return;
     $('#now-arabic').textContent = info(surah)?.name || '';
@@ -712,6 +771,8 @@
       listenSelectedReciter = selected;
       return open(Number(listenSurah.dataset.listenSurah), 1, 'listen');
     }
+    const pageControl = event.target.closest('[data-mushaf-page]');
+    if (pageControl) return changeMushafPage(Number(pageControl.dataset.mushafPage));
     const t = event.target.closest('[data-go],[data-continue],[data-surah],[data-act],button[data-mode]');
     if (!t) return;
     if (t.dataset.go) return go(t.dataset.go);
@@ -737,6 +798,21 @@
     save({ bookmarks: added ? [{ surah, ayah, textEdition, reciterId: reciterId() }, ...without] : without });
     t.textContent = added ? '★' : '☆'; t.setAttribute('aria-pressed', String(added));
   });
+  const mushafTouchHost = $('#verses');
+  let mushafTouchStart = null;
+  mushafTouchHost.addEventListener('touchstart', event => {
+    if ($('#reader-view')?.dataset.readingLayout !== 'mushaf' || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    mushafTouchStart = { x: touch.clientX, y: touch.clientY };
+  }, { passive: true });
+  mushafTouchHost.addEventListener('touchend', event => {
+    if (!mushafTouchStart || $('#reader-view')?.dataset.readingLayout !== 'mushaf') { mushafTouchStart = null; return; }
+    const touch = event.changedTouches[0], dx = touch.clientX - mushafTouchStart.x, dy = touch.clientY - mushafTouchStart.y;
+    mushafTouchStart = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 55) return;
+    changeMushafPage((Math.abs(dx) >= Math.abs(dy) ? dx < 0 : dy < 0) ? 1 : -1);
+  }, { passive: true });
+
   $('#surah-search').addEventListener('input', renderList);
   $('#surah-jump').addEventListener('change', e => open(e.target.value, 1));
   document.querySelectorAll('[data-reading-layout]').forEach(button => button.addEventListener('click', () => {
