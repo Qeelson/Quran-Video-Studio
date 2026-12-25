@@ -32,9 +32,10 @@ Quran Studio is a device-first Quran reading and video creation app. The static 
 
 ## Hifz and reading plans (Stage 2)
 
-- Memorise selected ayahs from the Quran reader with a hide-words practice view and reveal control.
-- Mark ayahs as memorised or needing another review.
-- Review reminders use spaced intervals of 1, 3, 7, 14 and 30 days.
+- Choose a Surah and ayah directly in Hifz, or use the ayah currently open in the Quran reader.
+- Practise with hidden words and a reveal control, then save each ayah to your memorisation list.
+- Muraja’ah builds a due and upcoming revision queue from saved ayahs. Mark a reviewed ayah memorised or needing another review.
+- Successful reviews use spaced intervals of 1, 3, 7, 14 and 30 days.
 - Start a 30-, 60- or 90-day Khatmah plan and log daily pages against the 604-page Madinah Mushaf reference.
 - Hifz records and reading-plan progress are stored locally on the device.
 
