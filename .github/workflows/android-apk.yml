@@ -1,6 +1,7 @@
 name: Build Android APK
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches: [main]
     paths:
@@ -465,6 +466,7 @@ jobs:
         working-directory: android
         run: chmod +x gradlew && ./gradlew assembleDebug
       - name: Publish direct APK download
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-build-${{ github.run_number }}
