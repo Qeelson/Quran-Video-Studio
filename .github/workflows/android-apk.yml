@@ -107,11 +107,18 @@ jobs:
           <resources><color name="ic_launcher_background">#FFF9EC</color></resources>
           XML
           python3 - <<'PY'
+          import xml.etree.ElementTree as ET
           from pathlib import Path
-          p=Path("android/app/src/main/AndroidManifest.xml")
-          s=p.read_text()
-          s=s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"')
-          p.write_text(s)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          android_ns = "{http://schemas.android.com/apk/res/android}"
+          application = root.find("application")
+          if application is None:
+              raise SystemExit("AndroidManifest.xml has no application element")
+          application.set(android_ns + "icon", "@mipmap/ic_launcher")
+          application.set(android_ns + "roundIcon", "@mipmap/ic_launcher")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
           PY
       - name: Add Android Downloads MediaStore plugin
         run: |
