@@ -113,6 +113,11 @@ for (const feature of ['Hide words','Reveal answer','repeat-ayah','repeat-surah'
 const readerUpdated = fs.readFileSync('reader.js','utf8');
 if (!readerUpdated.includes("repeatMode === 'surah'") || !readerUpdated.includes("repeatMode === 'ayah'") || !readerUpdated.includes("quran:repeat-mode")) throw new Error('Ayah and Surah repeat modes are not wired into the reader.');
 if (!html.includes('data-go="stage2"')) throw new Error('Stage 2 home shortcut is missing.');
+for (const feature of ['s2-surah-select','s2-ayah-select','QuranData.verses(selectionSurah,reciter)','practiceAyah','loadSelectedAyah','selectedAyah={surah:selectionSurah','dueAt<=Date.now()']) {
+  if (!stage2Updated.includes(feature)) throw new Error('Stage 2 Hifz/Murajaah flow is incomplete: ' + feature);
+}
+if (!stage2Updated.includes('match(/\\d+/)')) throw new Error('Stage 2 must correctly read ayah numbers in Mushaf view.');
+if (!fs.readFileSync('stage2.css','utf8').includes('.s2-ayah-picker')) throw new Error('Stage 2 Surah and ayah selector styling is missing.');
 
 const stage4 = fs.readFileSync('stage4.js', 'utf8');
 for (const feature of ['Ramadan Companion','Suhoor ends','Iftar','Taraweeh completed','s4-fasted','s4-prayer','Quran pages read today','Study Circles','create-circle','export-circle','import-circle','Reading goal','not live-synchronised']) {
