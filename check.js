@@ -117,6 +117,8 @@ for (const feature of ['s2-surah-select','s2-ayah-select','QuranData.verses(sele
   if (!stage2Updated.includes(feature)) throw new Error('Stage 2 Hifz/Murajaah flow is incomplete: ' + feature);
 }
 if (!stage2Updated.includes('match(/\\d+/)')) throw new Error('Stage 2 must correctly read ayah numbers in Mushaf view.');
+if (!stage2Updated.includes('const item=data.hifz.find(x=>x.key===key(current.surah,current.ayah,current.textEdition))')) throw new Error('Stage 2 review status must update the saved Hifz record, not a detached copy.');
+if (!stage2Updated.includes('selectionLoadToken')) throw new Error('Stage 2 ayah selector must ignore stale asynchronous text loads.');
 if (!fs.readFileSync('stage2.css','utf8').includes('.s2-ayah-picker')) throw new Error('Stage 2 Surah and ayah selector styling is missing.');
 
 const stage4 = fs.readFileSync('stage4.js', 'utf8');
