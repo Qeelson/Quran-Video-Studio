@@ -329,8 +329,6 @@
       const currentAyah = Number(verses[current]?.numberInSurah) || 0;
       sleepTimer = { type, targetAyahs: amount, count: currentAyah ? 1 : 0,
         seen: new Set(currentAyah ? [surah + ':' + currentAyah] : []) };
-      renderSleepTimer();
-      if (sleepTimer.count >= amount) { clearSleepTimer(); stop(); }
     }
     renderSleepTimer();
     $('#sleep-timer-dialog')?.close();
@@ -342,7 +340,8 @@
     if (!detail.ayah || sleepTimer.seen.has(key)) return;
     sleepTimer.seen.add(key);
     sleepTimer.count++;
-    if (sleepTimer.count >= sleepTimer.targetAyahs) {
+    // Stop as the next ayah begins, so the last one counted is heard in full.
+    if (sleepTimer.count > sleepTimer.targetAyahs) {
       clearSleepTimer();
       stop();
       status('Ayah count reached. Recitation stopped.');
@@ -387,7 +386,8 @@
     const until=when+(data.end-offset);
     timeline.push({ index, source, when, offset, end:data.end, until, over:data.segment?until:when+(data.buffer.duration-offset) });
   }
-  const following = index => repeatMode === 'ayah' ? index : repeatMode === 'surah' && index + 1 >= verses.length ? 0 : index + 1;
+  const firstIndex = () => verses.length > 1 && verses[0].numberInSurah === 0 && !tracks.some(t => t.numberInSurah === 0) && tracks.length ? 1 : 0;
+  const following = index => repeatMode === 'ayah' ? index : repeatMode === 'surah' && index + 1 >= verses.length ? firstIndex() : index + 1;
   async function fill() {
     if (filling) return;
     filling = true;
@@ -411,6 +411,7 @@
       select(item.index, true); remember(0); setMediaSession(); updateNativePlayback(true);
       if(mode==='listen')document.dispatchEvent(new CustomEvent('quran:ayah-played',{detail:{surah,ayah:Number(verses[item.index]?.numberInSurah)||0}}));
     }
+    if (!wantPlay || !timeline.length) return; // the sleep timer may have just stopped it
     while (timeline.length > 1 && timeline[0] !== item && timeline[0].over < ctx.currentTime) timeline.shift();
     if (Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(positionIn(item)); }
     const last = timeline[timeline.length - 1];
@@ -420,6 +421,7 @@
   }
   async function finishSurah() {
     silence();
+    if (sleepTimer?.type === 'ayah' && sleepTimer.count >= sleepTimer.targetAyahs) { clearSleepTimer(); stop(); status('Ayah count reached. Recitation stopped.'); return; }
     if (surah >= 114 || profile().autoNext === false) { wantPlay = false; updatePlayButton(); stopNativePlayback(); return; }
     const next = surah + 1;
     await open(next, 1, 'listen', document.body.dataset.view !== 'reader');
@@ -785,8 +787,29 @@
   document.addEventListener('quran:ayah-played', event => recordSleepAyah(event.detail));
   $('#player-prev').onclick = () => step(-1);
   $('#player-next').onclick = () => step(1);
-  $('#player-repeat').onclick = e => { repeatMode = repeatMode === 'ayah' ? 'off' : 'ayah'; e.currentTarget.setAttribute('aria-pressed', String(repeatMode === 'ayah')); e.currentTarget.setAttribute('aria-label', repeatMode === 'ayah' ? 'Repeat this ayah' : 'Repeat off'); requeue(); };
-  document.addEventListener('quran:repeat-mode', event => { const mode = event.detail?.mode; if (!['off','ayah','surah'].includes(mode)) return; repeatMode = mode; $('#player-repeat')?.setAttribute('aria-pressed', String(mode === 'ayah')); $('#player-repeat')?.setAttribute('aria-label', mode === 'ayah' ? 'Repeat this ayah' : mode === 'surah' ? 'Repeat this Surah' : 'Repeat off'); if (mode === 'surah') { if (wantPlay) play(0); else { pendingSeek = 0; select(0, true); remember(0); } return; } requeue(); });
+  const REPEAT = { off: ['🔁', 'Repeat off', ''], ayah: ['🔂', 'Repeating this ayah', 'Repeating this ayah'], surah: ['🔁', 'Repeating this Surah', 'Repeating this Surah'] };
+  function showRepeatMenu(open) {
+    $('#repeat-menu').hidden = !open;
+    $('#player-repeat').setAttribute('aria-expanded', String(open));
+  }
+  function setRepeat(choice) {
+    if (!REPEAT[choice]) return;
+    const changed = choice !== repeatMode, button = $('#player-repeat'), [icon, name, note] = REPEAT[choice];
+    repeatMode = choice;
+    button.textContent = icon; button.setAttribute('aria-label', name); button.setAttribute('aria-pressed', String(choice !== 'off'));
+    $('#repeat-state').textContent = note;
+    document.querySelectorAll('[data-repeat]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.repeat === choice)));
+    if (!changed) return;
+    // Repeating a Surah starts again from its first ayah.
+    if (choice === 'surah') { if (wantPlay) play(firstIndex()); else { silence(); pendingSeek = 0; select(firstIndex(), true); remember(0); } return; }
+    requeue();
+  }
+  $('#player-repeat').onclick = () => showRepeatMenu($('#repeat-menu').hidden);
+  $('#repeat-menu').addEventListener('click', event => {
+    const button = event.target.closest('[data-repeat]');
+    if (button) { setRepeat(button.dataset.repeat); showRepeatMenu(false); }
+  });
+  document.addEventListener('quran:repeat-mode', event => setRepeat(event.detail?.mode));
   $('#listen-reciter').addEventListener('change', async e => {
     const selected = e.target.value, playing = wantPlay;
     save({ reciter: selected });
