@@ -137,3 +137,11 @@ Do not merge the stacked feature branches or publish a release until the validat
 - The viewport keeps user zoom available and asks modern Android WebViews to resize content when the keyboard opens.
 - The APK workflow currently provisions the Android project during CI, so generated Gradle and Manifest files are not committed to this web repository.
 - Automated CSS/viewport checks and a successful APK build do not replace hands-on tests across Android OS versions and device manufacturers. Release checks must include gesture navigation, three-button navigation, display cutouts, keyboard resize, rotation, font/display scaling, and top-edge controls.
+
+
+### Android top-edge and Quran toolbar fix
+
+- The generated Android MainActivity opts out of edge-to-edge content under system bars, so the WebView starts below the status bar and camera cutout instead of allowing reader controls to sit behind them.
+- Status and navigation bars use the app's dark background and light system icons.
+- The Quran reader sticky toolbar respects the browser safe-area top inset and its Surah selector, Read/Listen controls and reader options have larger touch targets on phones.
+- This preserves the existing layout while addressing top-edge overlap. Verify on real devices with gesture and three-button navigation before release.
