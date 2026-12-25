@@ -104,3 +104,11 @@ for (const feature of ['Hide words','Reveal answer','repeat-ayah','repeat-surah'
 const readerUpdated = fs.readFileSync('reader.js','utf8');
 if (!readerUpdated.includes("repeatMode === 'surah'") || !readerUpdated.includes("repeatMode === 'ayah'") || !readerUpdated.includes("quran:repeat-mode")) throw new Error('Ayah and Surah repeat modes are not wired into the reader.');
 if (!html.includes('data-go="stage2"')) throw new Error('Stage 2 home shortcut is missing.');
+
+const stage4 = fs.readFileSync('stage4.js', 'utf8');
+for (const feature of ['Ramadan Companion','Suhoor ends','Iftar','Taraweeh completed','s4-fasted','s4-prayer','Quran pages read today','Study Circles','create-circle','export-circle','import-circle','Weekly target','not live-synchronised']) {
+  if (!stage4.toLowerCase().includes(feature.toLowerCase())) throw new Error('Stage 4 feature is missing: ' + feature);
+}
+if (!html.includes('data-view="stage4"') || !html.includes('data-go="stage4"')) throw new Error('Stage 4 navigation and home shortcut are missing.');
+if (!html.includes('./stage4.css') || !html.includes('./stage4.js')) throw new Error('Stage 4 assets are not wired into the app.');
+if (!workflow.includes('stage4.js') || !workflow.includes('stage4.css')) throw new Error('Stage 4 assets are missing from the Android build.');
