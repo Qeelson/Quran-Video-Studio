@@ -144,7 +144,7 @@
       '<div class="mushaf-page-controls"><button type="button" class="secondary" data-mushaf-page="-1" aria-label="Previous page">← Previous</button>' +
       '<span data-mushaf-page-label aria-live="polite"></span>' +
       '<button type="button" class="secondary" data-mushaf-page="1" aria-label="Next page">Next →</button></div>' +
-      '<div class="mushaf-pages">' + pages + '</div>' +
+      '<div class="mushaf-pages">' + pageMarkup + '</div>' +
       '<p class="mushaf-swipe-hint">Swipe left or up for the next page. Swipe right or down for the previous page.</p></div>';
   }
 
