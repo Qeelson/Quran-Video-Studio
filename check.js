@@ -176,6 +176,9 @@ const mushafStyles = fs.readFileSync('styles.css','utf8');
 for (const feature of ['data-mushaf-page','renderMushafPager','changeMushafPage','touchstart','touchend','data-first-index','data-last-index']) {
   if (!mushafReader.includes(feature)) throw new Error('Mushaf page turning is missing: '+feature);
 }
+if (!mushafReader.includes("'<div class=\"mushaf-pages\">' + pageMarkup + '</div>'")) {
+  throw new Error('Mushaf page markup is not inserted into the page container.');
+}
 if (!mushafStyles.includes('.mushaf-page-controls') || !mushafStyles.includes('.mushaf-swipe-hint')) {
   throw new Error('Mushaf page navigation styling is missing.');
 }
