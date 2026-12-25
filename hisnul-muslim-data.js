@@ -4,3 +4,19 @@
  window.AzkarData.categories.push({id:"hisnul-muslim",name:"Hisnul Muslim",arabic:"حصن المسلم",icon:"📚",description:"The complete Fortress of the Muslim collection: "+entries.length+" supplications across 132 chapters."});
  window.AzkarData.entries.push(...entries);
 })();
+
+/* Also list each chapter's supplications under the everyday category it belongs to. */
+(function(){
+ const span=(from,to)=>Array.from({length:to-from+1},(_,i)=>from+i);
+ const chapters={morning:[27],evening:[27],waking:[1],sleep:span(28,31),salah:[25],travel:span(95,105),home:[10,11],mosque:span(12,14),food:span(68,76),protection:[36,37,38,39,45,48,128],daily:[107,129,130]};
+ const plain=text=>String(text).replace(/[^\u0621-\u064A]/g,'');
+ window.AzkarData?.entries.forEach(entry=>{
+  if(!entry.chapterOrder)return;
+  Object.entries(chapters).forEach(([category,list])=>{
+   if(!list.includes(entry.chapterOrder)||entry.categories.includes(category))return;
+   // Do not show a text twice in a category that already has it.
+   if(window.AzkarData.entries.some(e=>!e.chapterOrder&&e.categories.includes(category)&&plain(e.arabic)===plain(entry.arabic)))return;
+   entry.categories.push(category);
+  });
+ });
+})();

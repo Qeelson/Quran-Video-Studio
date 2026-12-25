@@ -8,8 +8,4 @@
 .s1-tasbih{max-width:520px;margin:0 auto;text-align:center}.s1-tasbih>label{display:block;text-align:left}.s1-tasbih input{width:100%;padding:12px;margin:8px 0}.s1-targets{display:flex;justify-content:center;gap:8px}.s1-count{width:min(230px,65vw);aspect-ratio:1;border-radius:50%;border:5px solid var(--gold);background:var(--inset);color:var(--text);display:grid;place-content:center;gap:7px;margin:20px auto;cursor:pointer}.s1-count b{font-size:54px;color:var(--gold)}.s1-count span{font-size:12px}.s1-progress{height:7px;background:var(--line);border-radius:9px;overflow:hidden}.s1-progress span{display:block;height:100%;width:0;background:var(--gold);transition:width .15s}
 @media(max-width:600px){.s1-welcome{padding:16px}.s1-daily-ar{font-size:25px}.s1-streak{min-width:66px;min-height:66px}}
 
-/* Small tiles */
-#home-view .s1-tools{display:flex;justify-content:center;gap:10px;margin:0 0 16px}
-#home-view .s1-tools button{width:calc((100% - 30px)/4);min-width:74px;justify-items:center;align-content:center;text-align:center;gap:6px;padding:14px 4px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);font-size:13px}
-#home-view .s1-tools small{display:none}
 .s1-tools svg,.s1-explore-grid svg{width:28px;height:28px;color:var(--primary)}

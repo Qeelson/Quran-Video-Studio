@@ -18,8 +18,9 @@
     const node=document.createElement('section');node.id='stage1-home';
     node.innerHTML='<div class="s1-welcome"><div><span class="eyebrow">YOUR DAILY QURAN</span><h2>Make room for the words of Allah.</h2><p>Pick up where you left off, or begin with today’s ayah.</p></div><div class="s1-streak" id="s1-streak"><b>0</b><span>day streak</span></div></div><article class="s1-daily panel" id="s1-daily"><div class="s1-card-head"><span class="eyebrow">DAILY AYAH</span><span id="s1-daily-reference">Preparing…</span></div><p class="s1-daily-ar" id="s1-daily-ar" dir="rtl" lang="ar"></p><p class="s1-daily-en" id="s1-daily-en"></p><div class="s1-actions"><button class="primary" id="s1-daily-read">Read this ayah</button><button class="secondary" id="s1-daily-listen">▶ Listen</button><button class="secondary" id="s1-daily-bookmark">☆ Save ayah</button></div></article><div class="s1-tools"><button type="button" data-s1-open="tasbih"><svg aria-hidden="true"><use href="#i-tasbih"/></svg><b>Tasbih</b><small>Keep count of your dhikr</small></button><button type="button" data-s1-open="explore"><svg aria-hidden="true"><use href="#i-explore"/></svg><b>Explore</b><small>Discover Quran tools</small></button></div>';
     const quick=home.querySelector('.quick-grid');quick?.insertAdjacentElement('beforebegin',node);
-    // Tasbih and Explore sit as small tiles under the main ones.
-    const tools=node.querySelector('.s1-tools');if(quick&&tools)quick.insertAdjacentElement('afterend',tools);
+    // Tasbih and Explore are tiles like the rest.
+    const tools=node.querySelector('.s1-tools');
+    if(quick&&tools){tools.querySelectorAll('button').forEach(button=>{const label=document.createElement('span');label.append(...button.querySelectorAll('b,small'));button.append(label);quick.append(button)});tools.remove()}
   }
   function addQuranTabs(){
     const q=$('#quran-view');if(!q||$('#s1-quran-tabs'))return;
