@@ -24,3 +24,20 @@ window.DuaData = {
   {id:"prophetic-guidance-and-contentment",categories:["prophetic","guidance","provision"],title:"Ask for guidance and sufficiency",arabic:"اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى",transliteration:"Allāhumma innī as'alukal-hudā wat-tuqā wal-ʿafāfa wal-ghinā.",translation:"O Allah, I ask You for guidance, piety, chastity and self-sufficiency.",sourceType:"Prophetic dua",reference:"Riyad as-Salihin 1468; narrated by Muslim",url:"https://sunnah.com/riyadussalihin:1468"}
  ]
 };
+/* Fill out the categories with supplications from the Hisnul Muslim collection already in the app.
+   Arabic and meanings are taken from that data as they are; only the short titles are added here. */
+(function(){
+ const picks=[
+  [27,'forgiveness','Distance me from my sins'],[46,'forgiveness','Forgive all my sins'],[57,'forgiveness','I have wronged myself'],[58,'forgiveness','Forgive what is past and to come'],
+  [30,'guidance','Guide me to the truth'],[59,'guidance','Help me to remember and thank You'],[62,'guidance','Make us rightly guided'],
+  [120,'patience','For worry and sorrow'],[121,'patience','Refuge from anxiety'],[122,'patience','In times of anguish'],[123,'patience','I hope for Your mercy'],[124,'patience','The words of one in distress'],[139,'patience','When something is difficult'],
+  [136,'provision','Suffice me with what is lawful'],[190,'family','For a newly married couple'],
+  [84,'wellbeing','Pardon and well-being'],[147,'wellbeing','For someone who is sick'],[61,'wellbeing','Paradise and safety from the Fire']
+ ];
+ const source=window.AzkarData?.entries||[];
+ picks.forEach(([number,category,title])=>{
+  const item=source.find(entry=>entry.id==='hisnul-muslim-'+number);if(!item)return;
+  // Drop the source's explanatory notes that follow the meaning.
+  window.DuaData.entries.push({id:'hisn-dua-'+number,categories:[category,'prophetic'],title,arabic:item.arabic,transliteration:item.transliteration.split(/\)\s*\(/)[0],translation:item.translation.split(/\)\s*\(/)[0],sourceType:'Hisnul Muslim',reference:'Hisn al-Muslim · '+item.chapter,url:item.url});
+ });
+})();
