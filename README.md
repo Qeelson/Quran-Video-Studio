@@ -128,3 +128,12 @@ Stage 5 is the final roadmap stage. It is an integration and release-readiness p
 
 ### Release gate
 Do not merge the stacked feature branches or publish a release until the validation workflow passes, the Android build is checked, and the hands-on browser/Android tests above are recorded as passed. Any failed test must be fixed and rerun before release. Study Circles remain device-local with share-code transfer; live cloud synchronisation is not part of the current implementation. Prayer Times, Tafsir/Quran understanding and playback speed remain excluded.
+
+
+## Mushaf page reading
+
+- Mushaf View now presents one Madani page at a time using the page numbers supplied by the selected verified Quran text.
+- Use Previous and Next controls, swipe left or up for the next page, and swipe right or down for the previous page.
+- Page navigation follows the adjacent Surah when the current Surah's first or last page is reached.
+- Translation View remains available and the existing audio player and reciter controls are preserved.
+- The current page is typeset from the verified digital Quran text in a Mushaf-style frame; it is not yet a scanned facsimile image of the printed page. Exact scanned-page assets require a verified source and redistribution permission.
