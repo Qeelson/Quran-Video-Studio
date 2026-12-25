@@ -169,3 +169,14 @@ if (html.includes('data-view="prayer-times"') || html.includes('data-view="tafsi
   throw new Error('Stage 5 must not reintroduce deferred Prayer Times, Tafsir or playback speed.');
 }
 console.log('Stage 5 cross-stage integration checks passed for core Quran reading, Stages 1–4, navigation, repeat modes, local storage, Android assets and offline cache.');
+
+
+const mushafReader = fs.readFileSync('reader.js','utf8');
+const mushafStyles = fs.readFileSync('styles.css','utf8');
+for (const feature of ['data-mushaf-page','renderMushafPager','changeMushafPage','touchstart','touchend','data-first-index','data-last-index']) {
+  if (!mushafReader.includes(feature)) throw new Error('Mushaf page turning is missing: '+feature);
+}
+if (!mushafStyles.includes('.mushaf-page-controls') || !mushafStyles.includes('.mushaf-swipe-hint')) {
+  throw new Error('Mushaf page navigation styling is missing.');
+}
+console.log('Mushaf page controls, page grouping and touch navigation checks passed.');
