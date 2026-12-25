@@ -128,3 +128,12 @@ Stage 5 is the final roadmap stage. It is an integration and release-readiness p
 
 ### Release gate
 Do not merge the stacked feature branches or publish a release until the validation workflow passes, the Android build is checked, and the hands-on browser/Android tests above are recorded as passed. Any failed test must be fixed and rerun before release. Study Circles remain device-local with share-code transfer; live cloud synchronisation is not part of the current implementation. Prayer Times, Tafsir/Quran understanding and playback speed remain excluded.
+
+
+## Android device and OS compatibility
+
+- The Android package is built as one APK for the Android API range supported by the pinned Capacitor Android major version; separate APKs are not required for every Android release.
+- The app web layout uses the viewport safe-area insets for display cutouts/status bars and gesture-navigation areas, responsive sizing for narrow and landscape screens, and larger touch targets on touch-first devices.
+- The viewport keeps user zoom available and asks modern Android WebViews to resize content when the keyboard opens.
+- The APK workflow currently provisions the Android project during CI, so generated Gradle and Manifest files are not committed to this web repository.
+- Automated CSS/viewport checks and a successful APK build do not replace hands-on tests across Android OS versions and device manufacturers. Release checks must include gesture navigation, three-button navigation, display cutouts, keyboard resize, rotation, font/display scaling, and top-edge controls.
