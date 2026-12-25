@@ -141,11 +141,11 @@
         '</div></section>';
     }).join('');
     return '<div class="mushaf-book" aria-label="Mushaf pages">' +
-      '<div class="mushaf-page-controls"><button type="button" class="secondary" data-mushaf-page="-1" aria-label="Previous page">← Previous</button>' +
+      '<div class="mushaf-page-controls"><button type="button" class="secondary" data-mushaf-page="1" aria-label="Next page">← Next</button>' +
       '<span data-mushaf-page-label aria-live="polite"></span>' +
-      '<button type="button" class="secondary" data-mushaf-page="1" aria-label="Next page">Next →</button></div>' +
+      '<button type="button" class="secondary" data-mushaf-page="-1" aria-label="Previous page">Previous →</button></div>' +
       '<div class="mushaf-pages">' + pageMarkup + '</div>' +
-      '<p class="mushaf-swipe-hint">Swipe left for the next page, right for the previous page.</p></div>';
+      '<p class="mushaf-swipe-hint">Swipe right for the next page, left for the previous page.</p></div>';
   }
 
   function renderMushafPager(selectFirst = false) {
@@ -810,7 +810,7 @@
     mushafTouchStart = null;
     // Only a clearly sideways swipe turns the page, so scrolling down a long page never does.
     if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    changeMushafPage(dx < 0 ? 1 : -1);
+    changeMushafPage(dx > 0 ? 1 : -1); // Like a printed Mushaf: swipe right for the next page.
   }, { passive: true });
 
   $('#surah-search').addEventListener('input', renderList);

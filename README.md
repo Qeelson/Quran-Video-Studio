@@ -150,7 +150,7 @@ Do not merge the stacked feature branches or publish a release until the validat
 ## Mushaf page reading
 
 - Mushaf View now presents one Madani page at a time using the page numbers supplied by the selected verified Quran text.
-- Use Previous and Next controls, swipe left for the next page, and swipe right for the previous page.
+- Use Previous and Next controls, swipe right for the next page, and swipe left for the previous page.
 - Page navigation follows the adjacent Surah when the current Surah's first or last page is reached.
 - Translation View remains available and the existing audio player and reciter controls are preserved.
 - The current page is typeset from the verified digital Quran text in a Mushaf-style frame; it is not yet a scanned facsimile image of the printed page. Exact scanned-page assets require a verified source and redistribution permission.
