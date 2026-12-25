@@ -109,7 +109,7 @@
     if(action==='practice-current'&&current){practiceKey=key(current.surah,current.ayah,current.textEdition);revealed=false;renderHifz();return}
     if(action==='reveal'){revealed=!revealed;renderHifz();return}
     if((action==='memorised'||action==='again')&&current){
-      const item=getItem(current.surah,current.ayah,current.textEdition);if(!item)return;
+      const item=data.hifz.find(x=>x.key===key(current.surah,current.ayah,current.textEdition));if(!item)return;
       if(action==='again'){item.status='review';item.stage=0;item.dueAt=Date.now()}
       else{item.status='memorised';item.stage=Math.min(5,Number(item.stage||0)+1);const days=[1,3,7,14,30][Math.max(0,item.stage-1)];item.dueAt=Date.now()+days*86400000;item.lastReviewed=Date.now()}
       write(data);revealed=false;render();return;
