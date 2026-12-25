@@ -114,7 +114,7 @@
       write(data);revealed=false;render();return;
     }
     if(action==='open-review'){
-      const item=data.hifz.find(x=>x.key===button.dataset.key);if(item){selectedAyah={surah:Number(item.surah),ayah:Number(item.ayah),arabic:String(item.arabic||''),textEdition:item.textEdition||edition()};selectionSurah=Number(item.surah);practiceKey=item.key;revealed=false;openTab('hifz');const surahSelect=$('#s2-surah-select');if(surahSelect)surahSelect.value=String(selectionSurah);loadSelectedAyah(Number(item.ayah));}return;
+      const item=data.hifz.find(x=>x.key===button.dataset.key);if(item){selectedAyah={surah:Number(item.surah),ayah:Number(item.ayah),arabic:String(item.arabic||''),textEdition:item.textEdition||edition()};selectionSurah=Number(item.surah);practiceKey=item.key;revealed=false;selectedAyah={surah:selectionSurah,ayah:Number(item.ayah),arabic:String(item.arabic||''),textEdition:item.textEdition||edition()};openTab('hifz');const surahSelect=$('#s2-surah-select');if(surahSelect)surahSelect.value=String(selectionSurah);const total=Number(surahCatalog.find(x=>Number(x.number)===selectionSurah)?.numberOfAyahs)||Number(item.ayah);const ayahSelect=$('#s2-ayah-select');if(ayahSelect){ayahSelect.innerHTML=Array.from({length:total},(_,i)=>'<option value="'+(i+1)+'">Ayah '+(i+1)+'</option>').join('');ayahSelect.value=String(item.ayah);}renderHifz();}return;
     }
     if(action==='start-plan'){
       const days=Number($('#s2-plan-days')?.value||30);data.plan={days,startedAt:Date.now()};data.logs={};write(data);renderPlan();return;
