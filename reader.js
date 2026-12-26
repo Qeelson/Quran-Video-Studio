@@ -11,6 +11,12 @@
   function save(changes) {
     try {
       localStorage.setItem(KEY, JSON.stringify({ ...profile(), ...changes }));
+      if (changes.reciter) {
+        QuranData.rememberReciter(changes.reciter);
+        // The player's list must show the reciter that is actually playing.
+        const list = document.querySelector('#listen-reciter');
+        if (list) list.value = changes.reciter;
+      }
       document.dispatchEvent(new CustomEvent('quran:profile-updated'));
     } catch (e) { console.warn('Could not save profile', e); }
   }
@@ -49,7 +55,6 @@
   function fillReciters() {
     const select = $('#listen-reciter');
     select.innerHTML = QuranData.availableReciters.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('');
-    if (!QuranData.availableReciters.some(r => r.id === reciterId()) && select.options.length) save({ reciter: select.options[0].value });
     select.value = reciterId();
   }
 
@@ -141,9 +146,6 @@
         '</div></section>';
     }).join('');
     return '<div class="mushaf-book" aria-label="Mushaf pages">' +
-      '<div class="mushaf-page-controls"><button type="button" class="secondary" data-mushaf-page="1" aria-label="Next page">← Next</button>' +
-      '<span data-mushaf-page-label aria-live="polite"></span>' +
-      '<button type="button" class="secondary" data-mushaf-page="-1" aria-label="Previous page">Previous →</button></div>' +
       '<div class="mushaf-pages">' + pageMarkup + '</div>' +
       '<p class="mushaf-swipe-hint">Swipe right for the next page, left for the previous page.</p></div>';
   }
@@ -176,6 +178,7 @@
   }
 
   function changeMushafPage(delta) {
+    if (qmActive()) return qmTurnPage(delta);
     const pages = [...document.querySelectorAll('#verses .mushaf-page')];
     if (!pages.length) return;
     const nextIndex = mushafPageIndex + delta;
@@ -207,7 +210,10 @@
     $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
     $('#surah-jump').value = surah;
     const nextButton = surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '';
-    if (readingLayout === 'mushaf') { mushafPageIndex = 0; $('#verses').innerHTML = mushafPages(); renderMushafPager(); }
+    qmPage = 0;
+    // Every riwayah with a verified text has its printed page.
+    if (readingLayout === 'mushaf' && window.QuranMushaf?.supports(currentTextEdition) && (QuranMushaf.use(currentTextEdition), true)) $('#verses').innerHTML = '<div class="qm-host"><p class="qm-wait">Opening the Mushaf…</p></div>';
+    else if (readingLayout === 'mushaf') { mushafPageIndex = 0; $('#verses').innerHTML = mushafPages(); renderMushafPager(); }
     else $('#verses').innerHTML = verses.map((v, i) => {
       if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button>') + '</div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p>' + (readingLayout === 'translation' ? '<p class="verse-english">' + esc(v.english) + '</p>' : '') + '</article>';
       const marked = marks.some(m => m.surah === surah && m.ayah === v.numberInSurah && (m.textEdition || 'hafs') === currentTextEdition);
@@ -221,9 +227,80 @@
     $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1));
   }
 
+  let qmPage = 0, qmTurn = 0;
+  const qmActive = () => !!$('#verses .qm-host');
+  const arabicName = n => info(n)?.name || nameOf(n);
+  function qmMark(scroll) {
+    const ayah = Number(verses[current]?.numberInSurah);
+    let first = null;
+    document.querySelectorAll('#verses .qm-page [data-s]').forEach(el => {
+      const on = Number(el.dataset.s) === surah && Number(el.dataset.a) === ayah;
+      el.classList.toggle('active', on);
+      if (on) first = first || el;
+    });
+    if (scroll && mode === 'listen' && first) first.scrollIntoView({ block: 'center' });
+  }
+  async function qmShow(page, scroll) {
+    const host = $('#verses .qm-host'), turn = ++qmTurn;
+    if (!host) return;
+    qmPage = page;
+    try {
+      await QuranMushaf.font(page);
+    } catch (e) {
+      if (turn !== qmTurn) return;
+      qmPage = 0;
+      host.innerHTML = '<p class="qm-wait">Connect to the internet once to load this Mushaf page. <button type="button" class="secondary" data-qm-retry>Try again</button></p>';
+      return;
+    }
+    if (turn !== qmTurn || !host.isConnected) return;
+    host.innerHTML = QuranMushaf.html(page, arabicName) + '<p class="mushaf-swipe-hint">Swipe right for the next page, left for the previous page.</p>';
+    QuranMushaf.fit(host);
+    qmMark(scroll);
+    [page + 1, page - 1].forEach(n => { if (n >= 1 && n <= 604) QuranMushaf.font(n).catch(() => {}); });
+  }
+  async function qmSelect(scroll) {
+    try { await QuranMushaf.load(); }
+    catch (e) { const host = $('#verses .qm-host'); if (host) host.innerHTML = '<p class="qm-wait">Could not open the Mushaf. <button type="button" class="secondary" data-qm-retry>Try again</button></p>'; return; }
+    const page = QuranMushaf.pageOf(surah, Number(verses[current]?.numberInSurah) || 1);
+    if (!page) return;
+    if (page !== qmPage || !$('#verses .qm-page')) qmShow(page, scroll);
+    else qmMark(scroll);
+  }
+  // The printed pages run through the whole Quran, so a page can hold several Surahs.
+  function qmTurnPage(delta) {
+    const page = qmPage + delta;
+    if (!qmPage || page < 1 || page > 604) return;
+    window.scrollTo(0, 0); $('.main').scrollTop = 0;
+    if (QuranMushaf.has(page, surah)) {
+      const ayah = QuranMushaf.firstAyah(page, surah);
+      const index = ayah === 1 ? 0 : verses.findIndex(v => v.numberInSurah === ayah);
+      select(Math.max(0, index), false);
+      if (!wantPlay) { silence(); pendingSeek = 0; remember(0); }
+    } else {
+      const found = QuranMushaf.surahsOn(page), next = delta > 0 ? found[0] : found[found.length - 1];
+      open(next, QuranMushaf.firstAyah(page, next), mode);
+    }
+  }
+  function qmTap(word) {
+    const number = Number(word.dataset.s), ayah = Number(word.dataset.a);
+    if (number !== surah) return open(number, ayah || 1, mode);
+    const index = verses.findIndex(v => v.numberInSurah === ayah);
+    if (index < 0) return;
+    if (wantPlay) return play(index);
+    silence(); pendingSeek = 0; select(index, false); remember(0);
+  }
+  if (window.ResizeObserver) {
+    let width = 0;
+    new ResizeObserver(entries => {
+      const next = Math.round(entries[0].contentRect.width);
+      if (next && next !== width) { width = next; if (qmActive()) window.QuranMushaf.fit($('#verses')); }
+    }).observe($('#verses'));
+  }
+
   function select(index, scroll) {
     current = Math.max(0, Math.min(verses.length - 1, index));
-    if ($('#reader-view')?.dataset.readingLayout === 'mushaf') {
+    if (qmActive()) qmSelect(scroll);
+    else if ($('#reader-view')?.dataset.readingLayout === 'mushaf') {
       const pageForVerse = [...document.querySelectorAll('#verses .mushaf-page')].find(page =>
         current >= Number(page.dataset.firstIndex) && current <= Number(page.dataset.lastIndex));
       if (pageForVerse) {
@@ -245,7 +322,8 @@
       : 'No verified digital text is available for this riwayah in the app. Hafs text is not substituted; use the printed Mushaf shown below.';
     $('#player-title').textContent = nameOf(surah) + ' · ' + label(v.numberInSurah);
     if (scroll) requestAnimationFrame(() => {
-      if (current === 0) { $('.main').scrollTop = 0; window.scrollTo(0, 0); }
+      if (qmActive()) { if (current === 0) window.scrollTo(0, 0); } // the page scrolls itself
+      else if (current === 0) { $('.main').scrollTop = 0; window.scrollTo(0, 0); }
       else document.querySelector('.verse.active')?.scrollIntoView({ block: mode === 'read' ? 'start' : 'center' });
       touched = false;
     });
@@ -313,7 +391,8 @@
       const promise = (async () => {
         for (const url of [track.audioUrl, ...(track.audioSecondary || [])]) {
           try {
-            const response = await fetch(url, { mode: 'cors', cache: 'force-cache', signal: AbortSignal.timeout?.(30000) });
+            const response = url.startsWith('offline:') ? await QuranOffline.response(url)
+              : await fetch(url, { mode: 'cors', cache: 'force-cache', signal: AbortSignal.timeout?.(30000) });
             if (!response.ok) continue;
             const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
             return { buffer, ...voiceBounds(buffer) };
@@ -341,6 +420,7 @@
     const summary = $('#sleep-timer-summary');
     const state = $('.sleep-timer-state');
     if (!summary) return;
+    $('#sleep-timer-open')?.setAttribute('aria-pressed', String(!!sleepTimer));
     if (!sleepTimer) {
       summary.textContent = '';
       state?.classList.add('hidden');
@@ -390,7 +470,7 @@
     }
     renderSleepTimer();
     $('#sleep-timer-dialog')?.close();
-    status(type === 'time' ? 'Sleep timer set.' : 'Ayah timer set.');
+    status('');
   }
   function recordSleepAyah(detail) {
     if (!sleepTimer || sleepTimer.type !== 'ayah' || !detail) return;
@@ -501,7 +581,9 @@
     const mine = run, key = surah + ':' + reciterId();
     try {
       if (tracksKey !== key) {
-        const result = await QuranData.recitation(surah, reciterId());
+        // A downloaded Surah plays from the phone, with everything the online player does.
+        const result = await window.QuranOffline?.recitation(surah, reciterId()).catch(() => null)
+          || await QuranData.recitation(surah, reciterId());
         if (mine !== run) return;
         const expected = verses.filter(v => Number(v.numberInSurah) > 0).map(v => Number(v.numberInSurah));
         const actual = (result.ayahs || []).map(v => Number(v.numberInSurah));
@@ -577,6 +659,19 @@
     if (wantPlay) play(next);
     else { silence(); pendingSeek = 0; select(next, true); remember(0); }
   }
+
+  // Start a downloaded Surah from the Offline Quran list.
+  window.QuranReader = {
+    async playDownloaded(number, reciter) {
+      // Must happen during the tap, or phones keep the sound blocked.
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      ctx.resume();
+      save({ reciter });
+      fillReciters();
+      await open(number, 1, 'listen');
+      if (surah === Number(number)) await play(0);
+    }
+  };
 
   /* ---------- reader settings ---------- */
   function applyReaderSettings() {
@@ -689,12 +784,13 @@
     host.innerHTML = '<p class="reader-note">Checking available Surahs…</p>';
     try {
       const list = await QuranData.surahsForReciter(item.id);
+      const offline = await window.QuranOffline?.downloaded(item.id).catch(() => null) || new Set();
       if (listenSelectedReciter !== item.id) return;
       $('#listen-availability-note').textContent = list.length + ' Surah' + (list.length === 1 ? '' : 's') + ' available for this recitation.';
       const render = () => {
         const q = String($('#listen-surah-search').value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         host.innerHTML = list.filter(s => !q || String(s.number).includes(q) || (s.englishName + ' ' + s.englishNameTranslation).toLowerCase().replace(/[^a-z0-9]/g, '').includes(q))
-          .map(s => '<button type="button" class="surah-item" data-listen-surah="' + s.number + '" data-listen-edition="' + esc(item.id) + '"><span class="verse-number">' + s.number + '</span><span class="surah-item-name"><b>' + esc(s.englishName) + '</b><small>' + esc(s.englishNameTranslation) + (s.numberOfAyahs ? ' · ' + s.numberOfAyahs + ' verses' : '') + '</small></span><span class="surah-item-arabic" dir="rtl">' + esc(s.name) + '</span></button>').join('') ||
+          .map(s => '<button type="button" class="surah-item" data-listen-surah="' + s.number + '" data-listen-edition="' + esc(item.id) + '"><span class="verse-number">' + s.number + '</span><span class="surah-item-name"><b>' + esc(s.englishName) + '</b><small>' + esc(s.englishNameTranslation) + (s.numberOfAyahs ? ' · ' + s.numberOfAyahs + ' verses' : '') + (offline.has(Number(s.number)) ? ' · ✓ Offline' : '') + '</small></span><span class="surah-item-arabic" dir="rtl">' + esc(s.name) + '</span></button>').join('') ||
           '<p class="reader-note">No available Surahs match your search.</p>';
       };
       $('#listen-surah-search').value = '';
@@ -709,21 +805,14 @@
       if (wantPlay) pause();
       show('listen'); renderListenReciters();
     } else if (view === 'listen-surahs' || (view === 'quran' && mode === 'listen' && surah)) {
-      show('listen'); renderListenSurahs(listenSelectedReciter || reciterId());
+      show('listen'); renderListenSurahs(reciterId());
     } else show(view);
   }
   function resume(kind) {
     if (kind === 'studio') return show('quranvideo');
     const place = profile()[kind];
     if (kind === 'read') pause();
-    const savedEdition = place.textEdition || 'hafs';
-    const matchingReciter = QuranData.availableReciters.find(r => r.id === place.reciterId) ||
-      QuranData.availableReciters.find(r => (QuranData.textEditionForReciter(r.id) || 'unsupported') === savedEdition);
-    if (matchingReciter && (QuranData.textEditionForReciter(reciterId()) || 'unsupported') !== savedEdition) {
-      save({ reciter: matchingReciter.id });
-      $('#listen-reciter').value = matchingReciter.id;
-    }
-    if (kind === 'listen' && wantPlay && surah === place.surah && (QuranData.textEditionForReciter(reciterId()) || 'unsupported') === savedEdition) return show('reader');
+    if (kind === 'listen' && wantPlay && surah === place.surah) return show('reader');
     open(place.surah, place.ayah, kind === 'listen' ? 'listen' : 'read');
   }
 
@@ -771,6 +860,9 @@
       listenSelectedReciter = selected;
       return open(Number(listenSurah.dataset.listenSurah), 1, 'listen');
     }
+    const word = event.target.closest('.qm-page [data-s]');
+    if (word) return qmTap(word);
+    if (event.target.closest('[data-qm-retry]')) return qmSelect(true);
     const pageControl = event.target.closest('[data-mushaf-page]');
     if (pageControl) return changeMushafPage(Number(pageControl.dataset.mushafPage));
     const t = event.target.closest('[data-go],[data-continue],[data-surah],[data-act],button[data-mode]');
@@ -778,11 +870,6 @@
     if (t.dataset.go) return go(t.dataset.go);
     if (t.dataset.continue) return resume(t.dataset.continue);
     if (t.dataset.surah) {
-      if (t.dataset.textEdition) {
-        const matching = QuranData.availableReciters.find(r => r.id === t.dataset.reciterId) ||
-          QuranData.availableReciters.find(r => (QuranData.textEditionForReciter(r.id) || 'unsupported') === t.dataset.textEdition);
-        if (matching) { save({ reciter: matching.id }); $('#listen-reciter').value = matching.id; }
-      }
       return open(t.dataset.surah, Number(t.dataset.ayah) || 0, t.dataset.ayah ? 'read' : (mode === 'listen' && wantPlay ? 'listen' : 'read'));
     }
     if (t.dataset.mode) {

@@ -108,6 +108,7 @@
     // Always start with the complete bundled catalogue, so a blocked directory
     // request never silently reduces the library to the old five reciters.
     availableReciters=bundledReciters.slice();
+    addDownloadedReciters();
     for(const host of ['https://alfurqan.online/api/v1','https://api.alfurqan.online/api/v1']){
       try{
         const response=await fetch(host+'/reciters',{cache:'no-store',signal:AbortSignal.timeout?.(8000)});
@@ -126,6 +127,7 @@
       }catch(error){console.warn('Could not refresh live reciter catalogue from '+host,error)}
     }
     try{await loadMP3QuranReciters()}catch(error){console.warn('Could not refresh riwayah catalogue',error)}
+    addDownloadedReciters();
     availableReciters.sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
     return availableReciters;
   }
@@ -146,7 +148,32 @@
     if(payload.code!==200 || !payload.data) throw new Error(payload.status||'Quran data unavailable');
     return payload.data;
   }
-  async function surahs(){return get('/surah');}
+  async function surahs(){
+    try{return await get('/surah');}
+    catch(error){
+      // Offline: use the list saved with the text.
+      const saved=await (await window.caches?.open('quran-studio-text'))?.match('./quran-text/surahs');
+      if(saved)return saved.json();
+      throw error;
+    }
+  }
+  // Reciters with downloads stay listed even when the online catalogue cannot be reached.
+  function addDownloadedReciters(){
+    try{
+      const saved=JSON.parse(localStorage.getItem('quranStudioOfflineReciters')||'[]');
+      availableReciters.push(...saved.filter(item=>!availableReciters.some(known=>known.id===item.id)));
+    }catch(error){}
+  }
+  addDownloadedReciters();
+  // The chosen reciter is kept by name, so it is there at once next time, even offline.
+  function rememberReciter(id){
+    const meta=availableReciters.find(item=>item.id===String(id));
+    if(!meta)return;
+    try{
+      const saved=JSON.parse(localStorage.getItem('quranStudioOfflineReciters')||'[]').filter(item=>item.id!==meta.id);
+      localStorage.setItem('quranStudioOfflineReciters',JSON.stringify([...saved,meta]));
+    }catch(error){}
+  }
   // Every Surah except At-Tawbah (9) opens with the Bismillah. In Al-Fatihah it is
   // verse 1; elsewhere it is shown and recited on its own before verse 1.
   const BISMILLAH={arabic:'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ',english:'In the name of Allah, the Entirely Merciful, the Especially Merciful.'};
@@ -320,5 +347,5 @@
     const bismillah=hasBismillah(surahNumber)?{number:1,numberInSurah:0,audioUrl:'https://the-quran-project.github.io/Quran-Audio/Data/'+edition.id+'/1_1.mp3',audioSecondary:[]}:null;
     return {edition,surahNumber,ayahs,bismillah};
   }
-  window.QuranData={surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
+  window.QuranData={rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
 })();

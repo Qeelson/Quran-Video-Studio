@@ -15,14 +15,14 @@ window.QuranLocalStore = (() => {
       req.onerror = () => reject(req.error);
     });
   }
-  async function put(record) {
+  async function put(record, options = {}) {
     const db = await open();
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
       tx.objectStore(STORE).put(record);
       tx.oncomplete = () => {
         db.close();
-        changed({ operation: 'put', id: record.id, kind: record.kind });
+        if (!options.silent) changed({ operation: 'put', id: record.id, kind: record.kind });
         resolve(record);
       };
       tx.onerror = () => { db.close(); reject(tx.error); };

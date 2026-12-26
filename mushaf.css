@@ -1,0 +1,26 @@
+/* A page drawn like the printed Madani Mushaf. */
+@font-face{font-family:"QPC Basmala";src:url("./fonts/qpc-basmala.ttf") format("truetype");font-display:swap}
+.qm-page{background:var(--page-bg,#fdf8e8);color:var(--page-ink,#16120b);border:3px solid #2f7a54;border-radius:6px;padding:4px;box-shadow:0 8px 28px #0004;touch-action:pan-y;user-select:none}
+.qm-frame{border:6px solid transparent;border-image:repeating-linear-gradient(45deg,#2f7a54 0 5px,#d9b45a 5px 10px,#a93a32 10px 13px,#d9b45a 13px 18px) 6;padding:2px}
+.qm-head{display:flex;justify-content:space-between;gap:8px;font:700 14px/1.9 Amiri,serif;border:1px solid #b58b45;padding:0 10px;color:var(--page-title,#4a3a14)}
+.qm-body{border:1px solid #b58b45;margin:4px 0;padding:6px clamp(4px,1.6vw,14px);direction:rtl;--qm-size:20px}
+.qm-line{text-align:center;white-space:nowrap;line-height:1.9;font-size:var(--qm-size)}
+.qm-text > span{display:inline-block}
+.qm-text i{font-style:normal;border-radius:3px;cursor:pointer}
+.qm-allah{color:#b0261c;font-weight:400}
+.qm-riwayah{line-height:2.05}
+.qm-riwayah > span{display:block;text-align:justify;text-align-last:justify}
+.qm-riwayah.qm-centre > span{text-align:center;text-align-last:center}
+.qm-measure .qm-riwayah > span{display:inline-block}
+.qm-surah{margin:3px 0;border:2px solid #b58b45;border-radius:4px;background:var(--page-banner,#efe3bd);box-shadow:inset 0 0 0 3px var(--page-bg,#fdf8e8),inset 0 0 0 4px #2f7a54;font:700 calc(var(--qm-size) * .85)/2 Amiri,serif;color:var(--page-title,#1f4a36)}
+.qm-basmala{font-family:"QPC Basmala";font-size:calc(var(--qm-size) * .95)}
+.qm-opening{min-height:70vw;display:flex;flex-direction:column;justify-content:center}
+.qm-foot{width:max-content;min-width:64px;margin:0 auto;text-align:center;font:700 15px/1.7 Amiri,serif;border:1px solid #b58b45;border-radius:999px;padding:0 12px;color:var(--page-title,#4a3a14)}
+#reader-view[data-mode="listen"] .qm-page .active{background:#f0dc8e}
+body[data-page=night] .qm-allah{color:#ff8a7d}
+body[data-page=night] #reader-view[data-mode="listen"] .qm-page .active{background:#4a3f16}
+.qm-wait{text-align:center;padding:40px 12px;color:var(--muted)}
+/* Items removed from the reader. */
+#reader-view .riwayah-text-note,#reader-view .listen-only:has(#toggle-verses),#reader-view .repeat-state,#reader-view .sleep-timer-state{display:none!important}
+#sleep-timer-open[aria-pressed=true]{border-color:var(--gold);background:var(--inset);box-shadow:0 0 0 2px var(--gold)}
+#reader-view[data-reading-layout="mushaf"] #verses{padding:0;margin-left:-6px;margin-right:-6px}
