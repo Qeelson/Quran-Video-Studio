@@ -297,14 +297,14 @@
 
   let downloading = false;
   const say = (selector, message) => { const node = $(selector); if (node) node.textContent = message; };
-  async function download(wholeQuran) {
+  async function download(wholeQuran, chosen, agreed) {
     if (downloading) return;
-    const reciter = $('#s3-reciter').value || profileReciter();
+    const reciter = chosen || $('#s3-reciter').value || profileReciter();
     const report = message => say('#s3-download-progress', message);
-    if (wholeQuran && !window.confirm('Download the whole Quran by ' + reciterTitle(reciter) + '?\n\nThis can use about 0.5–1.5 GB of storage and data. Wi-Fi is best.')) return;
+    if (wholeQuran && !agreed && !window.confirm('Download the whole Quran by ' + reciterTitle(reciter) + '?\n\nThis can use about 0.5–1.5 GB of storage and data. Wi-Fi is best.')) return;
     downloading = true; downloadCancelled = false;
     $('#s3-download').disabled = $('#s3-download-all').disabled = $('#s3-download-mushaf').disabled = true;
-    let lock = null, finished = 0, list = [];
+    let lock = null, finished = 0, list = [], ok = false;
     try {
       try { await navigator.storage?.persist?.(); } catch (_) {}
       try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
@@ -321,6 +321,7 @@
       if (wholeQuran && !downloadCancelled) await window.QuranMushaf?.downloadAll((done, total) => report('Mushaf pages: ' + done + ' of ' + total + ' saved'), () => downloadCancelled, QuranData.textEditionForReciter(reciter) || 'hafs');
       report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
         : finished + ' Surah(s) ready to play without internet.');
+      ok = !downloadCancelled;
     } catch (error) {
       report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
         : 'Download paused after ' + finished + ' Surah(s): ' + error.message + ' Check your connection and free space, then tap download again to continue.');
@@ -330,19 +331,20 @@
       $('#s3-download').disabled = $('#s3-download-all').disabled = $('#s3-download-mushaf').disabled = false;
       await renderDownloads();
     }
+    return ok;
   }
   // The pages and their text, without any audio, for reading with no internet.
-  async function downloadMushaf() {
+  async function downloadMushaf(chosen, agreed) {
     if (downloading) return;
-    const reciter = $('#s3-reciter').value || profileReciter();
+    const reciter = chosen || $('#s3-reciter').value || profileReciter();
     const report = message => say('#s3-download-progress', message);
     const edition = QuranData.textEditionForReciter(reciter);
     if (!edition) return report('There is no Mushaf to download for this reciter\'s riwayah yet.');
-    if (!window.confirm('Download the Mushaf for reading without internet?\n\n' + (edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.')) return;
+    if (!agreed && !window.confirm('Download the Mushaf for reading without internet?\n\n' + (edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.')) return;
     downloading = true; downloadCancelled = false;
     const buttons = ['#s3-download', '#s3-download-all', '#s3-download-mushaf'].map(id => $(id));
     buttons.forEach(button => button.disabled = true);
-    let lock = null;
+    let lock = null, ok = false;
     try {
       try { await navigator.storage?.persist?.(); } catch (_) {}
       try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
@@ -352,6 +354,7 @@
       }
       if (!downloadCancelled) await window.QuranMushaf.downloadAll((done, total) => report('Mushaf pages: ' + done + ' of ' + total + ' saved'), () => downloadCancelled, edition);
       report(downloadCancelled ? 'Stopped. Tap Download Mushaf only again to continue.' : 'The Mushaf is ready to read without internet.');
+      if (!downloadCancelled) { ok = true; try { localStorage.setItem('quranStudioMushafReady', '1'); } catch (_) {} }
     } catch (error) {
       report('Download paused: ' + error.message + ' Check your connection and free space, then tap again to continue.');
     } finally {
@@ -359,7 +362,48 @@
       try { await lock?.release(); } catch (_) {}
       buttons.forEach(button => button.disabled = false);
     }
+    return ok;
   }
+
+  // Audio size, measured from a few Surahs and scaled by the number of letters in the Quran.
+  async function estimate(reciter) {
+    try {
+      const signal = () => AbortSignal.timeout?.(15000);
+      const bytesOf = async url => {
+        const response = await fetch(url, { method: 'HEAD', signal: signal() });
+        const length = Number(response.headers.get('content-length'));
+        if (!response.ok || !length) throw new Error('No size.');
+        return length;
+      };
+      const available = (await QuranData.surahsForReciter(reciter)).map(s => Number(s.number));
+      const preferred = [36, 55, 67].filter(n => available.includes(n));
+      let bytes = 0, letters = 0;
+      for (const surah of (preferred.length ? preferred : available.slice(-3))) {
+        const pack = await QuranData.recitation(surah, reciter);
+        const text = await QuranData.verses(surah, 'abu-bakr-shatri');
+        const count = verse => String(verse?.arabic || '').replace(/[^\u0621-\u064A\u0671]/g, '').length;
+        const tracks = pack.ayahs || [];
+        if (new Set(tracks.map(t => t.audioUrl)).size < tracks.length) {
+          // One long recording for the Surah.
+          bytes += await bytesOf(tracks[0].audioUrl);
+          letters += text.reduce((sum, verse) => sum + count(verse), 0);
+        } else {
+          const sample = tracks.filter((_, i) => i % 6 === 0);
+          const sizes = await Promise.all(sample.map(t => bytesOf(t.audioUrl)));
+          bytes += sizes.reduce((sum, n) => sum + n, 0);
+          letters += sample.reduce((sum, t) => sum + count(text.find(v => Number(v.numberInSurah) === Number(t.numberInSurah))), 0);
+        }
+      }
+      return letters ? Math.round(bytes / letters * 330000 * available.length / 114) : null;
+    } catch (_) { return null; }
+  }
+  window.QuranDownloads = {
+    mushaf: reciter => downloadMushaf(reciter, true),
+    audio: reciter => download(true, reciter, true),
+    estimate, reciter: profileReciter,
+    busy: () => downloading,
+    stop: () => { downloadCancelled = true; }
+  };
 
   async function renderDownloads() {
     const host = $('#s3-download-list');
