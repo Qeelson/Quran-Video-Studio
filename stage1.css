@@ -1,11 +1,19 @@
 /* Stage 1 · daily reading experience */
-.s1-welcome{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:20px 0 14px;padding:22px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(115deg,var(--panel),var(--inset))}
-.s1-welcome h2{font-size:clamp(21px,3vw,30px);margin:8px 0}.s1-welcome p{color:var(--muted);margin:0;line-height:1.5}
 .s1-streak{min-width:76px;min-height:76px;border:1px solid var(--gold);border-radius:50%;display:grid;place-content:center;text-align:center;color:var(--gold);flex:none}.s1-streak b{font-size:25px}.s1-streak span{font-size:10px}
 .s1-daily{margin:12px 0 16px;background:var(--panel2)}.s1-card-head{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:11px}.s1-daily-ar{font:30px/1.9 'Amiri',serif;text-align:right;color:var(--gold);margin:20px 0}.s1-daily-en{line-height:1.7;font-size:14px}.s1-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .s1-tools,.s1-explore-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.s1-tools button,.s1-explore-grid button{display:grid;gap:7px;text-align:left;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--text);cursor:pointer}.s1-tools button>span{font-size:23px}.s1-tools small,.s1-explore-grid small{color:var(--muted);line-height:1.4}
 .s1-tabs{display:flex;gap:6px;margin:8px 0 14px;border-bottom:1px solid var(--line)}.s1-tabs button,.s1-targets button{padding:10px 16px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);cursor:pointer}.s1-tabs button[aria-pressed=true],.s1-targets button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}.s1-tab-panel{margin-bottom:16px}.s1-juz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.s1-juz-card{display:grid;gap:5px;text-align:left;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);cursor:pointer}.s1-juz-card span,.s1-juz-card small{font-size:11px;color:var(--muted)}
 .s1-tasbih{max-width:520px;margin:0 auto;text-align:center}.s1-tasbih>label{display:block;text-align:left}.s1-tasbih input{width:100%;padding:12px;margin:8px 0}.s1-targets{display:flex;justify-content:center;gap:8px}.s1-count{width:min(230px,65vw);aspect-ratio:1;border-radius:50%;border:5px solid var(--gold);background:var(--inset);color:var(--text);display:grid;place-content:center;gap:7px;margin:20px auto;cursor:pointer}.s1-count b{font-size:54px;color:var(--gold)}.s1-count span{font-size:12px}.s1-progress{height:7px;background:var(--line);border-radius:9px;overflow:hidden}.s1-progress span{display:block;height:100%;width:0;background:var(--gold);transition:width .15s}
-@media(max-width:600px){.s1-welcome{padding:16px}.s1-daily-ar{font-size:25px}.s1-streak{min-width:66px;min-height:66px}}
+@media(max-width:600px){.s1-daily-ar{font-size:25px}.s1-streak{min-width:66px;min-height:66px}}
 
 .s1-tools svg,.s1-explore-grid svg{width:28px;height:28px;color:var(--primary)}
+
+/* Home top card: where to continue, with the reading streak on it. */
+#home-top{position:relative}
+#home-top #home-continue>:first-child{min-height:88px;padding:16px 14px;border-radius:20px}
+#home-top .empty-continue>b{display:block;min-height:40px;padding-right:82px}
+#home-top .empty-continue .secondary{margin-top:10px;padding:8px 12px;min-height:36px;margin-right:8px}
+#home-top .empty-continue .home-listen{background:transparent;color:#fff;border:1px solid #cbeff2;margin-right:0}
+#home-top .s1-streak{position:absolute;top:13px;right:14px;min-width:62px;min-height:62px;border-color:#cbeff2;color:#fff;pointer-events:none}
+#home-top .s1-streak b{font-size:20px;line-height:1.1}
+#home-top .s1-streak span{font-size:8px}

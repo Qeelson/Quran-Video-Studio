@@ -739,16 +739,18 @@
     const total = place && info(place.surah)?.numberOfAyahs;
     return total ? '<span class="continue-progress" aria-hidden="true"><u style="width:' + Math.min(100, Math.round(100 * place.ayah / total)) + '%"></u></span>' : '';
   }
-  function continueCards() {
+  function continueCards(onHome) {
     const p = profile(), studio = studioSession(), cards = [];
-    if (p.read) cards.push({ go: 'read', icon: 'quran', title: 'Continue reading', text: nameOf(p.read.surah) + ' · ' + label(p.read.ayah), at: p.read.at });
-    if (p.listen) cards.push({ go: 'listen', icon: 'listen', title: 'Continue listening', text: nameOf(p.listen.surah) + ' · ' + label(p.listen.ayah), at: p.listen.at });
+    if (p.read && !onHome) cards.push({ go: 'read', icon: 'quran', title: 'Continue reading', text: nameOf(p.read.surah) + ' · ' + label(p.read.ayah), at: p.read.at });
+    if (p.listen && !onHome) cards.push({ go: 'listen', icon: 'listen', title: 'Continue listening', text: nameOf(p.listen.surah) + ' · ' + label(p.listen.ayah), at: p.listen.at });
     if (studio) cards.push({ go: 'studio', icon: 'studio', title: 'Continue your video', text: nameOf(studio.surah) + ' · from verse ' + studio.start + (Number(studio.end) ? ' to ' + studio.end : ''), at: studio.at });
     return cards.sort((a, b) => b.at - a.at).map(c => '<button type="button" class="continue-card" data-continue="' + c.go + '"><svg><use href="#i-' + c.icon + '"/></svg><span><b>' + c.title + '</b><small>' + esc(c.text) + '</small></span><i>→</i>' + progress(c.go === 'studio' ? null : p[c.go]) + '</button>').join('');
   }
   function renderCards() {
-    const cards = continueCards();
-    $('#home-continue').innerHTML = cards || '<div class="empty-continue"><b>Begin with Al-Fatihah</b><p>Your place is kept here as you read and listen.</p><button type="button" class="secondary" data-surah="1">Start reading</button></div>';
+    const cards = continueCards(), { read, listen } = profile();
+    // Home has one card for both: reading always, listening once there is a place to return to.
+    $('#home-continue').innerHTML = '<div class="empty-continue"><b>' + (read ? esc(nameOf(read.surah)) + ' · ' + label(read.ayah) : 'Begin with Al-Fatihah') + '</b><button type="button" class="secondary" ' + (read ? 'data-continue="read"' : 'data-surah="1"') + '>Continue reading</button>' +
+      (listen ? '<button type="button" class="secondary home-listen" data-continue="listen" aria-label="Continue listening: ' + esc(nameOf(listen.surah) + ' · ' + label(listen.ayah)) + '">▶ Continue listening</button>' : '') + '</div>' + continueCards(true);
     $('#profile-continue').innerHTML = cards || '<p class="reader-note">Nothing yet.</p>';
   }
   function renderProfile() {
