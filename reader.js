@@ -1046,7 +1046,7 @@
     if (!REPEAT[choice]) return;
     const changed = choice !== repeatMode, button = $('#player-repeat'), [icon, name, note] = REPEAT[choice];
     repeatMode = choice;
-    button.textContent = icon; button.setAttribute('aria-label', name); button.setAttribute('aria-pressed', String(choice !== 'off'));
+    button.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#i-' + (choice === 'ayah' ? 'repeat-one' : 'repeat') + '"/></svg>'; button.setAttribute('aria-label', name); button.setAttribute('aria-pressed', String(choice !== 'off'));
     $('#repeat-state').textContent = note;
     document.querySelectorAll('[data-repeat]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.repeat === choice)));
     if (!changed) return;

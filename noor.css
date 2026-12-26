@@ -114,3 +114,13 @@ body select,body .preferences-panel select,body input[type=text],body input[type
 #dua-video-back,#azkar-video-occasion-back{margin-top:8px}
 
 #listen-riwayah{width:100%;margin:0 0 12px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--text);font:inherit}
+
+/* One icon style everywhere instead of emoji. */
+.ui-icon{width:1.35em;height:1.35em;vertical-align:-.3em}
+.azkar-category-icon .ui-icon,.dua-category-icon .ui-icon{width:26px;height:26px;color:var(--primary)}
+#player-repeat .ui-icon,#sleep-timer-open .ui-icon{width:20px;height:20px}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--primary)!important}
+#dua-video-search,#azkar-video-occasion-search{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--text);font:inherit}
+/* All Phone Features tabs fit on a narrow screen. */
+@media(max-width:480px){.s3-tabs{display:flex}.s3-tabs button{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;font-size:12px}}
+#s3-cancel-download:disabled{display:none}
