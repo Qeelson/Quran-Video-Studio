@@ -33,3 +33,8 @@ a.primary,.riwayah-mushaf-fallback a.primary{color:var(--on-primary)!important}
 /* Verses without digital text: small buttons in rows instead of a long list. */
 #reader-view #verses article.verse.audio-only{display:inline-block;width:auto;margin:4px;padding:4px 8px}
 #reader-view #verses article.verse.audio-only .verse-tools{margin:0}
+
+.khalaf-pages{margin:0 0 12px}
+.khalaf-pages img{display:block;width:100%;max-width:640px;min-height:300px;margin:0 auto;background:#fff;border-radius:8px;touch-action:pan-y}
+.khalaf-nav{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:8px}
+.khalaf-nav input{width:76px;padding:10px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--text);font:inherit}

@@ -58,18 +58,49 @@
     select.value = reciterId();
   }
 
+  // Khalaf an Hamzah has no digital text, so its scanned Mushaf pages are shown (public domain,
+  // archive.org/details/ALAJRE_KHOLFHAMZA). Surah starting pages follow the 604-page Madani layout.
+  const KHALAF_PAGE = n => 'https://archive.org/download/ALAJRE_KHOLFHAMZA/KHOLF_HAMZA-' + n + '.jpg';
+  const SURAH_PAGES = [1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,477,483,489,496,499,502,507,511,515,518,520,523,526,528,531,534,537,542,545,549,551,553,554,556,558,560,562,564,566,568,570,572,574,575,577,578,580,582,583,585,586,587,587,589,590,591,591,592,593,594,595,595,596,596,597,597,598,598,599,599,600,600,601,601,601,602,602,602,603,603,603,604,604,604];
+  function khalafPages(host, number) {
+    host.innerHTML = '<div class="khalaf-pages"><img alt="" draggable="false"><p class="reader-note" role="status"></p><div class="khalaf-nav">' +
+      '<button type="button" class="secondary" data-turn="1">← Next</button><input type="number" min="1" max="604" aria-label="Page number">' +
+      '<button type="button" class="secondary" data-turn="-1">Previous →</button></div></div>';
+    const image = host.querySelector('img'), note = host.querySelector('p'), input = host.querySelector('input');
+    let page = 0, x = null, y = 0;
+    const show = n => {
+      n = Math.min(604, Math.max(1, Number(n) || 1));
+      input.value = n;
+      if (n === page) return;
+      page = n; note.textContent = 'Loading page ' + n + '…';
+      image.alt = 'Khalaf an Hamzah Mushaf, page ' + n;
+      image.src = KHALAF_PAGE(n);
+    };
+    image.onload = () => { note.textContent = ''; };
+    image.onerror = () => { note.textContent = 'This page could not be loaded. Check your connection and try another page.'; };
+    host.querySelectorAll('[data-turn]').forEach(b => b.addEventListener('click', () => show(page + Number(b.dataset.turn))));
+    input.addEventListener('change', () => show(input.value));
+    image.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+    image.addEventListener('touchend', e => {
+      if (x === null) return;
+      const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y; x = null;
+      // As in a printed Mushaf, swiping right turns to the next page.
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) show(page + (dx > 0 ? 1 : -1));
+    });
+    show(SURAH_PAGES[number - 1]);
+  }
   async function open(number, ayah, newMode, stay) {
     if (newMode === 'read' && mode === 'listen' && wantPlay) pause();
     mode = newMode || mode;
     number = Number(number) || 1;
     if (!stay) show('reader');
-    $('#riwayah-mushaf-fallback')?.classList.add('hidden');
     applyReaderSettings();
     const token = ++loading;
     const selectedTextEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported:' + reciterId();
     if (number !== surah || loadedTextEdition !== selectedTextEdition || loadedReciterId !== reciterId()) {
       stop();
       surah = 0; verses = []; loadedTextEdition = '', loadedReciterId = '';
+      $('#riwayah-mushaf-fallback')?.classList.add('hidden');
       $('#verses').innerHTML = '<p class="reader-note">Loading the selected riwayah text…</p>';
       try {
         await surahs();
@@ -84,9 +115,8 @@
           const fallback = $('#riwayah-mushaf-fallback');
           if (fallback) {
             fallback.classList.remove('hidden');
-            fallback.innerHTML = '<div class="riwayah-mushaf-fallback"><b>No digital text for this riwayah yet</b><p>Hafs text is not shown in its place. You can still listen, and follow along in a printed Mushaf.</p>' +
-              (e.mushafUrl ? '<a class="primary" href="' + esc(e.mushafUrl) + '" target="_blank" rel="noopener">Open scanned Khalaf ʿan Hamzah Mushaf (PDF)</a><a class="secondary" href="./khalaf-ayah-extractor.html">Extract ayahs as transparent PNGs</a><p class="hint">Wikimedia Commons scan · 604 pages. The extractor lets you crop each ayah separately and remove the paper background. Crops must be checked against the Mushaf; they are not automatically verified or synchronised to audio.</p>' : '<p class="hint">Please use a printed Mushaf that matches this riwayah.</p>') +
-              '<button class="secondary" id="retry-surah">Retry</button></div>';
+            if (e.mushafUrl) khalafPages(fallback, number);
+            else fallback.innerHTML = '<div class="riwayah-mushaf-fallback"><b>No digital text for this riwayah yet</b><p>Hafs text is not shown in its place. You can still listen, and follow along in a printed Mushaf.</p></div>';
             $('#retry-surah')?.addEventListener('click', () => open(number, ayah));
           }
           try {
