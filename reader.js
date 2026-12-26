@@ -712,15 +712,20 @@
   }, { capture: true, passive: true });
 
   /* ---------- surah list, home, profile ---------- */
+  // Search text in English or Arabic, ignoring vowel marks, spelling forms and punctuation.
+  const searchable = v => String(v || '').normalize('NFKD').toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g, '').replace(/ٱ/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[^a-z0-9\u0621-\u064A]/g, '');
+  const surahMatches = (s, q) => !q || String(s.number) === q || searchable(s.englishName + ' ' + s.englishNameTranslation).includes(q) || searchable(s.name).includes(q);
+
   async function renderList() {
     const host = $('#surah-list');
     if (!surahList.length) host.innerHTML = '<p class="reader-note">Loading Surahs…</p>';
     try { await surahs(); } catch (e) {
       host.innerHTML = '<p class="reader-note">Could not load the Surah list. Check your internet connection and open Quran again.</p>'; return;
     }
-    const plain = v => String(v).toLowerCase().replace(/[^a-z0-9]/g, '');
-    const q = plain($('#surah-search').value);
-    host.innerHTML = surahList.filter(s => !q || plain(s.number + s.englishName + s.englishNameTranslation).includes(q) || String(s.number) === q)
+    const q = searchable($('#surah-search').value);
+    host.innerHTML = surahList.filter(s => surahMatches(s, q))
       .map(s => '<button type="button" class="surah-item" data-surah="' + s.number + '"><span class="verse-number">' + s.number + '</span><span class="surah-item-name"><b>' + esc(s.englishName) +
         '</b><small>' + esc(s.englishNameTranslation) + (s.numberOfAyahs ? ' · ' + s.numberOfAyahs + ' verses' : '') + '</small></span><span class="surah-item-arabic" dir="rtl">' + esc(s.name) + '</span></button>').join('') ||
       '<p class="reader-note">No Surah matches that search.</p>';
@@ -765,12 +770,14 @@
     if (!grid) return;
     $('#listen-surah-panel').classList.add('hidden');
     grid.classList.remove('hidden');
-    grid.innerHTML = QuranData.availableReciters.map(item =>
+    $('#listen-reciter-search').classList.remove('hidden');
+    const q = searchable($('#listen-reciter-search').value);
+    grid.innerHTML = QuranData.availableReciters.filter(item => !q || searchable(item.name).includes(q) || searchable(item.arabicName).includes(q)).map(item =>
       '<button type="button" class="listen-reciter-card" data-listen-reciter="' + esc(item.id) + '">' +
         '<span class="listen-reciter-avatar">♪</span><span class="listen-reciter-copy"><b>' + esc(item.name) + '</b>' +
         (item.arabicName ? '<small dir="rtl">' + esc(item.arabicName) + '</small>' : '') +
         '</span><span class="listen-reciter-arrow">›</span></button>'
-    ).join('') || '<p class="reader-note">No reciters are available right now.</p>';
+    ).join('') || '<p class="reader-note">' + (q ? 'No reciter matches that search.' : 'No reciters are available right now.') + '</p>';
   }
   async function renderListenSurahs(reciter) {
     const item = QuranData.availableReciters.find(r => r.id === String(reciter));
@@ -778,6 +785,7 @@
     listenSelectedReciter = item.id;
     save({ reciter: item.id });
     $('#listen-reciter-grid').classList.add('hidden');
+    $('#listen-reciter-search').classList.add('hidden');
     $('#listen-surah-panel').classList.remove('hidden');
     $('#listen-selected-name').textContent = item.name;
     const host = $('#listen-surah-list');
@@ -788,8 +796,8 @@
       if (listenSelectedReciter !== item.id) return;
       $('#listen-availability-note').textContent = list.length + ' Surah' + (list.length === 1 ? '' : 's') + ' available for this recitation.';
       const render = () => {
-        const q = String($('#listen-surah-search').value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        host.innerHTML = list.filter(s => !q || String(s.number).includes(q) || (s.englishName + ' ' + s.englishNameTranslation).toLowerCase().replace(/[^a-z0-9]/g, '').includes(q))
+        const q = searchable($('#listen-surah-search').value);
+        host.innerHTML = list.filter(s => surahMatches(s, q))
           .map(s => '<button type="button" class="surah-item" data-listen-surah="' + s.number + '" data-listen-edition="' + esc(item.id) + '"><span class="verse-number">' + s.number + '</span><span class="surah-item-name"><b>' + esc(s.englishName) + '</b><small>' + esc(s.englishNameTranslation) + (s.numberOfAyahs ? ' · ' + s.numberOfAyahs + ' verses' : '') + (offline.has(Number(s.number)) ? ' · ✓ Offline' : '') + '</small></span><span class="surah-item-arabic" dir="rtl">' + esc(s.name) + '</span></button>').join('') ||
           '<p class="reader-note">No available Surahs match your search.</p>';
       };
@@ -1024,5 +1032,6 @@
     if (document.body.dataset.view === 'listen' && !$('#listen-reciter-grid').classList.contains('hidden')) renderListenReciters();
   });
   $('#listen-back-reciters')?.addEventListener('click', renderListenReciters);
+  $('#listen-reciter-search')?.addEventListener('input', renderListenReciters);
   show('home');
 })();

@@ -62,7 +62,7 @@
       }
       case 'listen': {
         const surahsShown = !$('#listen-surah-panel').classList.contains('hidden');
-        return [home, surahsShown && ['reciters', 'Reciters', press('#listen-back-reciters')], surahsShown && ['⌕', 'Search', focus('#listen-surah-search')],
+        return [home, surahsShown && ['reciters', 'Reciters', press('#listen-back-reciters')], ['⌕', 'Search', focus(surahsShown ? '#listen-surah-search' : '#listen-reciter-search')],
           p.listen && ['listen', 'Continue', send('continue', 'listen')], quran, settings];
       }
       case 'azkar': return [home, ['☰', 'Categories', press('#azkar-back')], ['⌕', 'Search', focus('#azkar-search')],
