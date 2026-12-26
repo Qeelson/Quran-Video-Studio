@@ -318,7 +318,7 @@
         finished++;
         if (wholeQuran) await renderDownloads();
       }
-      if (wholeQuran && !downloadCancelled) await window.QuranMushaf?.downloadAll((done, total) => report('Mushaf pages: ' + done + ' of ' + total + ' saved'), () => downloadCancelled);
+      if (wholeQuran && !downloadCancelled) await window.QuranMushaf?.downloadAll((done, total) => report('Mushaf pages: ' + done + ' of ' + total + ' saved'), () => downloadCancelled, QuranData.textEditionForReciter(reciter) || 'hafs');
       report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
         : finished + ' Surah(s) ready to play without internet.');
     } catch (error) {

@@ -211,8 +211,8 @@
     $('#surah-jump').value = surah;
     const nextButton = surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '';
     qmPage = 0;
-    // Hafs has the printed Madani page; other riwayat flow as before.
-    if (readingLayout === 'mushaf' && currentTextEdition === 'hafs' && window.QuranMushaf) $('#verses').innerHTML = '<div class="qm-host"><p class="qm-wait">Opening the Mushaf…</p></div>';
+    // Every riwayah with a verified text has its printed page.
+    if (readingLayout === 'mushaf' && window.QuranMushaf?.supports(currentTextEdition) && (QuranMushaf.use(currentTextEdition), true)) $('#verses').innerHTML = '<div class="qm-host"><p class="qm-wait">Opening the Mushaf…</p></div>';
     else if (readingLayout === 'mushaf') { mushafPageIndex = 0; $('#verses').innerHTML = mushafPages(); renderMushafPager(); }
     else $('#verses').innerHTML = verses.map((v, i) => {
       if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button>') + '</div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p>' + (readingLayout === 'translation' ? '<p class="verse-english">' + esc(v.english) + '</p>' : '') + '</article>';

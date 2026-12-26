@@ -41,3 +41,10 @@ The quran-text project records source packages and file hashes, but its own limi
 - quran-text limitations and specialist-review warning: https://github.com/quran-ws/quran-text/blob/main/docs/limitations.md
 - Khalaf ʿan Hamzah scan and file history: https://commons.wikimedia.org/wiki/File:%D8%A7%D9%84%D9%85%D8%B5%D8%AD%D9%81_%D8%A8%D8%B1%D9%88%D8%A7%D9%8A%D8%A9_%D8%AE%D9%84%D9%81_%D8%B9%D9%86_%D8%AD%D9%85%D8%B2%D8%A9.pdf
 - Direct scan: https://upload.wikimedia.org/wikipedia/commons/d/d9/%D8%A7%D9%84%D9%85%D8%B5%D8%AD%D9%81_%D8%A8%D8%B1%D9%88%D8%A7%D9%8A%D8%A9_%D8%AE%D9%84%D9%81_%D8%B9%D9%86_%D8%AD%D9%85%D8%B2%D8%A9.pdf
+
+## Printed Mushaf pages
+
+Mushaf View uses page and line breaks from the King Fahd Complex (KFGQPC) releases.
+
+- Warsh, Qalun, Shu'bah, Al-Duri, Al-Susi, Al-Bazzi (`mushaf/*.json`, `fonts/mushaf-*.ttf`): from https://github.com/namat4131-lgtm/tarjuman-riwayat (commit c5459f0), which extracts them from https://qurancomplex.gov.sa/fonts/. Text is unchanged; fonts are byte-for-byte copies. The font licence allows free use and distribution and forbids selling or modifying them.
+- Hafs (`mushaf-layout.json`, page fonts): from https://github.com/zonetecde/mushaf-layout.
