@@ -237,3 +237,9 @@ if (!mushafStyles.includes('.mushaf-page-controls') || !mushafStyles.includes('.
   throw new Error('Mushaf page navigation styling is missing.');
 }
 console.log('Mushaf page controls, page grouping and touch navigation checks passed.');
+
+// The reciter data must load: a startup error here leaves the whole app empty.
+globalThis.window=globalThis.window||{};
+globalThis.localStorage=globalThis.localStorage||{getItem:()=>null,setItem(){}};
+require('./quran-data.js');
+if(!window.QuranData.availableReciters.some(r=>r.name.includes('Khalaf')))throw new Error('Khalaf reciters missing');

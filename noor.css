@@ -112,3 +112,5 @@ body select,body .preferences-panel select,body input[type=text],body input[type
 /* Creator header: buttons sit under the title on phones. */
 @media(max-width:650px){#duastudio-view .intro,#azkarstudio-view .intro{display:flex;flex-wrap:wrap;gap:8px}#duastudio-view .intro>div,#azkarstudio-view .intro>div{flex:0 0 100%}}
 #dua-video-back,#azkar-video-occasion-back{margin-top:8px}
+
+#listen-riwayah{width:100%;margin:0 0 12px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--text);font:inherit}

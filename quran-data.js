@@ -17,6 +17,24 @@
   ];
   const reciterAPI='https://alfurqan.online/api/v1';
   const bundledReciters=[{"id":"abdul-basit-murattal","name":"Abdul Basit Abdul Samad (Murattal)","arabicName":"عبد الباسط عبد الصمد (مرتل)"},{"id":"abdul-basit-mujawwad","name":"Abdul Basit Abdul Samad (Mujawwad)","arabicName":"عبد الباسط عبد الصمد (مجود)"},{"id":"husary","name":"Mahmoud Khalil Al-Hussary","arabicName":"محمود خليل الحصري"},{"id":"husary-mujawwad","name":"Mahmoud Khalil Al-Hussary (Mujawwad)","arabicName":"محمود خليل الحصري (مجود)"},{"id":"minshawy-murattal","name":"Mohamed Siddiq Al-Minshawi (Murattal)","arabicName":"محمد صديق المنشاوي (مرتل)"},{"id":"minshawy-mujawwad","name":"Mohamed Siddiq Al-Minshawi (Mujawwad)","arabicName":"محمد صديق المنشاوي (مجود)"},{"id":"ghamadi","name":"Saad Al-Ghamdi","arabicName":"سعد الغامدي"},{"id":"maher-almuaiqly","name":"Maher Al-Muaiqly","arabicName":"ماهر المعيقلي"},{"id":"muhammad-ayyoub","name":"Muhammad Ayyub","arabicName":"محمد أيوب"},{"id":"abu-bakr-shatri","name":"Abu Bakr Al-Shatri","arabicName":"أبو بكر الشاطري"},{"id":"hani-rifai","name":"Hani Ar-Rifai","arabicName":"هاني الرفاعي"},{"id":"ahmed-al-ajamy","name":"Ahmed ibn Ali al-Ajamy","arabicName":"أحمد بن علي العجمي"},{"id":"nasser-alqatami","name":"Nasser Al-Qatami","arabicName":"ناصر القطامي"},{"id":"mohammad-tablaway","name":"Mohammad al-Tablaway","arabicName":"محمد الطبلاوي"},{"id":"salaah-bukhatir","name":"Salaah AbdulRahman Bukhatir","arabicName":"صلاح عبد الرحمن بخاطر"},{"id":"muhsin-al-qasim","name":"Muhsin Al-Qasim","arabicName":"محسن القاسم"},{"id":"abdullaah-al-juhaynee","name":"Abdullaah Awwaad Al-Juhaynee","arabicName":"عبد الله عواد الجهني"},{"id":"salah-al-budair","name":"Salah Al-Budair","arabicName":"صلاح البدير"},{"id":"abdullah-matroud","name":"Abdullah Matroud","arabicName":"عبد الله مطرود"},{"id":"ahmed-neana","name":"Ahmed Neana","arabicName":"أحمد نعينع"},{"id":"muhammad-abdulkareem","name":"Muhammad Abdul Kareem","arabicName":"محمد عبد الكريم"},{"id":"khalefa-al-tunaiji","name":"Khalefa Al-Tunaiji","arabicName":"خليفة الطنيجي"},{"id":"mahmoud-al-banna","name":"Mahmoud Ali Al-Banna","arabicName":"محمود علي البنا"},{"id":"khaalid-al-qahtaanee","name":"Khaalid Abdullaah Al-Qahtaanee","arabicName":"خالد عبد الله القحطاني"},{"id":"yasser-ad-dussary","name":"Yasser Ad-Dussary","arabicName":"ياسر الدوسري"},{"id":"ali-hajjaj-alsuesy","name":"Ali Hajjaj Al-Suesy","arabicName":"علي حجاج السويسي"},{"id":"sahl-yassin","name":"Sahl Yassin","arabicName":"سهل ياسين"},{"id":"aziz-alili","name":"Aziz Alili","arabicName":"عزيز عليلي"},{"id":"yaser-salamah","name":"Yaser Salamah","arabicName":"ياسر سلامة"},{"id":"akram-alalaqimy","name":"Akram Al-Alaqimy","arabicName":"أكرم العلاقمي"},{"id":"ali-jaber","name":"Ali Jaber","arabicName":"علي جابر"},{"id":"fares-abbad","name":"Fares Abbad","arabicName":"فارس عباد"},{"id":"ayman-sowaid","name":"Ayman Sowaid","arabicName":"أيمن سويد"},{"id":"ibrahim-akhdar","name":"Ibrahim Al-Akhdar","arabicName":"إبراهيم الأخضر"},{"id":"parhizgar","name":"Shahriar Parhizgar","arabicName":"شهریار پرهیزگار"},{"id":"saood-ash-shuraym","name":"Saud Al-Shuraim","arabicName":"سعود الشريم"},{"id":"abdullah-basfar","name":"Abdullah Basfar","arabicName":"عبد الله بصفر"},{"id":"hudhaify","name":"Ali Al-Hudhaify","arabicName":"علي الحذيفي"},{"id":"muhammad-jibreel","name":"Muhammad Jibreel","arabicName":"محمد جبريل"},{"id":"karim-mansoori","name":"Karim Mansoori","arabicName":"كريم منصوري"},{"id":"mustafa-ismail","name":"Mustafa Ismail","arabicName":"مصطفى إسماعيل"},{"id":"warsh-abdul-basit","name":"Abdul Basit (Warsh)","arabicName":"عبد الباسط (ورش)"},{"id":"warsh-ibrahim-aldosary","name":"Ibrahim Al-Dosary (Warsh)","arabicName":"إبراهيم الدوسري (ورش)"},{"id":"warsh-yassin-al-jazaery","name":"Yassin Al-Jazaery (Warsh)","arabicName":"ياسين الجزائري (ورش)"},{"id":"mishary-alafasy","name":"Mishary Rashid Alafasy","arabicName":"مشاري بن راشد العفاسي","source":"everyayah","folder":"Alafasy_128kbps"},{"id":"everyayah-sudais","name":"Abdul Rahman Al-Sudais","arabicName":"عبد الرحمن السديس","source":"everyayah","folder":"Abdurrahmaan_As-Sudais_192kbps"}];
+  const KHALAF_MUSHAF_URL='https://upload.wikimedia.org/wikipedia/commons/d/d9/%D8%A7%D9%84%D9%85%D8%B5%D8%AD%D9%81_%D8%A8%D8%B1%D9%88%D8%A7%D9%8A%D8%A9_%D8%AE%D9%84%D9%81_%D8%B9%D9%86_%D8%AD%D9%85%D8%B2%D8%A9.pdf';
+  // Recitations in other riwayat, from the MP3Quran catalogue (via github.com/risan/quran-json).
+  // Each is one audio file per Surah, without verse timing.
+  const RIWAYAT=[["Warsh an Nafi (Al-Azraq)",["warsh_an_nafi"],"warsh"],["Warsh an Nafi (Al-Asbahani)",["warsh_an_nafi_asbahani"],null],["Warsh an Nafi",["warsh_an_nafi"],"warsh"],["Qalun an Nafi (Abi Nashit)",["qalun_an_nafi"],"qalun"],["Qalun an Nafi",["qalun_an_nafi"],"qalun"],["Al-Duri an Abu Amr",["duri_an_abu_amr"],"duri"],["Al-Susi an Abu Amr",["susi_an_abu_amr"],"susi"],["Shubah an Asim",["shubah_an_asim"],"shubah"],["Al-Bazzi and Qunbul an Ibn Kathir",["bazzi_an_ibn_kathir","qunbul_an_ibn_kathir"],null],["Al-Bazzi an Ibn Kathir",["bazzi_an_ibn_kathir"],"bazzi"],["Qunbul an Ibn Kathir",["qunbul_an_ibn_kathir"],null],["Khalaf an Hamzah",["khalaf_an_hamzah"],null],["Ibn Dhakwan an Ibn Amir",["ibn_dhakwan_an_ibn_amir"],null],["Hisham an Ibn Amir",["hisham_an_ibn_amir"],null],["Al-Duri an Al-Kisai",["duri_an_al_kisai"],null],["Ruways and Rawh an Yaqub",["ruways_an_yakub","rawh_an_yakub"],null],["Ibn Jammaz an Abi Jafar",["ibn_jammaz_an_abi_jafar"],null]];
+  const RIWAYAH_AUDIO=[["104-104","Mohammad Al-Airawy",0,"server6.mp3quran.net/earawi/",111],["115-210","Mohammad Abdullkarem",1,"server12.mp3quran.net/m_krm/Rewayat-Warsh-A-n-Nafi-Men-Tariq-Abi-Baker-Alasbahani/",114],["116-117","Mohammad Al-Abdullah",14,"server9.mp3quran.net/abdullah/Rewayat-AlDorai-A-n-Al-Kisa-ai/",114],["116-116","Mohammad Al-Abdullah",8,"server9.mp3quran.net/abdullah/",114],["118-270","Mahmoud Khalil Al-Hussary",4,"server13.mp3quran.net/husr/Rewayat-Qalon-A-n-Nafi/",114],["118-269","Mahmoud Khalil Al-Hussary",5,"server13.mp3quran.net/husr/Rewayat-Aldori-A-n-Abi-Amr/",114],["118-120","Mahmoud Khalil Al-Hussary",2,"server13.mp3quran.net/husr/Rewayat-Warsh-A-n-Nafi/",114],["123-124","Mishary Alafasi",14,"server8.mp3quran.net/afs/Rewayat-AlDorai-A-n-Al-Kisa-ai/",6],["129-196","Muftah Alsaltany",12,"server14.mp3quran.net/muftah_sultany/Rewayat_Ibn-Thakwan-A-n-Ibn-Amer/",114],["129-195","Muftah Alsaltany",7,"server14.mp3quran.net/muftah_sultany/Rewayat_Sho-bah-A-n-Asim/",77],["129-180","Muftah Alsaltany",14,"server14.mp3quran.net/muftah_sultany/Rewayat-AlDorai-A-n-Al-Kisa-ai/",114],["129-129","Muftah Alsaltany",5,"server14.mp3quran.net/muftah_sultany/Rewayat-Aldori-A-n-Abi-Amr/",114],["134-134","Mohammad Saayed",2,"server16.mp3quran.net/m_sayed/Rewayat-Warsh-A-n-Nafi/",114],["138-138","Noreen Mohammad Siddiq",5,"server16.mp3quran.net/nourin_siddig/Rewayat-Aldori-A-n-Abi-Amr/",114],["14-14","Al-Qaria Yassen",2,"server11.mp3quran.net/qari/",114],["151-151","Mahmood AlSheimy",14,"server10.mp3quran.net/sheimy/",114],["16-16","Aloyoon Al-Koshi",2,"server11.mp3quran.net/koshi/",114],["178-178","Ibrahim Aldosari",2,"server10.mp3quran.net/ibrahim_dosri/Rewayat-Warsh-A-n-Nafi/",114],["201-199","Ahmed Al-trabulsi",4,"server10.mp3quran.net/trablsi/",114],["208-208","Addokali Mohammad Alalim",4,"server7.mp3quran.net/dokali/",114],["211-211","Alfateh Alzubair",5,"server6.mp3quran.net/fateh/",114],["21199-10920","Abdelmoujib Benkirane",2,"server16.mp3quran.net/A-Benkirane/Rewayat-Warsh-A-n-Nafi/",114],["212-212","Tareq Abdulgani daawob",4,"server10.mp3quran.net/tareq/",114],["237-287","Marwan Alakri",4,"server16.mp3quran.net/m_akri/Rewayat-Qalon-A-n-Nafi/",114],["26-26","Rasheed Ifrad",2,"server12.mp3quran.net/ifrad/",50],["264-264","Younes Souilass",2,"server16.mp3quran.net/souilass/Rewayat-Warsh-A-n-Nafi/",65],["265-313","Ahmad Deban",16,"server16.mp3quran.net/deban/Rewayat-Ibn-Jammaz-A-n-Abi-Ja-far/",11],["265-312","Ahmad Deban",13,"server16.mp3quran.net/deban/Rewayat-Hesham-A-n-Abi-A-mer/",27],["265-311","Ahmad Deban",11,"server16.mp3quran.net/deban/Rewayat-Khalaf-A-n-Hamzah/",6],["265-310","Ahmad Deban",14,"server16.mp3quran.net/deban/Rewayat-AlDorai-A-n-Al-Kisa-ai/",13],["265-309","Ahmad Deban",6,"server16.mp3quran.net/deban/Rewayat-Assosi-A-n-Abi-Amr/",19],["265-308","Ahmad Deban",12,"server16.mp3quran.net/deban/Rewayat-Ibn-Thakwan-A-n-Ibn-Amer/",33],["265-301","Ahmad Deban",0,"server16.mp3quran.net/deban/Rewayat-Warsh-A-n-Nafi-Men-Tariq-Alazraq/",114],["265-285","Ahmad Deban",5,"server16.mp3quran.net/deban/Rewayat-Aldori-A-n-Abi-Amr/",114],["265-280","Ahmad Deban",4,"server16.mp3quran.net/deban/Rewayat-Qalon-A-n-Nafi/",114],["265-279","Ahmad Deban",9,"server16.mp3quran.net/deban/Rewayat-Albizi-A-n-Ibn-Katheer/",114],["265-278","Ahmad Deban",10,"server16.mp3quran.net/deban/Rewayat-Qunbol-A-n-Ibn-Katheer/",114],["265-276","Ahmad Deban",7,"server16.mp3quran.net/deban/Rewayat-Sho-bah-A-n-Asim/",114],["27-27","Rachid Belalya",2,"server6.mp3quran.net/bl3/Rewayat-Warsh-A-n-Nafi/",114],["272-296","Okasha Kameny",9,"server16.mp3quran.net/okasha/Rewayat-Albizi-A-n-Ibn-Katheer/",114],["272-272","Okasha Kameny",14,"server16.mp3quran.net/okasha/Rewayat-AlDorai-A-n-Al-Kisa-ai/",38],["274-274","Muhammad Abu Sneina",4,"server16.mp3quran.net/sneineh/Rewayat-Qalon-A-n-Nafi/",114],["275-275","Mohammed Al-Amin Qeniwa",4,"server16.mp3quran.net/qeniwa/Rewayat-Qalon-A-n-Nafi/",114],["278-290","Ahmad Issa Al Maasaraawi",15,"server16.mp3quran.net/a_maasaraawi/Rewayat-Rawh-A-n-Yakoob-Alhadrami/",64],["279-291","Ibrahim Kshidan",4,"server16.mp3quran.net/i_kshidan/Rewayat-Qalon-A-n-Nafi/",114],["305-317","Hicham Lharraz",2,"server16.mp3quran.net/H-Lharraz/Rewayat-Warsh-A-n-Nafi/",113],["307-319","Abdelaziz sheim",2,"server16.mp3quran.net/a_sheim/Rewayat-Warsh-A-n-Nafi/",16],["44-45","Salah Alhashim",4,"server12.mp3quran.net/salah_hashim_m/Rewayat-Qalon-A-n-Nafi/",7],["51-52","Abdulbasit Abdulsamad",2,"server7.mp3quran.net/basit/Rewayat-Warsh-A-n-Nafi/",114],["64-65","Abdulrasheed Soufi",6,"server16.mp3quran.net/soufi/Rewayat-Assosi-A-n-Abi-Amr/",114],["64-64","Abdulrasheed Soufi",11,"server16.mp3quran.net/soufi/Rewayat-Khalaf-A-n-Hamzah/",114],["74-305","Ali Alhuthaifi",7,"server9.mp3quran.net/hthfi/Rewayat-Sho-bah-A-n-Asim/",114],["74-75","Ali Alhuthaifi",4,"server9.mp3quran.net/huthifi_qalon/",114],["80-80","Omar Al-Qazabri",2,"server9.mp3quran.net/omar_warsh/",114],["91-91","Waleed Alnaehi",3,"server9.mp3quran.net/waleed/",114],["95-95","Yasser Al-Mazroyee",15,"server9.mp3quran.net/mzroyee/",114]];
+  bundledReciters.push(...RIWAYAH_AUDIO.map(([id,name,kind,server,total])=>{
+    const [label,riwayahCodes,textEdition]=RIWAYAT[kind];
+    return {id:'surah:'+id,baseName:name,name:name+' ['+label+']'+(total<114?' · '+total+' Surahs':''),arabicName:'',source:'mp3quran-surah',
+      server:'https://'+server,total,riwayahCodes,textEdition,mushafUrl:riwayahCodes.includes('khalaf_an_hamzah')?KHALAF_MUSHAF_URL:null,coverageSurahs:null};
+  }));
+  // Partial recitations: ask MP3Quran which Surahs they hold.
+  let coverage=null;
+  async function surahCoverage(){
+    coverage=coverage||fetch('https://www.mp3quran.net/api/v3/reciters?language=eng',{signal:AbortSignal.timeout?.(12000)})
+      .then(r=>r.json()).then(data=>new Map((data.reciters||[]).flatMap(r=>r.moshaf||[]).map(m=>[m.server,String(m.surah_list).split(',').map(Number)])))
+      .catch(()=>{coverage=null;return new Map()});
+    return coverage;
+  }
   let availableReciters=bundledReciters.slice();
   const MP3QURAN_API='https://api.mp3quran.net/v4';
   const riwayahTextEditions={
@@ -24,7 +42,6 @@
     duri_an_abu_amr:'duri',susi_an_abu_amr:'susi',
     shubah_an_asim:'shubah',bazzi_an_ibn_kathir:'bazzi'
   };
-  const KHALAF_MUSHAF_URL='https://upload.wikimedia.org/wikipedia/commons/d/d9/%D8%A7%D9%84%D9%85%D8%B5%D8%AD%D9%81_%D8%A8%D8%B1%D9%88%D8%A7%D9%8A%D8%A9_%D8%AE%D9%84%D9%81_%D8%B9%D9%86_%D8%AD%D9%85%D8%B2%D8%A9.pdf';
   const riwayahNames={
     hafs_an_asim:'Hafs an Asim',warsh_an_nafi:'Warsh an Nafi',qalun_an_nafi:'Qalun an Nafi',
     qalun_an_nafi_min_tariq_abi_nashit:'Qalun an Nafi (Abi Nashit)',
@@ -41,7 +58,7 @@
     // catalogue, rather than a hand-picked subset.
     const targets=[...new Map(availableReciters
       .filter(item=>item.name)
-      .map(item=>[normalizeReciterName(item.name),{query:item.name,aliases:[normalizeReciterName(item.name)]}])
+      .map(item=>[normalizeReciterName(item.baseName||item.name),{query:item.baseName||item.name,aliases:[normalizeReciterName(item.baseName||item.name)]}])
     ).values()];
     const checked=new Set();
     let targetIndex=0;
@@ -96,10 +113,14 @@
       }
     }));
     const byId=new Map(availableReciters.map(item=>[item.id,item]));
-    const identities=new Set(availableReciters.map(item=>normalizeReciterName(item.name)));
+    // A recitation with verse timing replaces the whole-Surah copy of the same one.
+    const identities=new Set(availableReciters.filter(item=>item.source!=='mp3quran-surah').map(item=>normalizeReciterName(item.name)));
     additions.forEach(item=>{
       const identity=normalizeReciterName(item.name);
-      if(!identities.has(identity)){byId.set(item.id,item);identities.add(identity)}
+      if(!identities.has(identity)){
+        byId.forEach((other,id)=>{if(other.source==='mp3quran-surah'&&normalizeReciterName(other.name)===identity)byId.delete(id)});
+        byId.set(item.id,item);identities.add(identity)
+      }
     });
     availableReciters=Array.from(byId.values()).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'}));
     return availableReciters;
@@ -135,6 +156,11 @@
     const list=await surahs();
     const edition=availableReciters.find(item=>item.id===String(editionId));
     if(!edition)throw new Error('Unknown reciter.');
+    if(edition.source==='mp3quran-surah'){
+      if(edition.total>=114)return list;
+      const held=(await surahCoverage()).get(edition.server);
+      return held?list.filter(s=>held.includes(Number(s.number))):list;
+    }
     if(edition.source==='mp3quran'){
       if(Array.isArray(edition.coverageSurahs))return list.filter(s=>edition.coverageSurahs.includes(Number(s.number)));
       return [];
@@ -189,6 +215,7 @@
   function textEditionForReciter(editionId){
     const edition=availableReciters.find(item=>item.id===String(editionId));
     if(!edition)return 'hafs';
+    if(edition.source==='mp3quran-surah')return edition.textEdition;
     if(edition.source==='mp3quran'){
       if(edition.textEdition)return edition.textEdition;
       if(edition.riwayahCodes?.length===1&&edition.riwayahCodes[0]==='hafs_an_asim')return 'hafs';
@@ -268,6 +295,7 @@
   async function recitation(surahNumber,editionId){
     const edition=availableReciters.find(item=>item.id===String(editionId))||audioEditions.find(item=>item.id===String(editionId));
     if(!edition) throw new Error('Unknown reciter edition. Reload the reciter list and try again.');
+    if(edition.source==='mp3quran-surah')throw new Error('This recitation is one file per Surah without verse timing. It plays in Listen; choose another reciter for videos and downloads.');
     if(edition.source==='everyayah'){
       const textData=await get('/surah/'+surahNumber);
       const pad=value=>String(value).padStart(3,'0');

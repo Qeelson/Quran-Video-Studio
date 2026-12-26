@@ -84,18 +84,18 @@
           const fallback = $('#riwayah-mushaf-fallback');
           if (fallback) {
             fallback.classList.remove('hidden');
-            fallback.innerHTML = '<div class="riwayah-mushaf-fallback"><b>Printed Mushaf view required</b><p>This riwayah has no verified digital text in our collection. Hafs text is not substituted. The player can still use timed audio when available; the list below shows verse numbers only, not Arabic text.</p>' +
+            fallback.innerHTML = '<div class="riwayah-mushaf-fallback"><b>Printed Mushaf view required</b><p>This riwayah has no verified digital text in our collection. Hafs text is not substituted. The player can still play the recitation.</p>' +
               (e.mushafUrl ? '<a class="primary" href="' + esc(e.mushafUrl) + '" target="_blank" rel="noopener">Open scanned Khalaf ʿan Hamzah Mushaf (PDF)</a><a class="secondary" href="./khalaf-ayah-extractor.html">Extract ayahs as transparent PNGs</a><p class="hint">Wikimedia Commons scan · 604 pages. The extractor lets you crop each ayah separately and remove the paper background. Crops must be checked against the Mushaf; they are not automatically verified or synchronised to audio.</p>' : '<p class="hint">Please use a printed Mushaf that matches this riwayah.</p>') +
               '<button class="secondary" id="retry-surah">Retry</button></div>';
             $('#retry-surah')?.addEventListener('click', () => open(number, ayah));
           }
           try {
-            const audioOnly = await QuranData.recitation(number, reciterId());
+            const audioOnly = wholeReciter() ? { ayahs: [{ numberInSurah: 1, whole: true }] } : await QuranData.recitation(number, reciterId());
             if (token !== loading) return;
             surah = number; loadedTextEdition = selectedTextEdition; loadedReciterId = reciterId();
             verses = [
               ...(audioOnly.bismillah ? [{numberInSurah:0,arabic:'',english:'',audioOnly:true}] : []),
-              ...(audioOnly.ayahs || []).map(track => ({numberInSurah:Number(track.numberInSurah),arabic:'',english:'',audioOnly:true}))
+              ...(audioOnly.ayahs || []).map(track => ({numberInSurah:Number(track.numberInSurah),arabic:'',english:'',audioOnly:true,whole:track.whole}))
             ];
             if (!verses.length) throw new Error('No timed audio segments are available for this Surah.');
           } catch (audioError) {
@@ -215,6 +215,7 @@
     if (readingLayout === 'mushaf' && window.QuranMushaf?.supports(currentTextEdition) && (QuranMushaf.use(currentTextEdition), true)) $('#verses').innerHTML = '<div class="qm-host"><p class="qm-wait">Opening the Mushaf…</p></div>';
     else if (readingLayout === 'mushaf') { mushafPageIndex = 0; $('#verses').innerHTML = mushafPages(); renderMushafPager(); }
     else $('#verses').innerHTML = verses.map((v, i) => {
+      if (v.whole) return '<article class="verse" data-index="' + i + '"><p class="reader-note">Press play to hear the whole Surah. This recording has no verse-by-verse timing.</p></article>';
       if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play from the Bismillah">▶</button>') + '</div><p class="verse-arabic" dir="rtl" lang="ar">' + esc(v.arabic) + '</p>' + (readingLayout === 'translation' ? '<p class="verse-english">' + esc(v.english) + '</p>' : '') + '</article>';
       const marked = marks.some(m => m.surah === surah && m.ayah === v.numberInSurah && (m.textEdition || 'hafs') === currentTextEdition);
       return '<article class="verse" data-index="' + i + '">' +
@@ -490,7 +491,25 @@
     $('#player-play').setAttribute('aria-label', wantPlay ? 'Pause' : 'Play');
     document.body.classList.toggle('is-playing', wantPlay);
   }
+  // Some riwayat have only one recording per Surah: it plays as it is, without verse highlighting.
+  let whole = null;
+  const wholeReciter = () => { const item = QuranData.availableReciters.find(x => x.id === reciterId()); return item?.source === 'mp3quran-surah' ? item : null; };
+  async function playWhole(time) {
+    const url = wholeReciter().server + String(surah).padStart(3, '0') + '.mp3';
+    mode = 'listen'; applyReaderSettings();
+    silence();
+    whole = whole || new Audio();
+    if (whole.dataset.src !== url || whole.ended) { whole.src = url; whole.dataset.src = url; if (time) whole.currentTime = time; }
+    whole.onplaying = () => status('Playing the whole Surah. This recording has no verse highlighting.');
+    whole.ontimeupdate = () => { if (wantPlay && Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(whole.currentTime); } };
+    whole.onended = () => { if (repeatMode === 'off') finishSurah(); else { whole.currentTime = 0; whole.play(); } };
+    whole.onerror = () => { if (!wantPlay) return; wantPlay = false; updatePlayButton(); status('This Surah could not be loaded from this reciter. Check your connection or choose another.'); };
+    wantPlay = true; runSleepTimer(); updatePlayButton(); status('Preparing recitation…');
+    remember(time);
+    try { await whole.play(); } catch (e) { if (e.name !== 'AbortError') whole.onerror(); }
+  }
   function silence() {
+    whole?.pause();
     run++; clearInterval(monitor);
     timeline.forEach(item => { try { item.source.stop(); } catch (e) {} });
     timeline = []; filling = false;
@@ -570,6 +589,7 @@
   async function play(index, time = 0) {
     if (!verses.length) return;
     window.AyahPlayer?.stop();
+    if (wholeReciter()) return playWhole(time);
     mode = 'listen'; applyReaderSettings();
     await prepareNativePlayback();
     silence();
@@ -654,6 +674,12 @@
     } else play(current, pendingSeek);
   }
   function step(by) {
+    // Without verse timing the arrows move between Surahs.
+    if (wholeReciter()) {
+      const next = surah + by, resume = wantPlay;
+      if (next >= 1 && next <= 114) open(next, 1, 'listen').then(() => { if (resume && surah === next) play(0); });
+      return;
+    }
     const next = current + by;
     if (next < 0 || next >= verses.length) return;
     if (wantPlay) play(next);
@@ -772,9 +798,22 @@
     if (!grid) return;
     $('#listen-surah-panel').classList.add('hidden');
     grid.classList.remove('hidden');
+    let filter = $('#listen-riwayah');
+    if (!filter) {
+      filter = Object.assign(document.createElement('select'), { id: 'listen-riwayah' });
+      filter.setAttribute('aria-label', 'Riwayah');
+      filter.onchange = renderListenReciters;
+      grid.before(filter);
+    }
+    filter.hidden = false;
     $('#listen-reciter-search').classList.remove('hidden');
     const q = searchable($('#listen-reciter-search').value);
-    grid.innerHTML = QuranData.availableReciters.filter(item => !q || searchable(item.name).includes(q) || searchable(item.arabicName).includes(q)).map(item =>
+    const riwayahOf = item => /\[([^\]]+)\]/.exec(item.name)?.[1].replace(/ \(.*\)$/, '') || 'Hafs an Asim';
+    const names = [...new Set(QuranData.availableReciters.map(riwayahOf))].sort();
+    const chosen = names.includes(filter.value) ? filter.value : '';
+    filter.innerHTML = '<option value="">All riwayat (' + names.length + ')</option>' + names.map(n => '<option>' + esc(n) + '</option>').join('');
+    filter.value = chosen;
+    grid.innerHTML = QuranData.availableReciters.filter(item => (!chosen || riwayahOf(item) === chosen) && (!q || searchable(item.name).includes(q) || searchable(item.arabicName).includes(q))).map(item =>
       '<button type="button" class="listen-reciter-card" data-listen-reciter="' + esc(item.id) + '">' +
         '<span class="listen-reciter-avatar">♪</span><span class="listen-reciter-copy"><b>' + esc(item.name) + '</b>' +
         (item.arabicName ? '<small dir="rtl">' + esc(item.arabicName) + '</small>' : '') +
@@ -788,6 +827,7 @@
     save({ reciter: item.id });
     $('#listen-reciter-grid').classList.add('hidden');
     $('#listen-reciter-search').classList.add('hidden');
+    if ($('#listen-riwayah')) $('#listen-riwayah').hidden = true;
     $('#listen-surah-panel').classList.remove('hidden');
     $('#listen-selected-name').textContent = item.name;
     const host = $('#listen-surah-list');
