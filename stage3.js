@@ -303,7 +303,7 @@
     const report = message => say('#s3-download-progress', message);
     if (wholeQuran && !window.confirm('Download the whole Quran by ' + reciterTitle(reciter) + '?\n\nThis can use about 0.5–1.5 GB of storage and data. Wi-Fi is best.')) return;
     downloading = true; downloadCancelled = false;
-    $('#s3-download').disabled = $('#s3-download-all').disabled = true;
+    $('#s3-download').disabled = $('#s3-download-all').disabled = $('#s3-download-mushaf').disabled = true;
     let lock = null, finished = 0, list = [];
     try {
       try { await navigator.storage?.persist?.(); } catch (_) {}
@@ -327,10 +327,40 @@
     } finally {
       downloading = false;
       try { await lock?.release(); } catch (_) {}
-      $('#s3-download').disabled = $('#s3-download-all').disabled = false;
+      $('#s3-download').disabled = $('#s3-download-all').disabled = $('#s3-download-mushaf').disabled = false;
       await renderDownloads();
     }
   }
+  // The pages and their text, without any audio, for reading with no internet.
+  async function downloadMushaf() {
+    if (downloading) return;
+    const reciter = $('#s3-reciter').value || profileReciter();
+    const report = message => say('#s3-download-progress', message);
+    const edition = QuranData.textEditionForReciter(reciter);
+    if (!edition) return report('There is no Mushaf to download for this reciter\'s riwayah yet.');
+    if (!window.confirm('Download the Mushaf for reading without internet?\n\n' + (edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.')) return;
+    downloading = true; downloadCancelled = false;
+    const buttons = ['#s3-download', '#s3-download-all', '#s3-download-mushaf'].map(id => $(id));
+    buttons.forEach(button => button.disabled = true);
+    let lock = null;
+    try {
+      try { await navigator.storage?.persist?.(); } catch (_) {}
+      try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+      for (let surah = 1; surah <= 114 && !downloadCancelled; surah++) {
+        report('Verses: Surah ' + surah + ' of 114');
+        await saveText(surah, reciter);
+      }
+      if (!downloadCancelled) await window.QuranMushaf.downloadAll((done, total) => report('Mushaf pages: ' + done + ' of ' + total + ' saved'), () => downloadCancelled, edition);
+      report(downloadCancelled ? 'Stopped. Tap Download Mushaf only again to continue.' : 'The Mushaf is ready to read without internet.');
+    } catch (error) {
+      report('Download paused: ' + error.message + ' Check your connection and free space, then tap again to continue.');
+    } finally {
+      downloading = false;
+      try { await lock?.release(); } catch (_) {}
+      buttons.forEach(button => button.disabled = false);
+    }
+  }
+
   async function renderDownloads() {
     const host = $('#s3-download-list');
     if (!host) return;
@@ -398,7 +428,7 @@
       '<section class="s3-panel hidden" id="s3-reminders-panel"><div class="s3-section-head"><div><span class="eyebrow">BUILD A CONSISTENT HABIT</span><h3>Reminders</h3><p>Choose when Quran Studio should remind you.</p></div></div>' +
       REMINDERS.map(([, key, fallback, title, hint]) => '<label class="s3-setting"><span><b>' + title + '</b><small>' + hint + '</small></span><input type="checkbox" id="s3-' + key + '-enabled" ' + (reminder[key] ? 'checked' : '') + '></label><label class="s3-time">Time<input type="time" id="s3-' + key + '-time" value="' + esc(reminder[key + 'Time'] || fallback) + '"></label>').join('') +
       '<button type="button" class="primary" id="s3-save-reminders">Save reminders</button><p class="s3-status" id="s3-reminder-status" aria-live="polite">On Android, reminders can be delivered when the app is closed.</p></section>' +
-      '<section class="s3-panel hidden" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download whole Quran</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
+      '<section class="s3-panel hidden" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download whole Quran</button><button type="button" class="secondary" id="s3-download-mushaf">Download Mushaf only</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
     $('#s3-method').value = prayer.method;
     $('#s3-asr').value = String(prayer.asr);
     ['#s3-method', '#s3-asr', '#s3-prayer-notify'].forEach(id => $(id).addEventListener('change', changePrayerSettings));
@@ -422,6 +452,7 @@
     if (event.target.closest('#s3-locate')) return locatePrayers();
     if (event.target.closest('#s3-download')) return download(false);
     if (event.target.closest('#s3-download-all')) return download(true);
+    if (event.target.closest('#s3-download-mushaf')) return downloadMushaf();
     if (event.target.closest('#s3-cancel-download')) { downloadCancelled = true; return; }
     const play = event.target.closest('[data-s3-play]');
     if (play) return playOffline(play.dataset.s3Play);
