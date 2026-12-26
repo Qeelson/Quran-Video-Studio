@@ -21,17 +21,16 @@ const cached = [...coreMatch[1].matchAll(/['"]\.\/([^'"]+)['"]/g)].map(match => 
 const missingCache = cached.filter(file => !fs.existsSync(file));
 if (missingCache.length) throw new Error('Missing service-worker cache assets: ' + missingCache.join(', '));
 if (!copied.has('sw.js')) throw new Error('Service worker is missing from the Android build.');
-const scriptOrder = ['local-store.js', 'local-renderer.js', 'azkar-data.js', 'hisnul-muslim-data.js', 'azkar-studio.js', 'dua-data.js', 'dua.js', 'dua-studio.js'];
+const scriptOrder = ['local-store.js', 'local-renderer.js', 'azkar-data.js', 'hisnul-muslim-data.js', 'dua-data.js', 'library.js', 'azkar.js', 'azkar-studio.js'];
 const positions = scriptOrder.map(file => html.indexOf('<script src="./' + file + '"'));
 if (positions.some(position => position < 0) || positions.some((position, index) => index > 0 && position <= positions[index - 1])) {
-  throw new Error('Shared renderer and Dua data must load before Dua Studio.');
+  throw new Error('Shared renderer and the Azkar and Dua data must load before the studio.');
 }
-const duaStudio = fs.readFileSync('dua-studio.js', 'utf8');
 const azkarStudio = fs.readFileSync('azkar-studio.js', 'utf8');
 const renderer = fs.readFileSync('local-renderer.js', 'utf8');
 const store = fs.readFileSync('local-store.js', 'utf8');
 const appJs = fs.readFileSync('app.js', 'utf8');
-for (const [name, source] of [['Dua Studio', duaStudio], ['Azkar Studio', azkarStudio]]) {
+for (const [name, source] of [['Azkar & Dua Studio', azkarStudio]]) {
   if (!source.includes('QuranLocalRenderer.renderSlides') || !source.includes('QuranLocalRenderer.previewSlides')) {
     throw new Error(name + ' is not using the shared preview and export engine.');
   }
@@ -49,33 +48,32 @@ if (!appJs.includes("id='generated-video-library'") && !html.includes('id="gener
   throw new Error('My Projects video library container is missing.');
 }
 if (!appJs.includes("records.filter(x=>x.kind==='export'") ||
-    !duaStudio.includes("kind:'export'") || !azkarStudio.includes("kind:'export'")) {
+    !azkarStudio.includes("kind:'export'")) {
   throw new Error('Quran, Dua and Azkar exports are not all stored in the My Projects library.');
 }
 if (!renderer.includes('const stream=canvas.captureStream(30)') ||
     !renderer.includes('stream.getTracks().forEach') ||
-    duaStudio.includes('new MediaRecorder') || azkarStudio.includes('new MediaRecorder')) {
+    azkarStudio.includes('new MediaRecorder')) {
   throw new Error('Shared recording stream scope or creator engine integration is invalid.');
 }
 if (!appJs.includes("quran-studio-timings-v2-'+surahSelect.value+'-'+(reciterSelect.value||'unselected')") ||
     !appJs.includes('loadVerseTimingOverrides()') || !renderer.includes('visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration')) {
   throw new Error('Reciter-specific, audio-duration-based subtitle timing is incomplete.');
 }
-if (!duaStudio.includes("kind:'creator-audio'") || !azkarStudio.includes("kind:'creator-audio'") ||
-    !duaStudio.includes('function splitWords') || !azkarStudio.includes('function splitWords') ||
-    !duaStudio.includes('getAudioDuration') || !azkarStudio.includes('getAudioDuration') ||
+if (!azkarStudio.includes("kind:'creator-audio'") ||
+    !azkarStudio.includes('function splitWords') ||
+    !azkarStudio.includes('getAudioDuration') ||
     !azkarStudio.includes('repeatCounter') || !renderer.includes('slide.audioFile')) {
   throw new Error('Per-item audio, text splitting, duration estimation or repeat handling is incomplete.');
 }
 if (html.includes('id="dua-video-audio"') || html.includes('id="azkar-video-audio"')) {
   throw new Error('Legacy single-track audio inputs remain in the Dua or Azkar creator.');
 }
-if (!html.includes('dua-video-saved-backgrounds') || !html.includes('azkar-video-saved-backgrounds')) {
+if (!html.includes('azkar-video-saved-backgrounds')) {
   throw new Error('Saved background selectors are missing from a creator.');
 }
 if (!azkarStudio.includes('repeatCounts') || !azkarStudio.includes('repeatInput') ||
     !renderer.includes('textCanvas') || !renderer.includes('bg.currentTime=0') ||
-    !duaStudio.includes("textCanvas:$('dua-video-preview-overlay')") ||
     !azkarStudio.includes("textCanvas:$('azkar-video-preview-overlay')")) {
   throw new Error('Creator preview is not using the same text renderer and background sequence as export.');
 }

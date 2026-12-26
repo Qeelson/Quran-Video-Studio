@@ -1,4 +1,4 @@
-/* Dua and Azkar defaults, and saved backgrounds, on the Video settings screen. */
+/* Azkar and Dua video defaults, and saved backgrounds, on the Video settings screen. */
 (() => {
   const view = document.getElementById('settings-view');
   if (!view) return;
@@ -8,7 +8,7 @@
   const fields = [['aspect', 'Video format'], ['style', 'Text style'], ['seconds', 'Seconds per item (without audio)'], ['arabic-size', 'Arabic text size'], ['show-translation', 'Show English translation'], ['show-title', 'Show title']];
   const links = [];
   // Each setting mirrors the control in its creator, which already saves it.
-  for (const [creator, title] of [['dua', 'Dua video'], ['azkar', 'Azkar video']]) {
+  for (const [creator, title] of [['azkar', 'Azkar & Dua video']]) {
     const grid = make('div', { className: 'preferences-grid' });
     for (const [name, text] of fields) {
       const source = document.getElementById(creator + '-video-' + name);
@@ -45,7 +45,7 @@
     finally { count(); }
   });
   document.addEventListener('viewchange', event => { if (event.detail === 'settings') { links.forEach(update => update()); count(); } });
-  for (const creator of ['dua', 'azkar']) {
+  for (const creator of ['azkar']) {
     const back = document.querySelector('#' + creator + 'studio-view [data-go="studio"]');
     if (back) back.after(make('button', { type: 'button', className: 'secondary', textContent: '⚙ Video settings', onclick: () => show('settings') }));
   }
