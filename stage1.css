@@ -10,8 +10,10 @@
 
 /* Home top card: where to continue, with the reading streak on it. */
 #home-top{position:relative}
-#home-top #home-continue>:first-child{min-height:88px;padding:16px 96px 16px 18px;border-radius:20px}
-#home-top .empty-continue .secondary{margin-top:10px;padding:8px 14px;min-height:36px}
+#home-top #home-continue>:first-child{min-height:88px;padding:16px 14px;border-radius:20px}
+#home-top .empty-continue>b{display:block;min-height:40px;padding-right:82px}
+#home-top .empty-continue .secondary{margin-top:10px;padding:8px 12px;min-height:36px;margin-right:8px}
+#home-top .empty-continue .home-listen{background:transparent;color:#fff;border:1px solid #cbeff2;margin-right:0}
 #home-top .s1-streak{position:absolute;top:13px;right:14px;min-width:62px;min-height:62px;border-color:#cbeff2;color:#fff;pointer-events:none}
 #home-top .s1-streak b{font-size:20px;line-height:1.1}
 #home-top .s1-streak span{font-size:8px}
