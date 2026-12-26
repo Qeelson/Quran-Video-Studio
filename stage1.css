@@ -11,7 +11,6 @@
 /* Home top card: where to continue, with the reading streak on it. */
 #home-top{position:relative}
 #home-top #home-continue>:first-child{min-height:88px;padding:16px 96px 16px 18px;border-radius:20px}
-#home-top .empty-continue p,#home-top #home-continue>.continue-card:first-child i{display:none}
 #home-top .empty-continue .secondary{margin-top:10px;padding:8px 14px;min-height:36px}
 #home-top .s1-streak{position:absolute;top:13px;right:14px;min-width:62px;min-height:62px;border-color:#cbeff2;color:#fff;pointer-events:none}
 #home-top .s1-streak b{font-size:20px;line-height:1.1}
