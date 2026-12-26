@@ -38,3 +38,25 @@ a.primary,.riwayah-mushaf-fallback a.primary{color:var(--on-primary)!important}
 .khalaf-pages img{display:block;width:100%;max-width:640px;min-height:300px;margin:0 auto;background:#fff;border-radius:8px;touch-action:pan-y}
 .khalaf-nav{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:8px}
 .khalaf-nav input{width:76px;padding:10px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--text);font:inherit}
+
+/* The page fills the screen. */
+.qm-page.qm-fill{display:flex;flex-direction:column;box-sizing:border-box}
+.qm-fill .qm-frame{flex:1;min-height:0;display:flex;flex-direction:column}
+.qm-fill .qm-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly}
+.qm-fill .qm-opening{justify-content:center;min-height:0}
+.qm-fill .qm-line{line-height:var(--qm-leading,1.9)}
+.qm-fill .qm-surah,.qm-fill .qm-basmala{flex:none}
+#reader-view[data-reading-layout="mushaf"] #verses{margin-top:4px;margin-bottom:0}
+#reader-view .mushaf-swipe-hint{display:none}
+
+/* The player stays at the bottom of the screen. */
+#reader-view .player{position:fixed;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));max-width:700px;margin:0 auto;padding:7px 12px;gap:5px;border-radius:18px}
+#reader-view .player-info select{min-height:34px;padding-block:4px}
+#reader-view .player-buttons button{width:38px;height:38px}
+#reader-view .player small:empty{display:none}
+#reader-view[data-mode=listen]{padding-bottom:var(--player-space,120px)}
+#reader-view[data-mode=listen]:has(.qm-fill){padding-bottom:0}
+@media(min-width:851px){#reader-view .player{bottom:92px}}
+
+/* Keep the top controls below the phone's notification bar. */
+body[data-view=reader] .reader-bar{padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:6px}

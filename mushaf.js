@@ -86,7 +86,38 @@ window.QuranMushaf = (() => {
     if (!widest) return;
     const size = Math.floor(40 * body.clientWidth / widest * 100 * (body.classList.contains('qm-opening') ? .92 : .975)) / 100;
     body.style.setProperty('--qm-size', size + 'px');
+    fitHeight(host, body, size);
   }
+  // Make the page fill the screen between the reader bar and the player or bottom bar.
+  function fitHeight(host, body, size) {
+    const view = host.closest('#reader-view'), page = host.querySelector('.qm-page');
+    if (!view || !page) return;
+    const shown = el => el && el.offsetParent !== null || el && getComputedStyle(el).position === 'fixed' && getComputedStyle(el).display !== 'none';
+    const top = view.querySelector('.reader-bar')?.offsetHeight || 0;
+    const tops = [view.querySelector('.player'), document.getElementById('toolbar')]
+      .filter(shown).map(el => el.getBoundingClientRect().top);
+    const height = Math.floor(Math.min(window.innerHeight, ...tops) - top - 6);
+    page.classList.remove('qm-fill');
+    body.style.removeProperty('--qm-leading');
+    if (height < 360) { page.style.removeProperty('height'); return; }
+    page.classList.add('qm-fill');
+    page.style.height = height + 'px';
+    const over = () => body.scrollHeight > body.clientHeight + 1;
+    // Tighten the line spacing first, then the lettering, until the whole page fits.
+    for (let leading = 1.8; over() && leading >= 1.6; leading -= .1) body.style.setProperty('--qm-leading', leading.toFixed(1));
+    for (let next = size - .5; over() && next >= size * .6; next -= .5) body.style.setProperty('--qm-size', next + 'px');
+    // A very small screen: let the page grow rather than cut any line.
+    if (over()) { page.classList.remove('qm-fill'); page.style.removeProperty('height'); }
+  }
+  // Fit again when the screen or the reader's controls change.
+  const refit = () => requestAnimationFrame(() => {
+    const host = document.getElementById('verses');
+    if (host?.querySelector('.qm-page') && host.offsetParent !== null) fit(host);
+  });
+  window.addEventListener('resize', refit);
+  document.addEventListener('viewchange', refit);
+  const reader = document.getElementById('reader-view');
+  if (reader && window.MutationObserver) new MutationObserver(refit).observe(reader, { attributes: true, attributeFilter: ['class', 'data-mode', 'data-reading-layout'] });
   // Every page font, for reading the whole Mushaf without internet (about 95 MB).
   async function downloadAll(progress, stopped, name = 'hafs') {
     use(name);
