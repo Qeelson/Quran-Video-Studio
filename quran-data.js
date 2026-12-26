@@ -27,6 +27,10 @@
     return {id:'surah:'+id,baseName:name,name:name+' ['+label+']'+(total<114?' · '+total+' Surahs':''),arabicName:'',source:'mp3quran-surah',
       server:'https://'+server,total,riwayahCodes,textEdition,mushafUrl:riwayahCodes.includes('khalaf_an_hamzah')?KHALAF_MUSHAF_URL:null,coverageSurahs:null};
   }));
+  // Mishary Alafasy's Khalaf recordings (18 Surahs), from archive.org.
+  bundledReciters.push({id:'surah:alafasy-khalaf',baseName:'Mishary Alafasy',name:'Mishary Alafasy [Khalaf an Hamzah] · 18 Surahs',arabicName:'مشاري العفاسي',
+    source:'mp3quran-surah',server:'https://archive.org/download/rabieaa32475347347347347/',total:18,surahList:[19,20,36,37,51,52,53,77,79,85,86,89,91,92,93,95,100,103],
+    riwayahCodes:['khalaf_an_hamzah'],textEdition:null,mushafUrl:KHALAF_MUSHAF_URL,coverageSurahs:null});
   // Partial recitations: ask MP3Quran which Surahs they hold.
   let coverage=null;
   async function surahCoverage(){
@@ -158,6 +162,7 @@
     if(!edition)throw new Error('Unknown reciter.');
     if(edition.source==='mp3quran-surah'){
       if(edition.total>=114)return list;
+      if(edition.surahList)return list.filter(s=>edition.surahList.includes(Number(s.number)));
       const held=(await surahCoverage()).get(edition.server);
       return held?list.filter(s=>held.includes(Number(s.number))):list;
     }

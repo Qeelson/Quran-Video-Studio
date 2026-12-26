@@ -576,11 +576,17 @@
     status(ctx.currentTime > last.over ? 'Loading the next verses…' : '');
     fill();
   }
+  async function neighbour(by) {
+    const held = (await QuranData.surahsForReciter(reciterId())).map(s => Number(s.number));
+    return by > 0 ? held.find(n => n > surah) : held.reverse().find(n => n < surah);
+  }
   async function finishSurah() {
     silence();
     if (sleepTimer?.type === 'ayah' && sleepTimer.count >= sleepTimer.targetAyahs) { clearSleepTimer(); stop(); status('Ayah count reached. Recitation stopped.'); return; }
     if (surah >= 114 || profile().autoNext === false) { wantPlay = false; updatePlayButton(); stopNativePlayback(); return; }
-    const next = surah + 1;
+    // A partial recording goes on to the next Surah it actually holds.
+    const next = wholeReciter() ? await neighbour(1) : surah + 1;
+    if (!next) { wantPlay = false; updatePlayButton(); stopNativePlayback(); return; }
     await open(next, 1, 'listen', document.body.dataset.view !== 'reader');
     if (surah === next) play(0);
     else { wantPlay = false; updatePlayButton(); stopNativePlayback(); }
@@ -676,8 +682,8 @@
   function step(by) {
     // Without verse timing the arrows move between Surahs.
     if (wholeReciter()) {
-      const next = surah + by, resume = wantPlay;
-      if (next >= 1 && next <= 114) open(next, 1, 'listen').then(() => { if (resume && surah === next) play(0); });
+      const resume = wantPlay;
+      neighbour(by).then(next => next && open(next, 1, 'listen').then(() => { if (resume && surah === next) play(0); }));
       return;
     }
     const next = current + by;
