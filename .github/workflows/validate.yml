@@ -20,6 +20,7 @@ jobs:
         run: |
           node --check app.js
           node --check media-picker.js
+          node --check ayah-player.js
           node --check recorded-audio.js
           node --check studio-settings.js
           node --check quran-data.js
@@ -28,6 +29,7 @@ jobs:
           node --check stage2.js
           node --check stage3.js
           node --check stage4.js
+          node --check backup.js
           node --check toolbar.js
           node --check mode.js
           node --check local-renderer.js

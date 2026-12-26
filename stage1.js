@@ -107,7 +107,7 @@
   }
   function setupDailyActions(){
     $('#s1-daily-read')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah)});
-    $('#s1-daily-listen')?.addEventListener('click',()=>{if(dailyVerse)openReader(dailyVerse.surah,dailyVerse.ayah,true)});
+    $('#s1-daily-listen')?.addEventListener('click',event=>{if(!dailyVerse)return;const button=event.currentTarget;if(AyahPlayer.playing){AyahPlayer.stop();return}button.textContent='■ Stop';AyahPlayer.play([{surah:dailyVerse.surah,ayah:dailyVerse.ayah}],{textEdition:dailyVerse.textEdition,onStatus:message=>{button.title=message;if(/^(Could not|This|Choose|Unknown)/.test(message))$('#s1-daily-reference').textContent=message},onStop:()=>{button.textContent='▶ Listen'}})});
     $('#s1-daily-bookmark')?.addEventListener('click',()=>{if(!dailyVerse)return;const p=profile(),marks=p.bookmarks||[],exists=marks.some(m=>m.surah===dailyVerse.surah&&m.ayah===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition);const next=exists?marks.filter(m=>!(m.surah===dailyVerse.surah&&m.ayah===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition)):[{surah:dailyVerse.surah,ayah:dailyVerse.ayah,textEdition:dailyVerse.textEdition,reciterId:dailyVerse.reciterId},...marks];saveProfile({bookmarks:next});$('#s1-daily-bookmark').textContent=exists?'☆ Save ayah':'★ Saved';});
   }
   function addTasbih(){

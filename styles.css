@@ -403,7 +403,7 @@ body:not([data-view=quranvideo]) #export-top{display:none}
 .listen-reciter-card:hover{border-color:var(--gold);background:var(--card)}.listen-reciter-avatar{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--card);color:var(--muted);font-size:22px}
 .listen-reciter-copy{display:grid;gap:4px;min-width:0}.listen-reciter-copy b{font-size:13px;line-height:1.4}.listen-reciter-copy small{font-family:Amiri,serif;font-size:15px;color:var(--muted)}.listen-reciter-arrow{margin-left:auto;color:var(--muted);font-size:23px}
 .listen-list-heading{display:flex;align-items:center;gap:14px;margin:20px 0 14px}.listen-list-heading h3{margin:3px 0;color:var(--muted)}.listen-list-heading p{margin:0;color:var(--muted);font-size:12px}
-#listen-surah-search{width:100%;padding:12px 14px;margin:4px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
+#listen-reciter-search,#listen-surah-search{width:100%;padding:12px 14px;margin:4px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit}
 @media(max-width:850px){.listen-reciter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.listen-reciter-grid{grid-template-columns:1fr}.listen-reciter-card{padding:12px}.listen-list-heading{align-items:flex-start;flex-direction:column}}
 
 

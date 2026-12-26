@@ -60,6 +60,7 @@
       </section>
       <section id="listen-view" class="hidden">
         <div class="listen-intro"><span class="eyebrow">QURAN AUDIO LIBRARY</span><h2>Choose a reciter</h2><p>Select a reciter first. You will then see the Surahs available in that recitation.</p></div>
+        <input id="listen-reciter-search" type="search" placeholder="Search reciters…" aria-label="Search reciters">
         <div id="listen-reciter-grid" class="listen-reciter-grid"><p class="reader-note">Loading reciters…</p></div>
         <div id="listen-surah-panel" class="hidden">
           <div class="listen-list-heading"><button type="button" class="secondary" id="listen-back-reciters">← All reciters</button><div><span class="eyebrow">SELECTED RECITER</span><h3 id="listen-selected-name"></h3><p id="listen-availability-note"></p></div></div>
@@ -86,7 +87,7 @@
     <div class="dua-hero"><div><span class="eyebrow">SUPPLICATIONS</span><h2>الدُّعَاء</h2><p>Find a dua for the moments that matter.</p></div><div class="dua-hero-mark" aria-hidden="true"><svg><use href="#i-dua"/></svg></div></div>
     <div class="dua-toolbar"><input id="dua-search" type="search" placeholder="Search Arabic, transliteration or meaning…" aria-label="Search duas"><button type="button" class="secondary" id="dua-favourites">♡ Favourites</button><button type="button" class="secondary" id="dua-recent">Recently viewed</button></div>
     <div class="dua-featured" id="dua-featured"></div>
-    <div class="dua-section-heading"><div><span class="eyebrow">EXPLORE</span><h3>Browse by category</h3></div></div>
+    <div class="dua-section-heading" id="dua-browse-heading"><div><span class="eyebrow">EXPLORE</span><h3>Browse by category</h3></div></div>
     <div id="dua-categories" class="dua-categories"></div>
     <div class="dua-list-heading hidden" id="dua-results-heading"><button type="button" class="secondary" id="dua-back-categories">← Categories</button><div><h3 id="dua-results-title">Duas</h3><p id="dua-results-subtitle"></p></div></div>
     <div id="dua-results" class="dua-results"></div><p id="dua-status" class="hint" role="status" aria-live="polite">Dua favourites and recently viewed items are saved on this device.</p>
@@ -115,7 +116,7 @@
 <div class="intro"><div><span class="eyebrow">STUDIO · DUA VIDEO</span><h2>Create a Dua video.</h2><p>Choose sourced supplications, add your own background and create a shareable video.</p></div><button type="button" class="secondary" data-go="studio">← Studio</button></div>
 <div class="dua-video-grid">
 <section class="panel"><div class="panel-heading"><div><span class="eyebrow">01 · CONTENT</span><h3>Choose your duas</h3></div></div>
-<div class="field-group"><label for="dua-video-category">COLLECTION</label><select id="dua-video-category"><option value="all">All duas</option></select></div>
+<div class="field-group"><input id="dua-video-search" type="search" placeholder="Search: forgiveness, parents, ease…" aria-label="Search duas"><button type="button" class="secondary" id="dua-video-back" hidden>← All occasions</button><h4 id="dua-video-occasion-title" hidden></h4><div id="dua-video-occasions" class="occasion-list"></div><select id="dua-video-category" hidden><option value="all">All duas</option></select></div>
 <div class="dua-video-selection-summary" id="dua-video-selection-summary" aria-live="polite">0 duas selected</div>
 <div class="azkar-video-selection-actions"><button type="button" class="secondary" id="dua-video-select-all">Select all shown</button><button type="button" class="secondary" id="dua-video-clear">Clear selection</button></div>
 <div id="dua-video-entries" class="dua-video-entries"></div>
@@ -126,7 +127,7 @@
 <section class="panel"><div class="panel-heading"><div><span class="eyebrow">02 · VIDEO SETUP</span><h3>Build your scene</h3></div></div>
 <div class="field-group"><label for="dua-video-aspect">VIDEO FORMAT</label><select id="dua-video-aspect"><option value="landscape">Landscape · 16:9</option><option value="portrait">Portrait · 9:16</option></select></div>
 <div class="field-group"><label for="dua-video-background">BACKGROUND TYPE</label><select id="dua-video-background"><option value="image">Images · Slideshow</option><option value="video">Video · Moving footage</option></select></div>
-<div class="field-group"><label for="dua-video-media">BACKGROUND MEDIA</label><input id="dua-video-media" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="hint" id="dua-video-media-label">Choose one or more images.</p><div class="saved-background-picker" id="dua-video-saved-backgrounds"></div><button type="button" class="secondary" id="dua-video-use-saved">Use selected saved backgrounds</button></div>
+<div class="field-group"><label for="dua-video-media">BACKGROUND MEDIA</label><input id="dua-video-media" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="hint" id="dua-video-media-label">Choose one or more images.</p><div class="saved-background-picker" id="dua-video-saved-backgrounds"></div></div>
 <div class="field-group"><label for="dua-video-seconds">SECONDS PER DUA</label><input id="dua-video-seconds" type="number" min="3" max="30" value="7"></div>
 <div class="field-group"><label for="dua-video-style">TEXT STYLE</label><select id="dua-video-style"><option value="classic">Classic</option><option value="minimal">Minimal</option><option value="cinematic">Cinematic</option></select></div>
 <div class="field-group"><label for="dua-video-arabic-size">ARABIC TEXT SIZE</label><input id="dua-video-arabic-size" type="range" min="24" max="72" value="42"></div>
@@ -137,7 +138,7 @@
 <div class="azkar-video-grid">
 <section class="panel"><div class="panel-heading"><div><span class="eyebrow">01 · CONTENT</span><h3>Choose your Azkar</h3></div></div>
 <div class="field-group"><label for="azkar-video-category">COLLECTION</label><select id="azkar-video-category"><option value="all">All remembrances</option></select></div>
-<div class="field-group" id="azkar-video-chapter-group" hidden><label for="azkar-video-chapter">HISNUL MUSLIM CHAPTER</label><select id="azkar-video-chapter"><option value="all">All chapters</option></select><p class="hint">Choose a chapter to make a focused video, or keep all chapters selected.</p></div>
+<div class="field-group" id="azkar-video-chapter-group" hidden><input id="azkar-video-occasion-search" type="search" placeholder="Search: waking up, morning, travel…" aria-label="Search occasions"><button type="button" class="secondary" id="azkar-video-occasion-back" hidden>← All occasions</button><h4 id="azkar-video-occasion-title" hidden></h4><div id="azkar-video-occasions" class="occasion-list"></div><select id="azkar-video-chapter" hidden><option value="all">All chapters</option></select></div>
 <div class="azkar-video-selection-summary" id="azkar-video-selection-summary" aria-live="polite">0 remembrances selected</div>
 <div class="azkar-video-selection-actions"><button type="button" class="secondary" id="azkar-video-select-all">Select all shown</button><button type="button" class="secondary" id="azkar-video-clear">Clear selection</button></div>
 <div id="azkar-video-entries" class="azkar-video-entries"></div>
@@ -148,7 +149,7 @@
 <section class="panel"><div class="panel-heading"><div><span class="eyebrow">02 · VIDEO SETUP</span><h3>Build your scene</h3></div></div>
 <div class="field-group"><label for="azkar-video-aspect">VIDEO FORMAT</label><select id="azkar-video-aspect"><option value="landscape">Landscape · 16:9</option><option value="portrait">Portrait · 9:16</option></select></div>
 <div class="field-group"><label for="azkar-video-background">BACKGROUND TYPE</label><select id="azkar-video-background"><option value="image">Images · Slideshow</option><option value="video">Video · Moving footage</option></select></div>
-<div class="field-group"><label for="azkar-video-media">BACKGROUND MEDIA</label><input id="azkar-video-media" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="hint" id="azkar-video-media-label">Choose one or more images.</p><div class="saved-background-picker" id="azkar-video-saved-backgrounds"></div><button type="button" class="secondary" id="azkar-video-use-saved">Use selected saved backgrounds</button></div>
+<div class="field-group"><label for="azkar-video-media">BACKGROUND MEDIA</label><input id="azkar-video-media" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="hint" id="azkar-video-media-label">Choose one or more images.</p><div class="saved-background-picker" id="azkar-video-saved-backgrounds"></div></div>
 <div class="field-group"><label for="azkar-video-seconds">SECONDS PER REMEMBRANCE</label><input id="azkar-video-seconds" type="number" min="3" max="30" value="6"></div>
 <div class="field-group"><label for="azkar-video-style">TEXT STYLE</label><select id="azkar-video-style"><option value="classic">Classic</option><option value="minimal">Minimal</option><option value="cinematic">Cinematic</option></select></div>
 <div class="field-group"><label for="azkar-video-arabic-size">ARABIC TEXT SIZE</label><input id="azkar-video-arabic-size" type="range" min="24" max="64" value="38"></div>
@@ -233,6 +234,7 @@
   <script src="./mushaf.js"></script>
 <script src="./reader.js"></script>
   <script src="./stage1.js"></script>
+  <script src="./ayah-player.js"></script>
   <script src="./stage2.js"></script>
   <script src="./stage3.js"></script>
   <script src="./stage4.js"></script>
@@ -246,6 +248,7 @@
   <script src="./dua-studio.js"></script>
   <script src="./studio-settings.js"></script>
   <script src="./toolbar.js"></script>
+  <script src="./backup.js"></script>
 <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error));</script>
 </body>
 </html>
