@@ -207,7 +207,7 @@
   }
   // Every Surah except At-Tawbah (9) opens with the Bismillah. In Al-Fatihah it is
   // verse 1; elsewhere it is shown and recited on its own before verse 1.
-  const BISMILLAH={arabic:'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ',english:'In the name of Allah, the Entirely Merciful, the Especially Merciful.'};
+  const BISMILLAH={arabic:'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',english:'In the name of Allah, the Entirely Merciful, the Especially Merciful.'};
   const hasBismillah=surahNumber=>Number(surahNumber)!==1&&Number(surahNumber)!==9;
   const skeleton=word=>word.normalize('NFD').replace(/[\p{M}\u0640\uFEFF]/gu,'').replace(/ٱ/g,'ا').replace(/[یى]/g,'ي');
   // The source text puts the Bismillah in front of verse 1; take it off, leaving every letter of the verse as it is.

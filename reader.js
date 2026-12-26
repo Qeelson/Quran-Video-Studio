@@ -84,7 +84,7 @@
           const fallback = $('#riwayah-mushaf-fallback');
           if (fallback) {
             fallback.classList.remove('hidden');
-            fallback.innerHTML = '<div class="riwayah-mushaf-fallback"><b>Printed Mushaf view required</b><p>This riwayah has no verified digital text in our collection. Hafs text is not substituted. The player can still play the recitation.</p>' +
+            fallback.innerHTML = '<div class="riwayah-mushaf-fallback"><b>No digital text for this riwayah yet</b><p>Hafs text is not shown in its place. You can still listen, and follow along in a printed Mushaf.</p>' +
               (e.mushafUrl ? '<a class="primary" href="' + esc(e.mushafUrl) + '" target="_blank" rel="noopener">Open scanned Khalaf ʿan Hamzah Mushaf (PDF)</a><a class="secondary" href="./khalaf-ayah-extractor.html">Extract ayahs as transparent PNGs</a><p class="hint">Wikimedia Commons scan · 604 pages. The extractor lets you crop each ayah separately and remove the paper background. Crops must be checked against the Mushaf; they are not automatically verified or synchronised to audio.</p>' : '<p class="hint">Please use a printed Mushaf that matches this riwayah.</p>') +
               '<button class="secondary" id="retry-surah">Retry</button></div>';
             $('#retry-surah')?.addEventListener('click', () => open(number, ayah));
@@ -199,8 +199,8 @@
       $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
       $('#surah-jump').value = surah;
       $('#verses').innerHTML = verses.map((v, i) => {
-        if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play the opening basmalah">▶</button>') + '</div><p class="reader-note">' + (v.audioOnly === false ? 'The opening basmalah is included in the first ayah audio segment.' : 'Opening basmalah audio segment.') + ' Follow the printed Mushaf above.</p></article>';
-        return '<article class="verse" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span><button type="button" data-act="play" aria-label="Play verse ' + v.numberInSurah + '">▶</button></div><p class="reader-note">Verse ' + v.numberInSurah + ' · follow the printed Mushaf above for the Arabic text and reading signs.</p></article>';
+        if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play the opening basmalah">▶</button>') + '</div><p class="reader-note">' + (v.audioOnly === false ? 'The opening basmalah is included in the first ayah audio segment.' : 'Opening basmalah audio segment.') + ' </p></article>';
+        return '<article class="verse audio-only" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span><button type="button" data-act="play" aria-label="Play verse ' + v.numberInSurah + '">▶</button></div></article>';
       }).join('') + (surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '');
       $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1, mode));
       return;

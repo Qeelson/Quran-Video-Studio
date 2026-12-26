@@ -24,3 +24,12 @@ body[data-page=night] #reader-view[data-mode="listen"] .qm-page .active{backgrou
 #reader-view .riwayah-text-note,#reader-view .listen-only:has(#toggle-verses),#reader-view .repeat-state,#reader-view .sleep-timer-state{display:none!important}
 #sleep-timer-open[aria-pressed=true]{border-color:var(--gold);background:var(--inset);box-shadow:0 0 0 2px var(--gold)}
 #reader-view[data-reading-layout="mushaf"] #verses{padding:0;margin-left:-6px;margin-right:-6px}
+
+/* Quran text always uses the King Fahd Complex font made for it: other fonts lack some of its marks and draw boxes. */
+.verse-arabic,#verses .verse-arabic,#reader-view #verses .verse-arabic,.arabic-preview,.s1-daily-ar,.s2-arabic,.timing-arabic{font-family:var(--quran-riwayah-font,"Quran hafs"),"Amiri",serif!important}
+#reader-view #verses .mushaf-text .verse-arabic{font-family:var(--quran-riwayah-font,"Quran hafs"),"Amiri",serif!important}
+/* A link styled as a button keeps readable text. */
+a.primary,.riwayah-mushaf-fallback a.primary{color:var(--on-primary)!important}
+/* Verses without digital text: small buttons in rows instead of a long list. */
+#reader-view #verses article.verse.audio-only{display:inline-block;width:auto;margin:4px;padding:4px 8px}
+#reader-view #verses article.verse.audio-only .verse-tools{margin:0}
