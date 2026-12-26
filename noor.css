@@ -124,3 +124,5 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--prim
 /* All Phone Features tabs fit on a narrow screen. */
 @media(max-width:480px){.s3-tabs{display:flex}.s3-tabs button{flex:1 1 auto;min-width:0;padding-left:4px;padding-right:4px;font-size:12px}}
 #s3-cancel-download:disabled{display:none}
+
+.azkar-group{grid-column:1/-1;margin:10px 0 0;font-size:15px}
