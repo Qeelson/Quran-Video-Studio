@@ -543,6 +543,60 @@
     remember(time);
     try { await whole.play(); } catch (e) { if (e.name !== 'AbortError') whole.onerror(); }
   }
+  // Plain streaming, for audio the gapless player cannot use: whole-Surah files with verse
+  // timing (too long to decode on a phone) and servers that only allow direct playback.
+  let plainKey = '';
+  async function playPlain(index, time = 0) {
+    silence();
+    const mine = run, track = tracks.find(t => t.numberInSurah === verses[index]?.numberInSurah);
+    if (!track) { wantPlay = false; updatePlayButton(); status('This reciter has no audio for this verse.'); return; }
+    whole = whole || new Audio();
+    const timed = Number.isFinite(track.segmentStartMs);
+    const urls = [track.audioUrl, ...(track.audioSecondary || [])];
+    const failed = () => { if (mine !== run) return; wantPlay = false; updatePlayButton(); status('This reciter’s audio could not be loaded. Check your connection or choose another reciter.'); };
+    const load = async n => {
+      let url = urls[n];
+      if (url.startsWith('offline:')) url = URL.createObjectURL(await (await QuranOffline.response(url)).blob());
+      if (mine !== run) return;
+      if (whole.dataset.src !== urls[n] || whole.ended || whole.error) { whole.src = url; whole.dataset.src = urls[n]; }
+      const start = timed ? track.segmentStartMs / 1000 : 0;
+      const resume = time > start && (!timed || time < track.segmentEndMs / 1000) ? time : start;
+      if (timed || resume) whole.currentTime = resume;
+      try { await whole.play(); }
+      catch (e) {
+        if (mine !== run || e.name === 'AbortError') return;
+        if (e.name === 'NotAllowedError') { wantPlay = false; updatePlayButton(); status('Tap play to continue.'); return; }
+        if (urls[n + 1]) return load(n + 1);
+        failed();
+      }
+    };
+    const heard = i => document.dispatchEvent(new CustomEvent('quran:ayah-played', { detail: { surah, ayah: Number(verses[i]?.numberInSurah) || 0 } }));
+    const ended = () => {
+      if (mine !== run) return;
+      if (repeatMode === 'ayah') { whole.currentTime = timed ? track.segmentStartMs / 1000 : 0; whole.play(); return; }
+      if (!timed && index + 1 < verses.length) return playPlain(index + 1);
+      if (repeatMode === 'surah') return playPlain(0);
+      finishSurah();
+    };
+    whole.onplaying = () => status('');
+    whole.onerror = failed;
+    whole.onended = ended;
+    whole.ontimeupdate = () => {
+      if (mine !== run || !wantPlay) return;
+      if (timed) {
+        const now = whole.currentTime * 1000;
+        const playing = tracks.find(t => t.numberInSurah === verses[current]?.numberInSurah);
+        if (repeatMode === 'ayah' && playing && now >= playing.segmentEndMs) { whole.currentTime = playing.segmentStartMs / 1000; return; }
+        const found = tracks.find(t => now >= t.segmentStartMs && now < t.segmentEndMs);
+        const i = found ? verses.findIndex(v => v.numberInSurah === found.numberInSurah) : -1;
+        if (i >= 0 && i !== current) { select(i, true); setMediaSession(); heard(i); }
+      }
+      if (Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(whole.currentTime); }
+    };
+    mode = 'listen'; wantPlay = true; runSleepTimer(); select(index, true); updatePlayButton(); status('Preparing recitation…');
+    remember(time); setMediaSession(); heard(index);
+    await load(0).catch(failed);
+  }
   function silence() {
     whole?.pause();
     run++; clearInterval(monitor);
@@ -556,7 +610,7 @@
     wantPlay = false;
     // Still loading: drop it. Already playing: freeze the clock, keeping everything loaded.
     if (item) { ctx.suspend(); if (mode === 'listen') remember(positionIn(item)); }
-    else silence();
+    else { if (whole && !whole.paused) { pendingSeek = whole.currentTime; if (mode === 'listen') remember(pendingSeek); } silence(); }
     status(''); pauseSleepTimer(); updatePlayButton(); updateNativePlayback(false);
   }
   function playingItem() {
@@ -658,6 +712,7 @@
         }
         tracks = result.bismillah ? [result.bismillah, ...result.ayahs] : result.ayahs; tracksKey = key; buffers.clear();
       }
+      if (plainKey === reciterId() || tracks.some(t => Number.isFinite(t.segmentStartMs))) return playPlain(current, time);
       const batch = [];
       for (let i = current; batch.length < FIRST_BATCH && i < verses.length; i++) { batch.push(i); if (repeatMode === 'ayah') break; }
       let done = 0, cursor = 0;
@@ -677,6 +732,8 @@
       nextIndex = following(batch[batch.length - 1]);
     } catch (e) {
       if (mine !== run) return;
+      // The audio is known but could not be processed: stream it directly instead.
+      if (tracksKey === key) { plainKey = reciterId(); return playPlain(current, time); }
       silence(); wantPlay = false; updatePlayButton();
       status(e.message || 'Could not load the recitation. Check your internet connection.');
       return;
