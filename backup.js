@@ -9,7 +9,7 @@
     'quranStudioAzkarPreferences','quranStudioAzkarProgress','quranStudioAzkarFavourites','quranStudioAzkarLast',
     'quranStudioDuaFavourites','quranStudioDuaRecent','quranStudioDuaArabicSize',
     'quran-studio-azkar-studio-settings','quran-studio-dua-studio-settings'];
-  const allowed=key=>KEYS.includes(key)||key.startsWith('quran-studio-timings-v2-');
+  const allowed=key=>KEYS.includes(key)||key.startsWith('quran-studio-timings-v2-')||key.startsWith('quran-studio-lines-v1-');
 
   view.insertAdjacentHTML('beforeend',`<h3 class="section-title">Backup and restore</h3>
     <div class="panel">
