@@ -9,15 +9,18 @@
   const bar = document.createElement('nav');
   bar.id = 'toolbar'; bar.setAttribute('aria-label', 'Screen actions');
   const panel = document.createElement('div');
-  panel.id = 'colour-panel'; panel.hidden = true; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'Page colour');
-  panel.innerHTML = COLOURS.map(([id, name, fill]) => '<button type="button" data-colour="' + id + '"><i style="background:' + fill + '"></i>' + name + '</button>').join('');
+  panel.id = 'colour-panel'; panel.hidden = true; panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', 'Display');
+  panel.innerHTML = '<div class="display-row" data-for="layout"><button type="button" data-press="[data-reading-layout=mushaf]">Mushaf</button><button type="button" data-press="[data-reading-layout=translation]">Translation</button></div>' +
+    '<div class="display-row" data-for="size"><button type="button" data-size="-1">A− Smaller</button><button type="button" data-size="1">A+ Larger</button></div>' +
+    '<div class="display-row" data-for="colour">' + COLOURS.map(([id, name, fill]) => '<button type="button" data-colour="' + id + '"><i style="background:' + fill + '"></i>' + name + '</button>').join('') + '</div>';
   document.body.append(panel, bar);
 
   function setColour(id) {
     choice = COLOURS.some(c => c[0] === id) ? id : 'auto';
     // Auto: a cream page by day, a night page after dark.
     document.body.dataset.page = choice !== 'auto' ? choice : document.documentElement.dataset.theme === 'dark' ? 'night' : 'cream';
-    panel.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.colour === choice)));
+    panel.querySelectorAll('[data-colour]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.colour === choice)));
     try { localStorage.setItem(COLOUR_KEY, choice); } catch (e) {}
   }
   document.addEventListener('themechange', () => setColour(choice));
@@ -38,42 +41,42 @@
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
 
-  // [icon (a symbol id or a short text), label, action]
+  // [icon (a symbol id or a short text), label, action, is this the current screen]
+  const tab = (icon, label, name) => [icon, label, view(name), document.body.dataset.view === name];
   const home = ['home', 'Home', view('home')];
-  const quran = ['quran', 'Quran', view('quran')];
-  const listen = ['listen', 'Listen', view('listen')];
-  const studio = ['studio', 'Studio', view('studio')];
-  const settings = ['settings', 'Settings', send('go', 'appsettings')];
-  const marks = ['★', 'Bookmarks', bookmarks];
+  const marks = ['bookmark', 'Bookmarks', bookmarks];
+  const offline = () => { send('go', 'stage3')(); setTimeout(() => $('[data-s3-tab=offline]')?.click(), 50); };
+  const display = ['display', 'Display', () => {
+    panel.hidden = !panel.hidden;
+    const reader = document.body.dataset.view === 'reader';
+    panel.querySelector('[data-for=layout]').hidden = !reader;
+    panel.querySelector('[data-for=colour]').hidden = !reader;
+  }];
+  const main = () => [tab('home', 'Home', 'home'), tab('quran', 'Quran', 'quran'), tab('listen', 'Listen', 'listen'),
+    ['dua', 'Du’a', view('azkar'), document.body.dataset.view === 'azkar'], tab('profile', 'Profile', 'profile')];
 
   function items() {
     const current = document.body.dataset.view || 'home', p = profile();
     switch (current) {
-      case 'home': return [quran, listen, ['azkar', 'Azkar', view('azkar')], studio, ['profile', 'Profile', view('profile')]];
-      case 'quran': return [home, ['⌕', 'Search', focus('#surah-search')], p.read && ['quran', 'Continue', send('continue', 'read')], marks, listen];
-      case 'reader': {
-        const listening = document.body.dataset.readerMode === 'listen';
-        const mushaf = $('#reader-view').dataset.readingLayout === 'mushaf';
-        return [home, ['☰', 'Surahs', send('go', 'quran')],
-          ['A−', 'Smaller', press('#text-smaller')], ['A+', 'Larger', press('#text-larger')],
-          ['colour', 'Colour', () => { panel.hidden = !panel.hidden; }],
-          [mushaf ? 'Aa' : '۝', mushaf ? 'Translation' : 'Mushaf', press('[data-reading-layout=' + (mushaf ? 'translation' : 'mushaf') + ']')],
-          listening ? ['quran', 'Read', press('#reader-view button[data-mode=read]')] : ['listen', 'Listen', press('#reader-view button[data-mode=listen]')]];
-      }
+      case 'quran': return [home, p.read && ['quran', 'Continue', send('continue', 'read')], ['download', 'Downloads', offline]];
       case 'listen': {
         const surahsShown = !$('#listen-surah-panel').classList.contains('hidden');
-        return [home, surahsShown && ['reciters', 'Reciters', press('#listen-back-reciters')], ['⌕', 'Search', focus(surahsShown ? '#listen-surah-search' : '#listen-reciter-search')],
-          p.listen && ['listen', 'Continue', send('continue', 'listen')], quran, settings];
+        return [home, surahsShown && ['mic', 'Reciters', press('#listen-back-reciters')],
+          p.listen && ['listen', 'Continue', send('continue', 'listen')], ['download', 'Downloads', offline]];
       }
-      case 'azkar': return [home, ['☰', 'Categories', press('#azkar-back')], ['⌕', 'Search', focus('#azkar-search')],
-        ['A−', 'Smaller', azkarSize(-2)], ['A+', 'Larger', azkarSize(2)], ['♥', 'Favourites', press('#azkar-favourites')]];
-      case 'profile': return [home, quran, listen, marks, settings];
-      case 'studio': return [home, ['studio', 'Quran video', send('go', 'quranvideo')], ['azkar', 'Azkar & Dua', send('go', 'azkarstudio')], ['projects', 'Projects', send('go', 'projects')]];
-      case 'quranvideo': return [home, ['←', 'Studio', view('studio')], ['settings', 'Video settings', send('go', 'settings')],
-        ['▶', 'Preview', press('#play-preview')], ['✦', 'Create', press('#auto-create')]];
-      case 'azkarstudio': return [home, ['←', 'Studio', view('studio')], ['▶', 'Preview', press('#azkar-video-preview')], ['✦', 'Create', press('#azkar-video-generate')]];
-      case 'settings': case 'editor': return [home, ['←', 'Studio', view('studio')], ['quran', 'Quran video', send('go', 'quranvideo')]];
-      default: return [home, quran, listen, studio, ['profile', 'Profile', view('profile')]];
+      case 'reader': {
+        const listening = document.body.dataset.readerMode === 'listen';
+        const surahs = ['surahs', 'Surahs', send('go', 'quran')];
+        return listening
+          ? [home, surahs, ['mic', 'Reciter', () => $('#listen-reciter')?.click()], ['download', 'Download', offline], display]
+          : [home, surahs, marks, display];
+      }
+      case 'azkar': return [home, ['surahs', 'Categories', press('#azkar-back')], ['tasbih', 'Tasbih', send('go', 'tasbih')], display];
+      case 'quranvideo': return [home, ['settings', 'Settings', send('go', 'settings')], ['play', 'Preview', press('#play-preview')], ['create', 'Create', press('#auto-create')]];
+      case 'azkarstudio': return [home, ['play', 'Preview', press('#azkar-video-preview')], ['create', 'Create', press('#azkar-video-generate')]];
+      case 'studio': return [home, ['studio', 'Quran video', send('go', 'quranvideo')], ['dua', 'Azkar & Dua', send('go', 'azkarstudio')], ['projects', 'Projects', send('go', 'projects')]];
+      case 'settings': case 'editor': return [home, ['studio', 'Quran video', send('go', 'quranvideo')]];
+      default: return main();
     }
   }
 
@@ -81,7 +84,7 @@
   function draw() {
     const list = items().filter(Boolean);
     actions = list.map(item => item[2]);
-    const html = list.map(([icon, label], i) => '<button type="button" data-tool="' + i + '">' +
+    const html = list.map(([icon, label, , on], i) => '<button type="button" data-tool="' + i + '"' + (on ? ' aria-current="page"' : '') + '>' +
       (document.getElementById('i-' + icon) ? '<svg aria-hidden="true"><use href="#i-' + icon + '"/></svg>' : '<b aria-hidden="true">' + icon + '</b>') +
       '<span>' + label + '</span></button>').join('');
     if (html !== drawn) bar.innerHTML = drawn = html;
@@ -92,13 +95,50 @@
     const button = event.target.closest('[data-tool]');
     if (!button) return;
     const run = actions[Number(button.dataset.tool)];
-    if (button.textContent.indexOf('Colour') < 0) panel.hidden = true;
+    if (button.textContent !== 'Display') panel.hidden = true;
     run?.();
     draw();
   });
   panel.addEventListener('click', event => {
+    const layout = event.target.closest('[data-press]');
+    if (layout) { press(layout.dataset.press)(); draw(); }
+    const size = event.target.closest('[data-size]');
+    if (size) {
+      const by = Number(size.dataset.size);
+      if (document.body.dataset.view === 'azkar') azkarSize(by * 2)(); else press(by < 0 ? '#text-smaller' : '#text-larger')();
+    }
     const button = event.target.closest('[data-colour]');
     if (button) { setColour(button.dataset.colour); panel.hidden = true; }
+  });
+
+  // A small player stays on other screens while a recitation is on.
+  const mini = document.createElement('div');
+  mini.id = 'mini-player'; mini.hidden = true;
+  mini.innerHTML = '<button type="button" data-mini="open"><b></b><small>Now reciting</small></button><button type="button" data-mini="play" aria-label="Play or pause">❚❚</button><button type="button" data-mini="close" aria-label="Close player">✕</button>';
+  document.body.append(mini);
+  let started = false;
+  function drawMini() {
+    const playing = document.body.classList.contains('is-playing');
+    if (playing) started = true;
+    mini.hidden = !started || document.body.dataset.view === 'reader';
+    mini.querySelector('b').textContent = ($('#player-surah').textContent + ' · ' + $('#player-verse').textContent).trim();
+    mini.querySelector('[data-mini=play]').textContent = playing ? '❚❚' : '▶';
+    document.body.classList.toggle('has-mini', !mini.hidden);
+  }
+  mini.addEventListener('click', event => {
+    const what = event.target.closest('[data-mini]')?.dataset.mini;
+    if (what === 'open') window.show('reader');
+    if (what === 'play') press('#player-play')();
+    if (what === 'close') { if (document.body.classList.contains('is-playing')) press('#player-play')(); started = false; drawMini(); }
+  });
+  new MutationObserver(drawMini).observe(document.body, { attributes: true, attributeFilter: ['data-view', 'class'] });
+
+  // Tap the page while reading to hide the bar, and tap again to bring it back.
+  $('#reader-view').addEventListener('click', event => {
+    if (document.body.dataset.readerMode === 'listen' || event.target.closest('button, a, input, select, label, .player, .reader-bar')) return;
+    if (String(window.getSelection?.() || '')) return;
+    panel.hidden = true;
+    document.body.classList.toggle('bar-hidden');
   });
 
   const watch = new MutationObserver(draw);
