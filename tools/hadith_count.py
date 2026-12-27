@@ -56,7 +56,8 @@ for d in details:
         missing += 1
         continue
     kept.append({'id': d['id'], 'source': source, 'grade': d.get('grade'), 'topics': topics[d['id']],
-                 'title': d['title'], 'words': len(d['hadeeth'].split())})
+                 'title': d['title'], 'words': len(d['hadeeth'].split()), 'categories': d.get('categories') or [],
+                 'ar': d['hadeeth_ar'], 'en': d['hadeeth'], 'ex': d['explanation']})
 
 print('details fetched:', sum(1 for d in details if d), 'of', len(topics))
 print('KEPT (Bukhari/Muslim only, complete):', len(kept))
@@ -69,4 +70,28 @@ for c in roots:
 print('left-out attributions, most common:')
 for a, n in other.most_common(25):
     print('  ', n, a)
-json.dump(kept, open('hadith-candidates.json', 'w'), ensure_ascii=False, indent=1)
+
+import os, shutil
+cats = {str(c['id']): c for c in get('/categories/list/?language=en')}
+def chain(i):
+    out = []
+    while i and str(i) in cats and str(i) not in out:
+        out.insert(0, str(i)); i = cats[str(i)].get('parent_id')
+    return out
+kept.sort(key=lambda k: (k['words'], int(k['id'])))
+items, used = [], collections.defaultdict(set)
+shutil.rmtree('data/hadith', ignore_errors=True); os.makedirs('data/hadith')
+for n in range(0, len(kept), 100):
+    part = {k['id']: {'ar': k['ar'], 'en': k['en'], 'ex': k['ex']} for k in kept[n:n+100]}
+    json.dump(part, open(f'data/hadith/part-{n//100}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+for n, k in enumerate(kept):
+    tags = set()
+    for c in k['categories']:
+        path = chain(c)
+        if path:
+            tags.update(path[:2]); used[path[0]].update(path[1:2])
+    items.append([k['id'], k['title'], k['source'], n // 100, sorted(tags, key=int)])
+topics = [{'id': str(r['id']), 'title': r['title'],
+           'subs': [{'id': s, 'title': cats[s]['title']} for s in sorted(used[str(r['id'])], key=int)]} for r in roots]
+json.dump({'topics': topics, 'items': items}, open('data/hadith/index.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+print('written', len(items), 'untagged', sum(not i[4] for i in items), 'subtopics', sum(len(t['subs']) for t in topics))

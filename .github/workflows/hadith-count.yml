@@ -14,6 +14,7 @@ jobs:
       - run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add hadith-candidates.json
-          git commit -m "Hadith candidate list"
+          git rm -q --cached --ignore-unmatch hadith-candidates.json
+          git add data/hadith
+          git commit -m "Hadith data from HadeethEnc"
           git push
