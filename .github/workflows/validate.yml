@@ -31,6 +31,7 @@ jobs:
           node --check stage4.js
           node --check backup.js
           node --check split.js
+          node --check reciters.js
           node --check timing-editor.js
           node --check welcome.js
           node --check toolbar.js

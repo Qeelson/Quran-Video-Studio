@@ -892,33 +892,7 @@
   }
 
   let listenSelectedReciter = '';
-  function renderListenReciters() {
-    const grid = $('#listen-reciter-grid');
-    if (!grid) return;
-    $('#listen-surah-panel').classList.add('hidden');
-    grid.classList.remove('hidden');
-    let filter = $('#listen-riwayah');
-    if (!filter) {
-      filter = Object.assign(document.createElement('select'), { id: 'listen-riwayah' });
-      filter.setAttribute('aria-label', 'Riwayah');
-      filter.onchange = renderListenReciters;
-      grid.before(filter);
-    }
-    filter.hidden = false;
-    $('#listen-reciter-search').classList.remove('hidden');
-    const q = searchable($('#listen-reciter-search').value);
-    const riwayahOf = item => /\[([^\]]+)\]/.exec(item.name)?.[1].replace(/ \(.*\)$/, '') || 'Hafs an Asim';
-    const names = [...new Set(QuranData.availableReciters.map(riwayahOf))].sort();
-    const chosen = names.includes(filter.value) ? filter.value : '';
-    filter.innerHTML = '<option value="">All riwayat (' + names.length + ')</option>' + names.map(n => '<option>' + esc(n) + '</option>').join('');
-    filter.value = chosen;
-    grid.innerHTML = QuranData.availableReciters.filter(item => (!chosen || riwayahOf(item) === chosen) && (!q || searchable(item.name).includes(q) || searchable(item.arabicName).includes(q))).map(item =>
-      '<button type="button" class="listen-reciter-card" data-listen-reciter="' + esc(item.id) + '">' +
-        '<span class="listen-reciter-avatar">♪</span><span class="listen-reciter-copy"><b>' + esc(item.name) + '</b>' +
-        (item.arabicName ? '<small dir="rtl">' + esc(item.arabicName) + '</small>' : '') +
-        '</span><span class="listen-reciter-arrow">›</span></button>'
-    ).join('') || '<p class="reader-note">' + (q ? 'No reciter matches that search.' : 'No reciters are available right now.') + '</p>';
-  }
+  const renderListenReciters = () => window.QuranReciters.render();
   async function renderListenSurahs(reciter) {
     const item = QuranData.availableReciters.find(r => r.id === String(reciter));
     if (!item) return renderListenReciters();
@@ -926,7 +900,8 @@
     save({ reciter: item.id });
     $('#listen-reciter-grid').classList.add('hidden');
     $('#listen-reciter-search').classList.add('hidden');
-    if ($('#listen-riwayah')) $('#listen-riwayah').hidden = true;
+    if ($('#rc-tools')) $('#rc-tools').hidden = true;
+    window.QuranReciters.page(item.id);
     $('#listen-surah-panel').classList.remove('hidden');
     $('#listen-selected-name').textContent = item.name;
     const host = $('#listen-surah-list');
@@ -939,8 +914,9 @@
       const render = () => {
         const q = searchable($('#listen-surah-search').value);
         host.innerHTML = list.filter(s => surahMatches(s, q))
-          .map(s => '<button type="button" class="surah-item" data-listen-surah="' + s.number + '" data-listen-edition="' + esc(item.id) + '"><span class="verse-number">' + s.number + '</span><span class="surah-item-name"><b>' + esc(s.englishName) + '</b><small>' + esc(s.englishNameTranslation) + (s.numberOfAyahs ? ' · ' + s.numberOfAyahs + ' verses' : '') + (offline.has(Number(s.number)) ? ' · ✓ Offline' : '') + '</small></span><span class="surah-item-arabic" dir="rtl">' + esc(s.name) + '</span></button>').join('') ||
+          .map(s => '<div class="rc-surah"><button type="button" class="surah-item" data-listen-surah="' + s.number + '" data-listen-edition="' + esc(item.id) + '"><span class="verse-number">' + s.number + '</span><span class="surah-item-name"><b>' + esc(s.englishName) + '</b><small>' + esc(s.englishNameTranslation) + (s.numberOfAyahs ? ' · ' + s.numberOfAyahs + ' verses' : '') + (offline.has(Number(s.number)) ? ' · ✓ Offline' : '') + '</small></span><span class="surah-item-arabic" dir="rtl">' + esc(s.name) + '</span></button><button type="button" class="rc-download" data-rc-download="' + s.number + '"></button></div>').join('') ||
           '<p class="reader-note">No available Surahs match your search.</p>';
+        host.querySelectorAll('[data-rc-download]').forEach(window.QuranReciters.mark);
       };
       $('#listen-surah-search').value = '';
       $('#listen-surah-search').oninput = render;

@@ -19,15 +19,10 @@
     if (!bars || !document.body) return;
     const style = getComputedStyle(document.documentElement);
     const top = style.getPropertyValue('--bg').trim();
-    const toolbar = document.getElementById('toolbar');
-    const bottom = toolbar && toolbar.getClientRects().length ? style.getPropertyValue('--card').trim() : top;
-    bars.paint({ top, bottom, dark: mode === 'dark' }).catch(() => {});
+    bars.paint({ top, bottom: top, dark: mode === 'dark' }).catch(() => {});
   }
   window.addEventListener('load', () => {
     paintBars(document.documentElement.dataset.theme);
-    // The bottom bar comes and goes between screens.
-    new MutationObserver(() => requestAnimationFrame(() => paintBars(document.documentElement.dataset.theme)))
-      .observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
   });
   function choose(next) { choice = next; try { localStorage.setItem(KEY, next); } catch (e) {} apply(); }
   apply();
