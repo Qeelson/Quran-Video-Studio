@@ -72,6 +72,7 @@
           : [home, surahs, marks, display];
       }
       case 'azkar': return [home, ['surahs', 'Categories', press('#azkar-back')], ['tasbih', 'Tasbih', send('go', 'tasbih')], display];
+      case 'hadith': return [home, ['surahs', 'Topics', () => window.QuranHadith?.topics()], ['bookmark', 'Saved', () => window.QuranHadith?.saved()], ['search', 'Search', () => window.QuranHadith?.search()]];
       case 'quranvideo': return [home, ['settings', 'Settings', send('go', 'settings')], ['play', 'Preview', press('#play-preview')], ['create', 'Create', press('#auto-create')]];
       case 'azkarstudio': return [home, ['play', 'Preview', press('#azkar-video-preview')], ['create', 'Create', press('#azkar-video-generate')]];
       case 'studio': return [home, ['studio', 'Quran video', send('go', 'quranvideo')], ['dua', 'Azkar & Dua', send('go', 'azkarstudio')], ['projects', 'Projects', send('go', 'projects')]];

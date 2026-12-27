@@ -39,7 +39,7 @@
     if (dialogs.length) { dialogs[dialogs.length - 1].close(); return true; }
     const panel = $('#colour-panel');
     if (panel && !panel.hidden) { panel.hidden = true; return true; }
-    for (const s of ['#azkar-back', '#listen-back-reciters']) {
+    for (const s of ['#azkar-back', '#hadith-back', '#listen-back-reciters']) {
       if (shown($(s))) { $(s).click(); return true; }
     }
     if (shown($('#editor-view'))) { open('quranvideo'); window.show('quranvideo'); return true; }

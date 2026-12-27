@@ -1,0 +1,20 @@
+#hadith-view{padding-bottom:12px}
+#hadith-search{width:100%;margin:0 0 10px;padding:13px;font-size:14px;background:var(--inset);color:var(--text);border:1px solid var(--line);border-radius:12px}
+#hadith-back,.hadith-saved{margin:0 0 10px}
+#hadith-back[hidden]{display:none}
+#hadith-view .hadith-row{display:flex;width:100%;text-align:left;margin:0 0 8px;padding:14px 16px;color:var(--text)}
+.hadith-row-text{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}
+.hadith-row-text b{font-weight:600;font-size:14px;line-height:1.45}
+.hadith-row-text small,.hadith-credit{color:var(--muted);font-size:12px}
+.hadith-more{width:100%}
+.hadith-card{overflow-wrap:anywhere}
+.hadith-head{display:flex;align-items:center;gap:8px}
+.hadith-head .eyebrow{margin-right:auto}
+#hadith-view .hadith-icon{flex:none;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text);font-size:16px;line-height:1;box-shadow:none}
+.hadith-ar{font:25px/2 'Amiri',serif;text-align:right;color:var(--gold);margin:16px 0}
+.hadith-en{line-height:1.7;white-space:pre-line}
+.hadith-why{margin:14px 0;border-top:1px solid var(--line);padding-top:12px}
+.hadith-why summary{cursor:pointer;font-weight:600}
+.hadith-why p{line-height:1.7;white-space:pre-line}
+.hadith-steps{display:flex;gap:8px;margin:10px 0}
+.hadith-steps button{flex:1}

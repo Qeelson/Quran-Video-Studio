@@ -57,6 +57,7 @@
       if (!/abort|cancel/i.test(error?.name + ' ' + error?.message)) showProblem('The picture could not be shared. Please try again.');
     }
   }
+  window.QuranShare = shareVerse;
   const button = (label, extra) => {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = label; Object.assign(b, extra); return b;
@@ -102,6 +103,7 @@
       '<p>Read, listen and remember. Questions or corrections are welcome.</p>' +
       '<p>' + link('https://wa.me/2348066826663', 'WhatsApp +234 806 682 6663') + '</p>' +
       '<h4>Sources</h4><ul>' +
+      '<li>Hadith text and explanations: ' + link('https://hadeethenc.com', 'HadeethEnc.com') + '</li>' +
       '<li>Quran text and translation: ' + link('https://alquran.cloud', 'AlQuran Cloud') + ', ' + link('https://quran.ws', 'quran.ws') + '</li>' +
       '<li>Mushaf pages and fonts: King Fahd Quran Printing Complex, via ' + link('https://github.com/namat4131-lgtm/tarjuman-riwayat', 'tarjuman-riwayat') + ' and ' + link('https://github.com/zonetecde/mushaf-layout', 'mushaf-layout') + '</li>' +
       '<li>Khalaf pages: ' + link('https://archive.org/details/ALAJRE_KHOLFHAMZA', 'Internet Archive scan') + '</li>' +
