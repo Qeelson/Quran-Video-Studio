@@ -34,10 +34,15 @@ window.QuranLocalRenderer = {
   const durations=decodedTracks.map(item=>item.duration);if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations.');total=durations.reduce((a,b)=>a+b,0);
   const scheduledSources=[];let audioStart=0;
   await document.fonts?.ready;
+  if(options.oneLine)await window.QuranSplit?.load(options.reciterId);
   const draw=()=>{
    const elapsed=Math.max(0,audioContext.currentTime-audioStart);let offset=0;current=0;while(current<durations.length-1&&elapsed>=offset+durations[current]){offset+=durations[current];current++}
    const sequence=[...videos.map((element)=>({kind:'video',element})),...images.map((element)=>({kind:'image',element}))];const sequenceIndex=current%sequence.length;const selected=sequence[sequenceIndex];const background=selected?.element;videoGains.forEach((gain,i)=>{gain.gain.value=i===sequenceIndex?options.sourceVolume:0});const ready=selected?.kind==='image'?!!background?.naturalWidth:!!background&&background.readyState>=2;if(ready){const bw=selected.kind==='image'?background.naturalWidth:background.videoWidth,bh=selected.kind==='image'?background.naturalHeight:background.videoHeight;const scale=Math.max(canvas.width/bw,canvas.height/bh);const w=bw*scale,h=bh*scale;ctx.drawImage(background,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
-const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Number(item.number)===Number(activeTrack.track.numberInSurah)),localElapsed=elapsed-offset,visibleStart=Number.isFinite(override?.start)?override.start:0,visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration;const shown=localElapsed>=visibleStart&&localElapsed<visibleEnd?verses[current]||null:null;
+const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Number(item.number)===Number(activeTrack.track.numberInSurah)),localElapsed=elapsed-offset,visibleStart=Number.isFinite(override?.start)?override.start:0,visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration;let shown=localElapsed>=visibleStart&&localElapsed<visibleEnd?verses[current]||null:null;
+   if(shown&&options.oneLine&&window.QuranSplit){
+    if(!activeTrack.timing)activeTrack.timing=window.QuranSplit.timing({reciter:options.reciterId,surah:options.surahNumber,ayah:Number(activeTrack.track.numberInSurah),arabic:shown.arabic,buffer:activeTrack.buffer,start:activeTrack.start,duration:activeTrack.duration});
+    shown={...shown,time:localElapsed,timing:activeTrack.timing};
+   }
    window.QuranLocalRenderer.drawText(ctx,canvas,shown,options);
    if(total>0)onProgress?.(Math.min(99,Math.max(0,Math.round(Math.max(0,elapsed)/total*100))));raf=requestAnimationFrame(draw);
   };
@@ -164,21 +169,32 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
   for(const word of words){const test=line?line+' '+word:word;if(line&&ctx.measureText(test).width>maxWidth){lines.push(line);line=word}else line=test}
   if(line)lines.push(line);return lines;
  };
+ let found=null;
  ctx.save();
    const titleSize=Math.max(14,Math.round((options.surahBannerFontSize||42)*(canvas.width/720))),bannerHeight=Math.round(titleSize*1.9);const bannerY=options.surahBannerPosition==='bottom'?canvas.height-bannerHeight:0;ctx.save();ctx.shadowColor='rgba(0,0,0,.85)';ctx.shadowBlur=8*canvas.width/720;ctx.fillStyle='#fff';ctx.textBaseline='middle';if(options.surahBannerCentered){ctx.textAlign='center';ctx.font='600 '+titleSize+'px "DM Sans", sans-serif';ctx.fillText(options.surahTitle||'',canvas.width/2,bannerY+bannerHeight/2,canvas.width*.9);ctx.restore()}else{ctx.direction='rtl';ctx.textAlign='left';ctx.font='400 '+titleSize+'px "Amoshref Thulth", Amiri, serif';ctx.fillText(options.surahTitle||'',canvas.width*.045,bannerY+bannerHeight/2,canvas.width*.43);ctx.textAlign='right';ctx.fillText(options.reciterName||'',canvas.width*.955,bannerY+bannerHeight/2,canvas.width*.43);ctx.restore()}
    
    if(verse){
     const style=options.subtitleStyle||'classic',scale=Math.min(canvas.width,canvas.height)/360;
-    const arabic=options.showArabic?verse.arabic:'',english=options.showEnglish?verse.english:'';
+    let arabic=options.showArabic?verse.arabic:'',english=options.showEnglish?verse.english:'';
+    const oneLine=!!(options.oneLine&&arabic&&window.QuranSplit);
     const classic=style==='classic',minimal=style==='minimal',cinematic=style==='cinematic';
     const maxWidth=canvas.width*(minimal?.8:.86),gap=(minimal?8:14)*scale,maxHeight=canvas.height-bannerHeight*2,ornament=classic?40*scale:0;
     const custom=options.textColor&&options.textColor.toLowerCase()!=='#ffffff'?options.textColor:null;
     let fit=1,arabicFont,englishFont,arabicLines,englishLines,arabicLineHeight,englishLineHeight,contentHeight;
     // Very long verses shrink until they fit on screen.
     do{
-     const arabicSize=Math.max(14,Math.round((options.arabicFontSize||36)*scale*fit*(minimal?.82:1))),englishSize=Math.max(10,Math.round((options.englishFontSize||12)*scale*fit));
+     const arabicSize=Math.max(14,Math.round((options.arabicFontSize||36)*scale*fit*(minimal?.82:1))),englishSize=Math.max(10,Math.round((options.englishFontSize||12)*scale*fit*(oneLine?1.25:1)));
      arabicFont=String(options.arabicFontWeight||400)+' '+arabicSize+'px '+(options.arabicFontFamily||'Amiri, serif');englishFont=(cinematic?'italic 500 ':minimal?'400 ':'500 ')+englishSize+'px "DM Sans", sans-serif';
-     arabicLines=arabic?wrapText(arabic,arabicFont,maxWidth):[];englishLines=english?wrapText(english,englishFont,maxWidth):[];
+     if(oneLine){
+      // Only the line being recited, and its share of the translation.
+      const font=arabicFont,fits=text=>{ctx.save();ctx.font=font;const wide=ctx.measureText(text).width;ctx.restore();return wide<=maxWidth};
+      const piece=window.QuranSplit.at(verse.arabic,options.showEnglish?verse.english:'',fits,verse.time||0,verse.timing||{});
+      found={fits,piece};
+      const number=Number(verse.number);
+      arabic=piece.arabic+(number>0&&piece.index===piece.count-1?' \u06DD'+String(number).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]):'');
+      english=piece.english;
+     }
+     arabicLines=arabic?(oneLine?[arabic]:wrapText(arabic,arabicFont,maxWidth)):[];englishLines=english?wrapText(english,englishFont,maxWidth):[];
      arabicLineHeight=arabicSize*1.55;englishLineHeight=englishSize*1.45;
      contentHeight=(arabicLines.length?arabicLines.length*arabicLineHeight+gap:0)+(englishLines.length?englishLines.length*englishLineHeight+gap:0)+ornament*2;
      fit*=.92;
@@ -193,11 +209,21 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
     ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.shadowColor=cinematic?'rgba(0,0,0,1)':'rgba(0,0,0,.85)';ctx.shadowBlur=(cinematic?5:minimal?3:8)*scale;if(cinematic)ctx.shadowOffsetX=ctx.shadowOffsetY=4*scale;
     if(classic){rule(top+6*scale);top+=ornament}
-    if(arabicLines.length){ctx.direction='rtl';ctx.font=arabicFont;ctx.fillStyle=custom||(cinematic?'#ffe9bd':'#ffffff');arabicLines.forEach((line,i)=>ctx.fillText(line,middle,top+arabicLineHeight*(i+.5),maxWidth));top+=arabicLines.length*arabicLineHeight+gap}
+    if(arabicLines.length){ctx.direction='rtl';ctx.font=arabicFont;ctx.fillStyle=custom||(cinematic?'#ffe9bd':'#ffffff');arabicLines.forEach((line,i)=>ctx.fillText(line,middle,top+arabicLineHeight*(i+.5),maxWidth));
+     const piece=found?.piece;
+     if(options.highlightWord&&piece&&piece.word>=0&&verse.timing){
+      // Paint the line again in gold, showing only the word being recited (the line reads right to left).
+      const wide=ctx.measureText(arabic).width,squeeze=Math.min(1,maxWidth/wide),right=middle+wide*squeeze/2;
+      const before=piece.words.slice(0,piece.word).join(' '),through=piece.words.slice(0,piece.word+1).join(' ');
+      const to=right-(before?ctx.measureText(before+' ').width:0)*squeeze,from=right-ctx.measureText(through).width*squeeze;
+      ctx.save();ctx.beginPath();ctx.rect(from,top,to-from,arabicLineHeight);ctx.clip();ctx.shadowBlur=0;ctx.shadowOffsetX=ctx.shadowOffsetY=0;ctx.fillStyle='#f5c451';ctx.fillText(arabic,middle,top+arabicLineHeight*.5,maxWidth);ctx.restore();
+     }
+     top+=arabicLines.length*arabicLineHeight+gap}
     ctx.shadowColor='rgba(0,0,0,.95)';ctx.shadowBlur=(minimal?3:cinematic?4:6)*scale;if(cinematic)ctx.shadowOffsetX=ctx.shadowOffsetY=3*scale;
     if(englishLines.length){ctx.direction='ltr';ctx.font=englishFont;ctx.fillStyle=custom||(classic?'#f3e3bb':'#f4f2ea');if(minimal)ctx.globalAlpha=.85;englishLines.forEach((line,i)=>ctx.fillText(line,middle,top+englishLineHeight*(i+.5),maxWidth));ctx.globalAlpha=1;top+=englishLines.length*englishLineHeight+gap}
     if(classic)rule(top+8*scale);
     ctx.shadowBlur=0;ctx.shadowOffsetX=ctx.shadowOffsetY=0;
    }
  ctx.restore();
+ return found;
 };

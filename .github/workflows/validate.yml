@@ -30,6 +30,8 @@ jobs:
           node --check stage3.js
           node --check stage4.js
           node --check backup.js
+          node --check split.js
+          node --check timing-editor.js
           node --check welcome.js
           node --check toolbar.js
           node --check mode.js
