@@ -37,7 +37,8 @@ window.QuranLocalRenderer = {
   const draw=()=>{
    const elapsed=Math.max(0,audioContext.currentTime-audioStart);let offset=0;current=0;while(current<durations.length-1&&elapsed>=offset+durations[current]){offset+=durations[current];current++}
    const sequence=[...videos.map((element)=>({kind:'video',element})),...images.map((element)=>({kind:'image',element}))];const sequenceIndex=current%sequence.length;const selected=sequence[sequenceIndex];const background=selected?.element;videoGains.forEach((gain,i)=>{gain.gain.value=i===sequenceIndex?options.sourceVolume:0});const ready=selected?.kind==='image'?!!background?.naturalWidth:!!background&&background.readyState>=2;if(ready){const bw=selected.kind==='image'?background.naturalWidth:background.videoWidth,bh=selected.kind==='image'?background.naturalHeight:background.videoHeight;const scale=Math.max(canvas.width/bw,canvas.height/bh);const w=bw*scale,h=bh*scale;ctx.drawImage(background,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}else{ctx.fillStyle='#101713';ctx.fillRect(0,0,canvas.width,canvas.height)}
-const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Number(item.number)===Number(activeTrack.track.numberInSurah)),localElapsed=elapsed-offset,visibleStart=Number.isFinite(override?.start)?override.start:0,visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration;const shown=localElapsed>=visibleStart&&localElapsed<visibleEnd?verses[current]||null:null;
+const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Number(item.number)===Number(activeTrack.track.numberInSurah)),localElapsed=elapsed-offset,visibleStart=Number.isFinite(override?.start)?override.start:0,visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration;let shown=localElapsed>=visibleStart&&localElapsed<visibleEnd?verses[current]||null:null;
+   if(shown&&options.oneLine&&window.QuranSplit){const length=Math.max(.1,visibleEnd-visibleStart);shown={...shown,progress:(localElapsed-visibleStart)/length,pauses:window.QuranSplit.pauses(activeTrack.buffer,activeTrack.start+visibleStart,length)}}
    window.QuranLocalRenderer.drawText(ctx,canvas,shown,options);
    if(total>0)onProgress?.(Math.min(99,Math.max(0,Math.round(Math.max(0,elapsed)/total*100))));raf=requestAnimationFrame(draw);
   };
@@ -169,16 +170,25 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
    
    if(verse){
     const style=options.subtitleStyle||'classic',scale=Math.min(canvas.width,canvas.height)/360;
-    const arabic=options.showArabic?verse.arabic:'',english=options.showEnglish?verse.english:'';
+    let arabic=options.showArabic?verse.arabic:'',english=options.showEnglish?verse.english:'';
+    const oneLine=!!(options.oneLine&&arabic&&window.QuranSplit);
     const classic=style==='classic',minimal=style==='minimal',cinematic=style==='cinematic';
     const maxWidth=canvas.width*(minimal?.8:.86),gap=(minimal?8:14)*scale,maxHeight=canvas.height-bannerHeight*2,ornament=classic?40*scale:0;
     const custom=options.textColor&&options.textColor.toLowerCase()!=='#ffffff'?options.textColor:null;
     let fit=1,arabicFont,englishFont,arabicLines,englishLines,arabicLineHeight,englishLineHeight,contentHeight;
     // Very long verses shrink until they fit on screen.
     do{
-     const arabicSize=Math.max(14,Math.round((options.arabicFontSize||36)*scale*fit*(minimal?.82:1))),englishSize=Math.max(10,Math.round((options.englishFontSize||12)*scale*fit));
+     const arabicSize=Math.max(14,Math.round((options.arabicFontSize||36)*scale*fit*(minimal?.82:1))),englishSize=Math.max(10,Math.round((options.englishFontSize||12)*scale*fit*(oneLine?1.25:1)));
      arabicFont=String(options.arabicFontWeight||400)+' '+arabicSize+'px '+(options.arabicFontFamily||'Amiri, serif');englishFont=(cinematic?'italic 500 ':minimal?'400 ':'500 ')+englishSize+'px "DM Sans", sans-serif';
-     arabicLines=arabic?wrapText(arabic,arabicFont,maxWidth):[];englishLines=english?wrapText(english,englishFont,maxWidth):[];
+     if(oneLine){
+      // Only the line being recited, and its share of the translation.
+      ctx.font=arabicFont;
+      const piece=window.QuranSplit.at(verse.arabic,options.showEnglish?verse.english:'',text=>ctx.measureText(text).width<=maxWidth,verse.progress||0,verse.pauses||[]);
+      const number=Number(verse.number);
+      arabic=piece.arabic+(number>0&&piece.index===piece.count-1?' \u06DD'+String(number).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]):'');
+      english=piece.english;
+     }
+     arabicLines=arabic?(oneLine?[arabic]:wrapText(arabic,arabicFont,maxWidth)):[];englishLines=english?wrapText(english,englishFont,maxWidth):[];
      arabicLineHeight=arabicSize*1.55;englishLineHeight=englishSize*1.45;
      contentHeight=(arabicLines.length?arabicLines.length*arabicLineHeight+gap:0)+(englishLines.length?englishLines.length*englishLineHeight+gap:0)+ornament*2;
      fit*=.92;
