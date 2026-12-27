@@ -353,7 +353,8 @@
     if (note) note.textContent = textEdition
       ? 'Arabic text and waqf signs are loaded from the ' + (textLabels[textEdition]||textEdition) + ' edition. Saktah is a brief pause without breathing; its positions can vary by transmission route. Check route-specific saktah with a qualified teacher and the matching printed Mushaf.'
       : 'No verified digital text is available for this riwayah in the app. Hafs text is not substituted; use the printed Mushaf shown below.';
-    $('#player-title').textContent = nameOf(surah) + ' · ' + label(v.numberInSurah);
+    $('#player-surah').textContent = nameOf(surah);
+    $('#player-verse').textContent = label(v.numberInSurah);
     if (scroll && !v.audioOnly) requestAnimationFrame(() => {
       if (qmActive()) { if (current === 0) window.scrollTo(0, 0); } // the page scrolls itself
       else if (current === 0) { $('.main').scrollTop = 0; window.scrollTo(0, 0); }

@@ -119,6 +119,80 @@ jobs:
       - name: Add Android Downloads MediaStore plugin
         run: |
           mkdir -p android/app/src/main/java/com/qeelson/quranvideostudio
+          cat > android/app/src/main/java/com/qeelson/quranvideostudio/QuranSystemBars.java <<'JAVA'
+          package com.qeelson.quranvideostudio;
+
+          import android.app.Activity;
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.content.res.Configuration;
+          import android.graphics.Color;
+          import android.graphics.drawable.ColorDrawable;
+          import android.graphics.drawable.Drawable;
+          import android.graphics.drawable.LayerDrawable;
+          import android.os.Build;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.Window;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "QuranSystemBars")
+          public class QuranSystemBars extends Plugin {
+            @PluginMethod
+            public void paint(PluginCall call) {
+              final int top, bottom;
+              try {
+                top = Color.parseColor(call.getString("top", ""));
+                bottom = Color.parseColor(call.getString("bottom", ""));
+              } catch (IllegalArgumentException error) { call.reject("Unknown colour"); return; }
+              final boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));
+              getContext().getSharedPreferences("bars", Context.MODE_PRIVATE).edit()
+                .putInt("top", top).putInt("bottom", bottom).putBoolean("dark", dark).apply();
+              getActivity().runOnUiThread(() -> {
+                apply(getActivity(), (View) getBridge().getWebView().getParent(), top, bottom, dark);
+                call.resolve();
+              });
+            }
+
+            // The last colours used, or the device's day or night, so the bars are right from the start.
+            static void restore(Activity activity, View holder) {
+              SharedPreferences saved = activity.getSharedPreferences("bars", Context.MODE_PRIVATE);
+              boolean night = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+              int fallback = night ? Color.rgb(20, 24, 22) : Color.rgb(245, 239, 230);
+              apply(activity, holder, saved.getInt("top", fallback), saved.getInt("bottom", fallback), saved.getBoolean("dark", night));
+            }
+
+            // Android 15 draws the bars see-through, so the colour goes behind them as well.
+            private static void apply(Activity activity, View holder, int top, int bottom, boolean dark) {
+              Window window = activity.getWindow();
+              window.setBackgroundDrawable(split(top, bottom));
+              if (holder != null) holder.setBackground(split(top, bottom));
+              window.setStatusBarColor(top);
+              window.setNavigationBarColor(bottom);
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.setStatusBarContrastEnforced(false);
+                window.setNavigationBarContrastEnforced(false);
+              }
+              WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(window, window.getDecorView());
+              bars.setAppearanceLightStatusBars(!dark);
+              bars.setAppearanceLightNavigationBars(!dark);
+            }
+
+            private static Drawable split(int top, int bottom) {
+              LayerDrawable layers = new LayerDrawable(new Drawable[] { new ColorDrawable(top), new ColorDrawable(bottom) });
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                layers.setLayerGravity(1, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL);
+                layers.setLayerHeight(1, 240);
+              } else layers.setLayerInset(1, 0, 10000, 0, 0);
+              return layers;
+            }
+          }
+          JAVA
           cat > android/app/src/main/java/com/qeelson/quranvideostudio/DownloadsPlugin.java <<'JAVA'
           package com.qeelson.quranvideostudio;
 
@@ -188,31 +262,20 @@ jobs:
           package com.qeelson.quranvideostudio;
 
           import android.os.Bundle;
-          import android.graphics.Color;
-          import android.os.Build;
           import androidx.core.view.WindowCompat;
-          import androidx.core.view.WindowInsetsControllerCompat;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
             @Override
             public void onCreate(Bundle savedInstanceState) {
               registerPlugin(DownloadsPlugin.class);
+              registerPlugin(QuranSystemBars.class);
               registerPlugin(QuranPlaybackPlugin.class);
               super.onCreate(savedInstanceState);
 
               // Keep the WebView below Android system bars on every supported API level.
               WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-              getWindow().setStatusBarColor(Color.rgb(8, 26, 20));
-              getWindow().setNavigationBarColor(Color.rgb(8, 26, 20));
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                getWindow().setStatusBarContrastEnforced(false);
-                getWindow().setNavigationBarContrastEnforced(false);
-              }
-              WindowInsetsControllerCompat bars =
-                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-              bars.setAppearanceLightStatusBars(false);
-              bars.setAppearanceLightNavigationBars(false);
+              QuranSystemBars.restore(this, (android.view.View) getBridge().getWebView().getParent());
             }
           }
           JAVA
