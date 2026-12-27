@@ -13,19 +13,27 @@
 
   const grid=view.querySelector('.quick-grid');
   grid.insertAdjacentHTML('beforeend','<button type="button" id="backup-toggle" aria-expanded="false" aria-controls="backup-panel"><svg aria-hidden="true"><use href="#i-download"/></svg><span><b>Backup</b><small>Save or restore</small></span></button>');
-  view.insertAdjacentHTML('beforeend',`<div class="panel hidden" id="backup-panel">
-      <h3>Backup and restore</h3>
-      <p class="hint">Save your Hifz progress, reading plan, Ramadan records, circles, bookmarks, favourites and settings to a file. Keep it somewhere safe, or use it to move to a new phone. Videos, backgrounds and downloads are not included.</p>
-      <div class="timing-toolbar"><button type="button" class="secondary" id="backup-save">Save backup</button><button type="button" class="secondary" id="backup-restore">Restore from file</button></div>
-      <input type="file" id="backup-file" accept=".json,application/json">
-      <p class="hint" id="backup-status" role="status"></p>
-    </div>`);
+  // Opens as a small window, like the sleep timer.
+  view.insertAdjacentHTML('beforeend',`<dialog class="sleep-timer-dialog" id="backup-panel" aria-labelledby="backup-title"><div class="sleep-timer-panel">
+      <div class="sleep-timer-heading"><div><span class="eyebrow">YOUR DATA</span><h3 id="backup-title">Backup</h3></div></div>
+      <p>Keep your progress, bookmarks and settings safe, or move them to a new phone. Videos and downloads are not included.</p>
+      <div class="sleep-timer-presets backup-actions"><button type="button" id="backup-save">Save backup</button><button type="button" id="backup-restore">Restore from file</button></div>
+      <input type="file" id="backup-file" accept=".json,application/json" hidden>
+      <p id="backup-status" role="status"></p>
+      <button type="button" class="sleep-timer-off" id="backup-close">Close</button>
+    </div></dialog>`);
   const $=selector=>view.querySelector(selector);
   const status=message=>{$('#backup-status').textContent=message};
   const RESTORED='quranStudioRestored';
   const toggle=$('#backup-toggle'),panel=$('#backup-panel');
-  const openBackup=open=>{panel.classList.toggle('hidden',!open);toggle.setAttribute('aria-expanded',String(open));if(open)panel.scrollIntoView({block:'nearest'})};
-  toggle.addEventListener('click',()=>openBackup(panel.classList.contains('hidden')));
+  const openBackup=open=>{
+    if(open&&!panel.open){status('');panel.showModal()}else if(!open&&panel.open)panel.close();
+    toggle.setAttribute('aria-expanded',String(open));
+  };
+  toggle.addEventListener('click',()=>openBackup(true));
+  $('#backup-close').addEventListener('click',()=>openBackup(false));
+  panel.addEventListener('click',event=>{if(event.target===panel)openBackup(false)});
+  panel.addEventListener('close',()=>toggle.setAttribute('aria-expanded','false'));
   document.addEventListener('viewchange',event=>{if(event.detail!=='profile')openBackup(false)});
 
   function collect(){
@@ -78,8 +86,8 @@
   let restored=false;
   try{restored=sessionStorage.getItem(RESTORED)==='1';sessionStorage.removeItem(RESTORED)}catch(_){}
   if(restored){
+    show('profile');
     openBackup(true);
     status('Backup restored. If you use reminders, turn them on again on this device.');
-    show('profile');
   }
 })();
