@@ -237,3 +237,8 @@ body.bar-hidden #toolbar{display:none}
 #update-notice small{color:var(--muted);font-size:11px}
 #update-notice a{padding:10px 14px;border-radius:20px;background:var(--primary);color:var(--card);text-decoration:none;font-size:13px;font-weight:600}
 #update-notice button{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+
+/* Problems with a preview or video */
+#problem-dialog .problem-text p{margin:0 0 10px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.problem-actions{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+#problem-dialog button{width:100%;margin:0}

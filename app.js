@@ -66,7 +66,7 @@ $('#image-files').addEventListener('change',async e=>{
  stopContinuousPlayback();
  const files=Array.from(e.target.files||[]).filter(f=>['image/jpeg','image/png','image/webp'].includes(f.type));
  if(files.length>20)setStatus('You can select up to 20 images. The first 20 will be used.',true);
- activeBackgroundImages=files.slice(0,20);
+ activeBackgroundImages=await usableImages(files.slice(0,20));
  $('#image-count').textContent=activeBackgroundImages.length+' image'+(activeBackgroundImages.length===1?'':'s')+' selected · repeats automatically for every ayah';
  $('#background-type').value=activeBackgroundFiles.length?'mixed':'image';const video=$('#uploaded-video');if(video){video.pause();video.style.display='none'}
  const old=$('#image-preview-layer');if(old){if(old.dataset.url)URL.revokeObjectURL(old.dataset.url);old.remove()}
@@ -91,7 +91,7 @@ fileInput.addEventListener('change',async()=>{
 (async()=>{try{let items=(await QuranLocalStore.all()).filter(x=>x.kind==='footage'&&x.blob).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));if(!items.length){const legacy=await QuranLocalStore.get('active-background');if(legacy?.blob){const migrated={id:'footage-migrated-'+Date.now(),kind:'footage',name:legacy.name,type:legacy.type,updatedAt:legacy.updatedAt||Date.now(),blob:legacy.blob};await QuranLocalStore.put(migrated);await QuranLocalStore.remove('active-background');items=[migrated]}}if(items.length){const saved=items[0];$('#background-type').value='video';attachBackground(new File([saved.blob],saved.name,{type:saved.type||'video/mp4'}),saved.id)}await refreshFootageLibrary()}catch(e){console.warn('Could not restore local footage library',e)}})();
 $('#use-saved-videos').onclick=async()=>{const ids=Array.from(document.querySelectorAll('.saved-video-check:checked')).map(x=>x.value);if(!ids.length)return setStatus('Select one or more saved videos first.',true);const all=await QuranLocalStore.all();activeBackgroundFiles=all.filter(x=>ids.includes(x.id)&&x.blob).map(x=>new File([x.blob],x.name,{type:x.type||x.blob.type||'video/mp4'}));activeBackgroundFile=activeBackgroundFiles[0]||null;if(activeBackgroundFile)attachBackground(activeBackgroundFile);$('#background-type').value=$('#background-type').value==='image'?'mixed':'video';$('#file-name').textContent=activeBackgroundFiles.length+' saved video(s) selected';updateBackgroundMode();setStatus('Saved videos selected for this project.')};
 $('#use-saved-images').onclick=async()=>{
- stopContinuousPlayback();const ids=Array.from(document.querySelectorAll('.saved-image-check:checked')).map(x=>x.value);if(!ids.length)return setStatus('Select one or more saved images first.',true);const all=await QuranLocalStore.all();activeBackgroundImages=all.filter(x=>ids.includes(x.id)&&x.blob).map(x=>new File([x.blob],x.name,{type:x.type||x.blob.type||'image/jpeg'})).slice(0,20);$('#background-type').value=activeBackgroundFiles.length?'mixed':'image';$('#image-count').textContent=activeBackgroundImages.length+' saved image(s) selected';activePreviewImageUrls.forEach(URL.revokeObjectURL);activePreviewImageUrls=activeBackgroundImages.map(f=>URL.createObjectURL(f));activePreviewImageIndex=0;let layer=$('#image-preview-layer');if(!layer){layer=document.createElement('img');layer.id='image-preview-layer';layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';$('#canvas').prepend(layer)}layer.src=activePreviewImageUrls[0];updateBackgroundMode();setStatus('Saved images selected for this project.')};
+ stopContinuousPlayback();const ids=Array.from(document.querySelectorAll('.saved-image-check:checked')).map(x=>x.value);if(!ids.length)return setStatus('Select one or more saved images first.',true);const all=await QuranLocalStore.all();activeBackgroundImages=all.filter(x=>ids.includes(x.id)&&x.blob).map(x=>new File([x.blob],x.name,{type:x.type||x.blob.type||'image/jpeg'})).slice(0,20);activeBackgroundImages=await usableImages(activeBackgroundImages);$('#background-type').value=activeBackgroundFiles.length?'mixed':'image';$('#image-count').textContent=activeBackgroundImages.length+' saved image(s) selected';activePreviewImageUrls.forEach(URL.revokeObjectURL);activePreviewImageUrls=activeBackgroundImages.map(f=>URL.createObjectURL(f));activePreviewImageIndex=0;let layer=$('#image-preview-layer');if(!layer){layer=document.createElement('img');layer.id='image-preview-layer';layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';$('#canvas').prepend(layer)}layer.src=activePreviewImageUrls[0];updateBackgroundMode();setStatus('Saved images selected for this project.')};
 $('#aspect-ratio').addEventListener('change',e=>{$('#canvas').dataset.ratio=e.target.value;$('#aspect-label').textContent=(e.target.value==='portrait'?'9:16':'16:9')+' · Preview'});
 $('#source-volume').addEventListener('input',e=>{const v=Number(e.target.value);$('#mute-state').textContent=v+'%'+(v===0?' · Muted':'');const video=$('#uploaded-video');if(video){video.volume=v/100;video.muted=v===0}});
 $$('.style-choice').forEach(b=>b.onclick=()=>{$$('.style-choice').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');$('#canvas').dataset.style=b.dataset.style});
@@ -181,7 +181,7 @@ async function toggleContinuous(mode){
  if(!tracks.length)throw new Error('No recitation tracks found for this selection.');
  await startContinuousPlayback(tracks,mode);
 }
-async function startCanvasPreview(){try{await toggleContinuous('preview')}catch(error){stopContinuousPlayback();setStatus(error.message,true)}}
+async function startCanvasPreview(){try{activeBackgroundImages=await usableImages(activeBackgroundImages);await toggleContinuous('preview')}catch(error){stopContinuousPlayback();setStatus(error.message,true)}}
 
 let visualPreviewTimer=null,visualPreviewIndex=0,visualPreviewRunning=false,visualPreviewUrls=[];
 function stopVisualPreview(message='Preview stopped'){
@@ -223,7 +223,67 @@ $('#reset-preferences').addEventListener('click',()=>{try{localStorage.removeIte
 
 var applyingPreferences=false;
 const reciterSelect=$('#reciter'),surahSelect=$('#surah');let currentVerses=[];
-function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7'}
+// Background pictures are opened as they arrive: a broken one is set aside, a very large one made smaller.
+const readyImages=new WeakMap(),LARGEST_SIDE=2560;
+async function readyImage(file){
+  if(readyImages.has(file))return readyImages.get(file);
+  const url=URL.createObjectURL(file);let result=null;
+  try{
+    const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url});
+    const scale=Math.min(1,LARGEST_SIDE/Math.max(image.naturalWidth,image.naturalHeight));
+    let sound=scale===1&&image.naturalWidth>0;
+    if(sound&&image.decode)sound=await image.decode().then(()=>true,()=>false);
+    if(sound)result=file;
+    else if(image.naturalWidth){
+      const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.92));
+      if(blob)result=new File([blob],file.name,{type:'image/jpeg'});
+    }
+  }catch(error){result=null}
+  URL.revokeObjectURL(url);
+  readyImages.set(file,result);if(result)readyImages.set(result,result);
+  return result;
+}
+async function usableImages(files){
+  const good=[],bad=[];
+  for(const file of files){const ready=await readyImage(file);if(ready)good.push(ready);else bad.push(file)}
+  if(bad.length){
+    const names=bad.map(f=>f.name).join(', ');
+    showProblem((bad.length===1?'This picture cannot be opened and was left out: ':'These pictures cannot be opened and were left out: ')+names+(good.length?'. The others will be used.':'. Choose another picture.'),
+      [{label:bad.length===1?'Delete it from saved':'Delete them from saved',run:()=>deleteSavedImages(bad)}]);
+  }
+  return good;
+}
+async function deleteSavedImages(files){
+  const all=await QuranLocalStore.all();
+  for(const item of all)if(item.kind==='background-image'&&files.some(f=>f.name===item.name&&f.size===item.blob?.size))await QuranLocalStore.remove(item.id);
+  await refreshFootageLibrary();
+}
+// What went wrong, in the middle of the screen, with a way to put it right.
+function showProblem(message,actions=[]){
+  let box=$('#problem-dialog');
+  if(!box){
+    box=document.createElement('dialog');box.id='problem-dialog';box.className='sleep-timer-dialog tile-dialog';box.setAttribute('aria-label','Something needs attention');
+    box.innerHTML='<div class="sleep-timer-panel"><div class="problem-text" role="alert"></div><div class="problem-actions"></div><button type="button" class="secondary">Close</button></div>';
+    box.querySelector('button').onclick=()=>box.close();
+    document.body.append(box);
+  }
+  const text=box.querySelector('.problem-text'),row=box.querySelector('.problem-actions');
+  if(!box.open){text.replaceChildren();row.replaceChildren()}
+  if([...text.children].some(p=>p.textContent===message))return;
+  const line=document.createElement('p');line.textContent=message;text.append(line);
+  const wanted=[...actions];
+  if(/background (media|video|image)/i.test(message))wanted.push({label:'Choose a picture',run:()=>$('#image-files').click()});
+  if(/reciter|recitation|audio/i.test(message))wanted.push({label:'Change reciter',run:()=>setTimeout(()=>{$('#reciter').scrollIntoView({block:'center'});$('#reciter').focus()},50)});
+  for(const action of wanted){
+    if([...row.children].some(b=>b.textContent===action.label))continue;
+    const button=document.createElement('button');button.type='button';button.className='primary';button.textContent=action.label;
+    button.onclick=()=>{box.close();action.run()};row.append(button);
+  }
+  if(!box.open)box.showModal();
+}
+function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7';if(error&&document.body.dataset.view==='quranvideo')showProblem(message)}
 function fillReciters(){const preferred=$('#pref-reciter');preferred.innerHTML='<option value="">Ask me each time</option>'+QuranData.availableReciters.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join('');preferred.value=readPreferences().reciter;reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.availableReciters.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+(r.arabicName?' · '+r.arabicName:'')+'</option>').join('')}
 let surahLoadGeneration=0;
 async function loadSurahs(){
@@ -412,6 +472,7 @@ function ensureExportPanel(){
 }
 function updateExportProgress(stage,percent,detail){ensureExportPanel();$('#export-stage').textContent=stage;$('#export-percent').textContent=Math.round(percent)+'%';$('#export-progress').value=Math.max(0,Math.min(100,percent));$('#export-detail').textContent=detail||''}
 async function startAutomaticRender(){
+ activeBackgroundImages=await usableImages(activeBackgroundImages);
  const backgroundType=$('#background-type').value;if((backgroundType==='video'||backgroundType==='mixed')&&!activeBackgroundFiles.length&&!activeBackgroundFile)throw new Error('Choose or reuse at least one background video.');if((backgroundType==='image'||backgroundType==='mixed')&&!activeBackgroundImages.length)throw new Error('Choose or reuse at least one background image.');
  if(!reciterSelect.value)throw new Error('Choose a reciter first.');
  if(!currentVerses.length)throw new Error(QuranData.textEditionForReciter(reciterSelect.value)?'Wait for the selected Surah text to finish loading.':'This riwayah has no verified digital Arabic text in the app. Quran Studio will not substitute Hafs or generate a mismatched video; use its matching printed Mushaf until a text source is verified.');
