@@ -119,10 +119,22 @@
     const byId=new Map(availableReciters.map(item=>[item.id,item]));
     // A recitation with verse timing replaces the whole-Surah copy of the same one.
     const identities=new Set(availableReciters.filter(item=>item.source!=='mp3quran-surah').map(item=>normalizeReciterName(item.name)));
+    // The same reciter and riwayah is listed once, however each catalogue spells the riwayah.
+    const riwayahKey=codes=>(codes||[]).map(code=>code.replace(/_al_/g,'_').replace(/_abu_/g,'_abi_').replace(/[^a-z]/g,'')).sort().join('+');
+    const labels=new Map(RIWAYAT.map(([label,codes])=>[riwayahKey(codes),label.replace(/ \(.*\)$/,'')]));
+    additions.forEach(item=>{
+      const key=riwayahKey(item.riwayahCodes),label=labels.get(key);
+      const base=item.name.replace(/\s*\[.*$/,'');
+      if(label){item.name=base+' ['+label+']';item.arabicName=item.arabicName.replace(/\[.*\]/,'['+label+']')}
+      const twins=[...byId.values()].filter(other=>other.source==='mp3quran-surah'&&riwayahKey(other.riwayahCodes)===key&&normalizeReciterName(other.baseName)===normalizeReciterName(base));
+      const held=Array.isArray(item.coverageSurahs)?item.coverageSurahs.length:114;
+      // Keep the whole-Surah copy only when it holds more Surahs than the timed one.
+      twins.forEach(other=>{if(held>=other.total)byId.delete(other.id)});
+      if(held<114)item.name+=' · '+held+' Surahs, verse by verse';
+    });
     additions.forEach(item=>{
       const identity=normalizeReciterName(item.name);
       if(!identities.has(identity)){
-        byId.forEach((other,id)=>{if(other.source==='mp3quran-surah'&&normalizeReciterName(other.name)===identity)byId.delete(id)});
         byId.set(item.id,item);identities.add(identity)
       }
     });

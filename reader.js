@@ -228,10 +228,7 @@
     if (loadedTextEdition.startsWith('unsupported:')) {
       $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
       $('#surah-jump').value = surah;
-      $('#verses').innerHTML = verses.map((v, i) => {
-        if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play the opening basmalah">▶</button>') + '</div><p class="reader-note">' + (v.audioOnly === false ? 'The opening basmalah is included in the first ayah audio segment.' : 'Opening basmalah audio segment.') + ' </p></article>';
-        return '<article class="verse audio-only" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span><button type="button" data-act="play" aria-label="Play verse ' + v.numberInSurah + '">▶</button></div></article>';
-      }).join('') + (surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '');
+      $('#verses').innerHTML = surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '';
       $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1, mode));
       return;
     }
@@ -261,6 +258,11 @@
   let qmPage = 0, qmTurn = 0;
   const qmActive = () => !!$('#verses .qm-host');
   const arabicName = n => info(n)?.name || nameOf(n);
+  function follow(element, block) {
+    const box = element.getBoundingClientRect(), player = $('.player')?.getBoundingClientRect();
+    const bottom = player && player.height && player.top > innerHeight / 3 ? player.top : innerHeight - 80;
+    if (box.top < 70 || box.bottom > bottom) element.scrollIntoView({ block });
+  }
   function qmMark(scroll) {
     const ayah = Number(verses[current]?.numberInSurah);
     let first = null;
@@ -269,7 +271,7 @@
       el.classList.toggle('active', on);
       if (on) first = first || el;
     });
-    if (scroll && mode === 'listen' && first) first.scrollIntoView({ block: 'center' });
+    if (scroll && mode === 'listen' && first) follow(first, 'center');
   }
   async function qmShow(page, scroll) {
     const host = $('#verses .qm-host'), turn = ++qmTurn;
@@ -352,10 +354,13 @@
       ? 'Arabic text and waqf signs are loaded from the ' + (textLabels[textEdition]||textEdition) + ' edition. Saktah is a brief pause without breathing; its positions can vary by transmission route. Check route-specific saktah with a qualified teacher and the matching printed Mushaf.'
       : 'No verified digital text is available for this riwayah in the app. Hafs text is not substituted; use the printed Mushaf shown below.';
     $('#player-title').textContent = nameOf(surah) + ' · ' + label(v.numberInSurah);
-    if (scroll) requestAnimationFrame(() => {
+    if (scroll && !v.audioOnly) requestAnimationFrame(() => {
       if (qmActive()) { if (current === 0) window.scrollTo(0, 0); } // the page scrolls itself
       else if (current === 0) { $('.main').scrollTop = 0; window.scrollTo(0, 0); }
-      else document.querySelector('.verse.active')?.scrollIntoView({ block: mode === 'read' ? 'start' : 'center' });
+      else {
+        const active = document.querySelector('.verse.active');
+        if (active) mode === 'read' ? active.scrollIntoView({ block: 'start' }) : follow(active, 'center');
+      }
       touched = false;
     });
   }

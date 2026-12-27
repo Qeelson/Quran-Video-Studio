@@ -60,3 +60,15 @@ a.primary,.riwayah-mushaf-fallback a.primary{color:var(--on-primary)!important}
 
 /* Keep the top controls below the phone's notification bar. */
 body[data-view=reader] .reader-bar{padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:6px}
+/* The app's own dropdown list. */
+.ui-sheet{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
+.ui-sheet-box{display:flex;flex-direction:column;width:100%;max-width:520px;max-height:78vh;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}
+.ui-sheet-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;font-size:15px}
+.ui-sheet-close{width:40px;height:40px;flex:none;border-radius:999px;border:1px solid var(--line);background:var(--inset);color:var(--text);cursor:pointer}
+.ui-sheet-search{width:100%;box-sizing:border-box;margin-bottom:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--text);font:inherit}
+.ui-sheet-list{position:relative;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px}
+.ui-sheet-list button{flex:none;text-align:left;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.ui-sheet-list button[aria-selected=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold);font-weight:600}
+.ui-sheet-list button[hidden]{display:none}
+.ui-sheet-list button:disabled{opacity:.5}
+.ui-sheet-box:has(.ui-sheet-search){height:78vh}
