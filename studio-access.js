@@ -9,7 +9,7 @@
   const PRICE_NOTE = '';
   const DURATIONS = { 7: '7 days', 30: '1 month', 365: '1 year', 0: 'Lifetime' };
   const BLOCKED_URL = 'https://qeelson.github.io/Quran-Video-Studio/blocked.json';
-  const LOCKED_VIEWS = ['studio', 'quranvideo', 'azkarstudio', 'duastudio', 'editor', 'projects', 'settings'];
+  const LOCKED_VIEWS = ['studio', 'quranvideo', 'azkarstudio', 'hadithstudio', 'duastudio', 'editor', 'projects', 'settings'];
   const DAY = 86400000, $ = selector => document.querySelector(selector);
   const read = key => { try { return localStorage.getItem('qsAccess.' + key) || ''; } catch (e) { return ''; } };
   const write = (key, value) => { try { localStorage.setItem('qsAccess.' + key, value); } catch (e) { console.warn(e); } };

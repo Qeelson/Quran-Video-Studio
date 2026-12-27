@@ -87,7 +87,10 @@
     const why = make('details', 'hadith-why');
     why.append(make('summary', null, 'Explanation'), make('p', null, text.ex));
     card.append(head, make('h3', null, item[1]), arabic, english, why, make('p', 'hadith-credit', 'Source: HadeethEnc.com'));
-    body.append(card);
+    const video = make('button', 'secondary hadith-more', 'Make video');
+    video.type = 'button';
+    video.addEventListener('click', () => window.QuranHadithVideo?.open(screen.id));
+    body.append(card, video);
     const at = screen.set.indexOf(screen.id), steps = make('div', 'hadith-steps');
     [['← Previous', -1], ['Next →', 1]].forEach(([label, by]) => {
       const b = make('button', 'secondary', label);
@@ -98,17 +101,20 @@
     body.append(steps);
   }
 
+  async function fullText() {
+    if (full) return full;
+    const count = Math.max(...data.items.map(i => i[3])) + 1;
+    const all = await Promise.all(Array.from({ length: count }, (_, n) => part(n)));
+    const index = new Map();
+    data.items.forEach(item => { const t = all[item[3]][item[0]]; index.set(item[0], plain(item[1] + ' ' + t.en + ' ' + t.ar)); });
+    return (full = index);
+  }
   let searching = 0;
   async function results(query) {
     const run = ++searching;
     const words = plain(query).split(/\s+/).filter(Boolean);
     body.replaceChildren(make('p', 'hadith-credit', 'Searching…'));
-    if (!full) {
-      const count = Math.max(...data.items.map(i => i[3])) + 1;
-      const all = await Promise.all(Array.from({ length: count }, (_, n) => part(n)));
-      full = new Map();
-      data.items.forEach(item => { const t = all[item[3]][item[0]]; full.set(item[0], plain(item[1] + ' ' + t.en + ' ' + t.ar)); });
-    }
+    await fullText();
     if (run !== searching) return;
     const found = data.items.filter(item => words.every(w => full.get(item[0]).includes(w)));
     body.replaceChildren(make('p', 'hadith-credit', found.length ? found.length + ' found' : 'No hadith matches that search.'));
@@ -145,6 +151,14 @@
     render(); window.scrollTo(0, 0);
   });
   window.QuranHadith = {
+    async get(id) { await load(); const item = byId.get(id); return { item, text: (await part(item[3]))[id] }; },
+    async topicList() { await load(); return data.topics; },
+    async find(query, topic) {
+      await load();
+      let items = topic === 'saved' ? saved().map(id => byId.get(id)).filter(Boolean) : topic ? inTopic(topic) : data.items;
+      if (query) { const index = await fullText(), words = plain(query).split(/\s+/).filter(Boolean); items = items.filter(item => words.every(w => index.get(item[0]).includes(w))); }
+      return items;
+    },
     topics() { trail = [{ kind: 'home' }]; search.value = ''; render(); window.scrollTo(0, 0); },
     saved() { trail = [{ kind: 'home' }]; push({ kind: 'saved' }); },
     search() { window.scrollTo(0, 0); search.focus(); }

@@ -74,8 +74,9 @@
       case 'azkar': return [home, ['surahs', 'Categories', press('#azkar-back')], ['tasbih', 'Tasbih', send('go', 'tasbih')], display];
       case 'hadith': return [home, ['surahs', 'Topics', () => window.QuranHadith?.topics()], ['bookmark', 'Saved', () => window.QuranHadith?.saved()], ['search', 'Search', () => window.QuranHadith?.search()]];
       case 'quranvideo': return [home, ['settings', 'Settings', send('go', 'settings')], ['play', 'Preview', press('#play-preview')], ['create', 'Create', press('#auto-create')]];
+      case 'hadithstudio': return [home, ['studio', 'Studio', send('go', 'studio')], ['play', 'Preview', press('#hv-preview')], ['create', 'Create', press('#hv-create')]];
       case 'azkarstudio': return [home, ['play', 'Preview', press('#azkar-video-preview')], ['create', 'Create', press('#azkar-video-generate')]];
-      case 'studio': return [home, ['studio', 'Quran video', send('go', 'quranvideo')], ['dua', 'Azkar & Dua', send('go', 'azkarstudio')], ['projects', 'Projects', send('go', 'projects')]];
+      case 'studio': return [home, ['studio', 'Quran video', send('go', 'quranvideo')], ['dua', 'Azkar & Dua', send('go', 'azkarstudio')], ['surahs', 'Hadith', send('go', 'hadithstudio')], ['projects', 'Projects', send('go', 'projects')]];
       case 'settings': case 'editor': return [home, ['studio', 'Quran video', send('go', 'quranvideo')]];
       default: return main();
     }

@@ -100,7 +100,7 @@
 <div id="studio-continue"></div>
 <div class="studio-category-grid">
 <button type="button" class="studio-category-card" data-go="quranvideo"><span class="studio-category-icon"><svg aria-hidden="true"><use href="#i-quran"/></svg></span><span class="eyebrow">01 · QURAN</span><h3>Quran Video</h3><p>Use the existing Quran video creator with recitation, Arabic verses, translations and backgrounds.</p><span class="studio-category-action">Open Quran Video →</span></button>
-<button type="button" class="studio-category-card" data-go="azkarstudio"><span class="studio-category-icon"><svg aria-hidden="true"><use href="#i-azkar"/></svg></span><span class="eyebrow">02 · REMEMBRANCE</span><h3>Azkar &amp; Dua Video</h3><p>Select azkar or duas, customize the scene, preview and generate a video.</p><span class="studio-category-action">Open Azkar &amp; Dua Video →</span></button>
+<button type="button" class="studio-category-card" data-go="azkarstudio"><span class="studio-category-icon"><svg aria-hidden="true"><use href="#i-azkar"/></svg></span><span class="eyebrow">02 · REMEMBRANCE</span><h3>Azkar &amp; Dua Video</h3><p>Select azkar or duas, customize the scene, preview and generate a video.</p><span class="studio-category-action">Open Azkar &amp; Dua Video →</span></button><button type="button" class="studio-category-card" data-go="hadithstudio"><span class="studio-category-icon"><svg aria-hidden="true"><use href="#i-hadith"/></svg></span><span class="eyebrow">03 · HADITH</span><h3>Hadith Video</h3><p>Choose a hadith from al-Bukhari or Muslim, add a background and your voice.</p><span class="studio-category-action">Open Hadith Video →</span></button>
 </div></section>
 <section id="azkarstudio-view" class="hidden">
 <div class="intro"><div><span class="eyebrow">STUDIO · AZKAR &amp; DUA VIDEO</span><h2>Create an Azkar or Dua video.</h2><p>Select azkar or duas from the library, add your background and preview the sequence.</p></div><button type="button" class="secondary" data-go="studio">← Studio</button></div>
@@ -125,7 +125,26 @@
 <div class="field-group"><label for="azkar-video-arabic-size">ARABIC TEXT SIZE</label><input id="azkar-video-arabic-size" type="range" min="24" max="64" value="38"></div>
 <div class="field-group"><label><input type="checkbox" id="azkar-video-show-translation" checked> Show translation</label></div>
 <button type="button" class="primary full" id="azkar-video-generate">✦ Generate Azkar video</button><p class="fine-print">Rendering happens on your device. Keep this page open until it finishes.</p></section></div></section>
-<section id="quranvideo-view" class="hidden">
+<section id="hadithstudio-view" class="hidden">
+<div class="intro"><div><span class="eyebrow">STUDIO · HADITH VIDEO</span><h2>Create a Hadith video.</h2><p>One whole hadith, with its source on screen.</p></div><button type="button" class="secondary" data-go="studio">← Studio</button></div>
+<section class="panel"><span class="eyebrow">01 · HADITH</span><p id="hv-chosen" class="hv-chosen">No hadith chosen yet.</p>
+<div class="field-group"><select id="hv-topic" aria-label="Choose a topic"><option value="">Choose a topic…</option></select></div>
+<div class="field-group"><input id="hv-search" type="search" placeholder="Or search hadiths…" aria-label="Search hadiths"></div><div id="hv-results"></div></section>
+<section class="panel"><span class="eyebrow">02 · PREVIEW</span>
+<div class="azkar-video-canvas" id="hv-canvas" data-ratio="portrait"><div class="azkar-video-backdrop" id="hv-backdrop"></div><canvas id="hv-overlay" aria-hidden="true"></canvas></div>
+<p class="hint" id="hv-length"></p><button type="button" class="secondary full" id="hv-preview">▶ Preview video</button></section>
+<section class="panel"><span class="eyebrow">03 · SCENE</span>
+<div class="field-group"><label for="hv-media">BACKGROUND PICTURE OR VIDEO</label><input id="hv-media" type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple><p class="hint" id="hv-media-note">Choose a new file or tap a saved one.</p><div class="saved-background-picker" id="hv-saved"></div><input type="hidden" id="hv-type" value="image"></div>
+<div class="field-group"><label for="hv-aspect">VIDEO FORMAT</label><select id="hv-aspect"><option value="portrait">Portrait · 9:16</option><option value="landscape">Landscape · 16:9</option></select></div>
+<div class="field-group"><label for="hv-show">SHOW</label><select id="hv-show"><option value="both">Arabic and English</option><option value="ar">Arabic only</option><option value="en">English only</option></select></div>
+<div class="field-group"><label for="hv-style">TEXT STYLE</label><select id="hv-style"><option value="classic">Classic</option><option value="minimal">Minimal</option><option value="cinematic">Cinematic</option></select></div>
+<div class="field-group"><label for="hv-size">ARABIC TEXT SIZE</label><input id="hv-size" type="range" min="24" max="64" value="38"></div></section>
+<section class="panel"><span class="eyebrow">04 · SOUND</span><p class="hint" id="hv-sound-note">Silent. Each screen is timed to its length.</p>
+<button type="button" class="secondary full" id="hv-record">🎙 Record my voice</button>
+<div class="field-group"><label for="hv-audio">OR ADD AN AUDIO FILE</label><input id="hv-audio" type="file" accept="audio/*"></div>
+<button type="button" class="secondary full" id="hv-sound-remove" hidden>Remove sound</button></section>
+<button type="button" class="primary full" id="hv-create">✦ Create Hadith video</button><p class="hint" id="hv-status" role="status" aria-live="polite"></p><div id="hv-download"></div></section>
+      <section id="quranvideo-view" class="hidden">
         <div class="intro"><div><h2>Bring the words to life.</h2><p>Create a beautiful Quran video with recitation and synchronized subtitles.</p></div><button type="button" class="secondary" data-go="settings"><svg class="ui-icon" aria-hidden="true"><use href="#i-settings"/></svg> Video settings</button></div>
         <div class="workspace-grid"><section class="panel media-panel"><div class="panel-heading"><div><span class="eyebrow">PROJECT MEDIA</span><h3>Media library</h3></div><span class="number">01</span></div><div id="media-panel-content"></div><p class="hint media-hint">Your selected clips and images are used as the visual track for this recitation.</p></section>
           <section class="panel preview-panel">
@@ -221,6 +240,7 @@
   <script src="./studio-settings.js"></script>
   <script src="./toolbar.js"></script><script src="./back.js"></script><script src="./share-about.js"></script><script src="./hijri.js"></script>
 <script src="./hadith.js"></script>
+<script src="./hadith-studio.js"></script>
   <script src="./backup.js"></script>
   <script src="./welcome.js"></script>
 <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error));</script>
