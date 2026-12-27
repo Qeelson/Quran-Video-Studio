@@ -78,7 +78,9 @@ def chain(i):
     while i and str(i) in cats and str(i) not in out:
         out.insert(0, str(i)); i = cats[str(i)].get('parent_id')
     return out
-kept.sort(key=lambda k: (k['words'], int(k['id'])))
+# Reports that name the Prophet come first; within each group, shortest first.
+prophet = re.compile('ﷺ|رسول الله|النبي|نبي الله')
+kept.sort(key=lambda k: (0 if prophet.search(norm(k['ar'])) else 1, k['words'], int(k['id'])))
 items, used = [], collections.defaultdict(set)
 shutil.rmtree('data/hadith', ignore_errors=True); os.makedirs('data/hadith')
 for n in range(0, len(kept), 100):
