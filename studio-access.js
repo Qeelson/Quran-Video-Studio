@@ -2,8 +2,8 @@
 // The owner signs "this device, until this day" with a private key that never leaves their phone.
 // The app holds only the matching public key, so nobody else can make codes.
 (() => {
-  // Paste the owner's public key between the quotes. While it is empty, Studio stays open to everyone.
-  const OWNER_KEY = '';
+  // The owner's public key. Safe to publish: it can check codes but cannot make them.
+  const OWNER_KEY = 'BKouc4a8tY-A5GHB4yTAJ0KSvDZtDErgyOyXHEEtvl3zRV8tK5wQZDoGsbZ5gWiPtA9M9hHRHpzWMqSP6WG0cKQ';
   const CONTACT = '2348066826663';
   const BLOCKED_URL = 'https://qeelson.github.io/Quran-Video-Studio/blocked.json';
   const LOCKED_VIEWS = ['studio', 'quranvideo', 'azkarstudio', 'duastudio', 'editor', 'projects', 'settings'];
