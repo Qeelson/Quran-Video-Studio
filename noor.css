@@ -211,3 +211,21 @@ body.bar-hidden #toolbar{display:none}
 .rc-surah .surah-item{flex:1;min-width:0}
 .rc-download{flex:none;width:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font-size:18px;cursor:pointer}
 .rc-download:disabled{color:var(--green)}
+
+/* Asking for and giving Studio access */
+.whatsapp-button{display:flex;align-items:center;justify-content:center;gap:8px;background:#1f7a4d!important;color:#fff!important;border:0;text-decoration:none}
+.whatsapp-button[hidden]{display:none}
+.whatsapp-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.studio-lock-box{margin:auto}
+.studio-lock-box select,.code-maker select{width:100%;min-height:44px}
+.studio-reminder a{color:var(--primary);font-weight:700}
+.access-list,.access-rows,.access-details{display:flex;flex-direction:column;gap:8px}
+.access-summary{margin:8px 0 0;font-weight:700}
+.access-person{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.access-person b{min-width:0;overflow-wrap:anywhere}
+.access-person span{flex:none;font-size:11px}
+.access-active{color:var(--green)}.access-soon{color:var(--gold);font-weight:700}.access-expired{color:var(--muted)}
+.access-details{padding:10px 4px}
+.access-details a.secondary{text-align:center;text-decoration:none}
+/* The locked screen runs to the bottom edge, with the menu floating over it. */
+#studio-lock{inset:0;z-index:29;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
