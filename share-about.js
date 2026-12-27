@@ -69,11 +69,12 @@
       b.dataset.share = 'verse'; b.setAttribute('aria-label', 'Share this verse as a picture');
       tools.append(b);
     });
-    const save = $('#s1-daily-bookmark');
-    if (save && !$('#s1-daily-share')) {
-      const b = button('⤴ Share', { id: 's1-daily-share', className: 'secondary' });
+    const reference = $('#s1-daily-reference');
+    if (reference && !$('#s1-daily-share')) {
+      const b = button('⤴', { id: 's1-daily-share', title: 'Share this ayah' });
+      b.setAttribute('aria-label', 'Share this ayah');
       b.dataset.share = 'daily';
-      save.after(b);
+      reference.after(b);
     }
   }
   window.addEventListener('click', event => {
