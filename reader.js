@@ -228,10 +228,7 @@
     if (loadedTextEdition.startsWith('unsupported:')) {
       $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
       $('#surah-jump').value = surah;
-      $('#verses').innerHTML = verses.map((v, i) => {
-        if (!v.numberInSurah) return '<article class="verse bismillah" data-index="' + i + '"><div class="verse-tools">' + (v.audioOnly === false ? '' : '<button type="button" data-act="play" aria-label="Play the opening basmalah">▶</button>') + '</div><p class="reader-note">' + (v.audioOnly === false ? 'The opening basmalah is included in the first ayah audio segment.' : 'Opening basmalah audio segment.') + ' </p></article>';
-        return '<article class="verse audio-only" data-index="' + i + '"><div class="verse-tools"><span class="verse-number">' + v.numberInSurah + '</span><button type="button" data-act="play" aria-label="Play verse ' + v.numberInSurah + '">▶</button></div></article>';
-      }).join('') + (surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '');
+      $('#verses').innerHTML = surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '';
       $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1, mode));
       return;
     }
@@ -261,6 +258,11 @@
   let qmPage = 0, qmTurn = 0;
   const qmActive = () => !!$('#verses .qm-host');
   const arabicName = n => info(n)?.name || nameOf(n);
+  function follow(element, block) {
+    const box = element.getBoundingClientRect(), player = $('.player')?.getBoundingClientRect();
+    const bottom = player && player.height && player.top > innerHeight / 3 ? player.top : innerHeight - 80;
+    if (box.top < 70 || box.bottom > bottom) element.scrollIntoView({ block });
+  }
   function qmMark(scroll) {
     const ayah = Number(verses[current]?.numberInSurah);
     let first = null;
@@ -269,7 +271,7 @@
       el.classList.toggle('active', on);
       if (on) first = first || el;
     });
-    if (scroll && mode === 'listen' && first) first.scrollIntoView({ block: 'center' });
+    if (scroll && mode === 'listen' && first) follow(first, 'center');
   }
   async function qmShow(page, scroll) {
     const host = $('#verses .qm-host'), turn = ++qmTurn;
@@ -352,10 +354,13 @@
       ? 'Arabic text and waqf signs are loaded from the ' + (textLabels[textEdition]||textEdition) + ' edition. Saktah is a brief pause without breathing; its positions can vary by transmission route. Check route-specific saktah with a qualified teacher and the matching printed Mushaf.'
       : 'No verified digital text is available for this riwayah in the app. Hafs text is not substituted; use the printed Mushaf shown below.';
     $('#player-title').textContent = nameOf(surah) + ' · ' + label(v.numberInSurah);
-    if (scroll) requestAnimationFrame(() => {
+    if (scroll && !v.audioOnly) requestAnimationFrame(() => {
       if (qmActive()) { if (current === 0) window.scrollTo(0, 0); } // the page scrolls itself
       else if (current === 0) { $('.main').scrollTop = 0; window.scrollTo(0, 0); }
-      else document.querySelector('.verse.active')?.scrollIntoView({ block: mode === 'read' ? 'start' : 'center' });
+      else {
+        const active = document.querySelector('.verse.active');
+        if (active) mode === 'read' ? active.scrollIntoView({ block: 'start' }) : follow(active, 'center');
+      }
       touched = false;
     });
   }
@@ -538,6 +543,60 @@
     remember(time);
     try { await whole.play(); } catch (e) { if (e.name !== 'AbortError') whole.onerror(); }
   }
+  // Plain streaming, for audio the gapless player cannot use: whole-Surah files with verse
+  // timing (too long to decode on a phone) and servers that only allow direct playback.
+  let plainKey = '';
+  async function playPlain(index, time = 0) {
+    silence();
+    const mine = run, track = tracks.find(t => t.numberInSurah === verses[index]?.numberInSurah);
+    if (!track) { wantPlay = false; updatePlayButton(); status('This reciter has no audio for this verse.'); return; }
+    whole = whole || new Audio();
+    const timed = Number.isFinite(track.segmentStartMs);
+    const urls = [track.audioUrl, ...(track.audioSecondary || [])];
+    const failed = () => { if (mine !== run) return; wantPlay = false; updatePlayButton(); status('This reciter’s audio could not be loaded. Check your connection or choose another reciter.'); };
+    const load = async n => {
+      let url = urls[n];
+      if (url.startsWith('offline:')) url = URL.createObjectURL(await (await QuranOffline.response(url)).blob());
+      if (mine !== run) return;
+      if (whole.dataset.src !== urls[n] || whole.ended || whole.error) { whole.src = url; whole.dataset.src = urls[n]; }
+      const start = timed ? track.segmentStartMs / 1000 : 0;
+      const resume = time > start && (!timed || time < track.segmentEndMs / 1000) ? time : start;
+      if (timed || resume) whole.currentTime = resume;
+      try { await whole.play(); }
+      catch (e) {
+        if (mine !== run || e.name === 'AbortError') return;
+        if (e.name === 'NotAllowedError') { wantPlay = false; updatePlayButton(); status('Tap play to continue.'); return; }
+        if (urls[n + 1]) return load(n + 1);
+        failed();
+      }
+    };
+    const heard = i => document.dispatchEvent(new CustomEvent('quran:ayah-played', { detail: { surah, ayah: Number(verses[i]?.numberInSurah) || 0 } }));
+    const ended = () => {
+      if (mine !== run) return;
+      if (repeatMode === 'ayah') { whole.currentTime = timed ? track.segmentStartMs / 1000 : 0; whole.play(); return; }
+      if (!timed && index + 1 < verses.length) return playPlain(index + 1);
+      if (repeatMode === 'surah') return playPlain(0);
+      finishSurah();
+    };
+    whole.onplaying = () => status('');
+    whole.onerror = failed;
+    whole.onended = ended;
+    whole.ontimeupdate = () => {
+      if (mine !== run || !wantPlay) return;
+      if (timed) {
+        const now = whole.currentTime * 1000;
+        const playing = tracks.find(t => t.numberInSurah === verses[current]?.numberInSurah);
+        if (repeatMode === 'ayah' && playing && now >= playing.segmentEndMs) { whole.currentTime = playing.segmentStartMs / 1000; return; }
+        const found = tracks.find(t => now >= t.segmentStartMs && now < t.segmentEndMs);
+        const i = found ? verses.findIndex(v => v.numberInSurah === found.numberInSurah) : -1;
+        if (i >= 0 && i !== current) { select(i, true); setMediaSession(); heard(i); }
+      }
+      if (Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(whole.currentTime); }
+    };
+    mode = 'listen'; wantPlay = true; runSleepTimer(); select(index, true); updatePlayButton(); status('Preparing recitation…');
+    remember(time); setMediaSession(); heard(index);
+    await load(0).catch(failed);
+  }
   function silence() {
     whole?.pause();
     run++; clearInterval(monitor);
@@ -551,7 +610,7 @@
     wantPlay = false;
     // Still loading: drop it. Already playing: freeze the clock, keeping everything loaded.
     if (item) { ctx.suspend(); if (mode === 'listen') remember(positionIn(item)); }
-    else silence();
+    else { if (whole && !whole.paused) { pendingSeek = whole.currentTime; if (mode === 'listen') remember(pendingSeek); } silence(); }
     status(''); pauseSleepTimer(); updatePlayButton(); updateNativePlayback(false);
   }
   function playingItem() {
@@ -653,6 +712,7 @@
         }
         tracks = result.bismillah ? [result.bismillah, ...result.ayahs] : result.ayahs; tracksKey = key; buffers.clear();
       }
+      if (plainKey === reciterId() || tracks.some(t => Number.isFinite(t.segmentStartMs))) return playPlain(current, time);
       const batch = [];
       for (let i = current; batch.length < FIRST_BATCH && i < verses.length; i++) { batch.push(i); if (repeatMode === 'ayah') break; }
       let done = 0, cursor = 0;
@@ -672,6 +732,8 @@
       nextIndex = following(batch[batch.length - 1]);
     } catch (e) {
       if (mine !== run) return;
+      // The audio is known but could not be processed: stream it directly instead.
+      if (tracksKey === key) { plainKey = reciterId(); return playPlain(current, time); }
       silence(); wantPlay = false; updatePlayButton();
       status(e.message || 'Could not load the recitation. Check your internet connection.');
       return;
