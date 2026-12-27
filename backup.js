@@ -7,7 +7,7 @@
   const KEYS=['quranStudioProfile','quranStudioTheme','quranStudioPageColour','quranStudioPageColour2','quranStudioPreferences','quranStudioSession',
     'quranStudioStage2','quranStudioStage3','quranStudioStage4','quranStudioReadingStreak','quranStudioTasbih',
     'quranStudioAzkarPreferences','quranStudioAzkarProgress','quranStudioAzkarFavourites','quranStudioAzkarLast',
-    'quranStudioDuaFavourites','quranStudioReciterFavourites','quranStudioReciterRecent','quranStudioDuaRecent','quranStudioDuaArabicSize',
+    'quranStudioDuaFavourites','qsAccess.people','quranStudioReciterFavourites','quranStudioReciterRecent','quranStudioDuaRecent','quranStudioDuaArabicSize',
     'quran-studio-azkar-studio-settings','quran-studio-dua-studio-settings'];
   const allowed=key=>KEYS.includes(key)||key.startsWith('quran-studio-timings-v2-')||key.startsWith('quran-studio-lines-v1-');
 
