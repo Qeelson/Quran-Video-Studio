@@ -864,11 +864,12 @@
     const total = place && info(place.surah)?.numberOfAyahs;
     return total ? '<span class="continue-progress" aria-hidden="true"><u style="width:' + Math.min(100, Math.round(100 * place.ayah / total)) + '%"></u></span>' : '';
   }
+  // Home leaves the video to Studio, where it is made.
   function continueCards(onHome) {
     const p = profile(), studio = studioSession(), cards = [];
     if (p.read && !onHome) cards.push({ go: 'read', icon: 'quran', title: 'Continue reading', text: nameOf(p.read.surah) + ' · ' + label(p.read.ayah), at: p.read.at });
     if (p.listen && !onHome) cards.push({ go: 'listen', icon: 'listen', title: 'Continue listening', text: nameOf(p.listen.surah) + ' · ' + label(p.listen.ayah), at: p.listen.at });
-    if (studio) cards.push({ go: 'studio', icon: 'studio', title: 'Continue your video', text: nameOf(studio.surah) + ' · from verse ' + studio.start + (Number(studio.end) ? ' to ' + studio.end : ''), at: studio.at });
+    if (studio && !onHome) cards.push({ go: 'studio', icon: 'studio', title: 'Continue your video', text: nameOf(studio.surah) + ' · from verse ' + studio.start + (Number(studio.end) ? ' to ' + studio.end : ''), at: studio.at });
     return cards.sort((a, b) => b.at - a.at).map(c => '<button type="button" class="continue-card" data-continue="' + c.go + '"><svg><use href="#i-' + c.icon + '"/></svg><span><b>' + c.title + '</b><small>' + esc(c.text) + '</small></span><i>→</i>' + progress(c.go === 'studio' ? null : p[c.go]) + '</button>').join('');
   }
   function renderCards() {
@@ -877,7 +878,19 @@
     $('#home-continue').innerHTML = '<div class="empty-continue"><b>' + (read ? esc(nameOf(read.surah)) + ' · ' + label(read.ayah) : 'Begin with Al-Fatihah') + '</b><button type="button" class="secondary" ' + (read ? 'data-continue="read"' : 'data-surah="1"') + '>Continue reading</button>' +
       (listen ? '<button type="button" class="secondary home-listen" data-continue="listen" aria-label="Continue listening: ' + esc(nameOf(listen.surah) + ' · ' + label(listen.ayah)) + '">▶ Continue listening</button>' : '') + '</div>' + continueCards(true);
     $('#profile-continue').innerHTML = cards || '<p class="reader-note">Nothing yet.</p>';
+    renderStudioContinue();
   }
+  function renderStudioContinue() {
+    let host = $('#studio-continue');
+    if (!host) {
+      host = Object.assign(document.createElement('div'), { id: 'studio-continue' });
+      $('#studio-view > .intro').after(host);
+    }
+    const video = studioSession();
+    host.innerHTML = video ? '<button type="button" class="continue-card" data-continue="studio"><svg><use href="#i-studio"/></svg><span><b>Continue your video</b><small>' + esc(nameOf(video.surah) + ' · from verse ' + video.start + (Number(video.end) ? ' to ' + video.end : '')) + '</small></span><i>→</i></button>' : '';
+  }
+  // The video in progress may have changed since Studio was last open.
+  document.addEventListener('viewchange', event => { if (event.detail === 'studio') renderStudioContinue(); });
   function renderProfile() {
     const p = profile();
     if (document.activeElement !== $('#profile-name')) $('#profile-name').value = p.name || '';

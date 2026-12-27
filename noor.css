@@ -183,7 +183,7 @@ body.bar-hidden #toolbar{display:none}
 
 /* The page fades away behind the floating bar, so nothing peeks out under it. */
 @media(max-width:850px){
-  body:not(.bar-hidden):not([data-view=reader])::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(84px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 62%);pointer-events:none;z-index:28}
+  body:not(.bar-hidden):not([data-view=reader])::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(84px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 62%);pointer-events:none;z-index:29}
 }
 
 /* Reciter pages */
@@ -229,3 +229,11 @@ body.bar-hidden #toolbar{display:none}
 .access-details a.secondary{text-align:center;text-decoration:none}
 /* The locked screen runs to the bottom edge, with the menu floating over it. */
 #studio-lock{inset:0;z-index:29;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+
+/* The video in progress, at the top of Studio */
+#studio-continue{flex:none}
+#studio-continue .continue-card{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 12px;padding:14px 16px;text-align:left;color:var(--text);font:inherit;cursor:pointer}
+#studio-continue svg{width:26px;height:26px;flex:none;color:var(--gold)}
+#studio-continue span{flex:1;min-width:0;display:grid}
+#studio-continue small{color:var(--muted)}
+#studio-continue i{font-style:normal;color:var(--gold)}
