@@ -147,3 +147,5 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--prim
 .studio-lock-box textarea,.code-maker textarea,.code-maker input{width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--text);font:inherit}
 .studio-lock-box a.primary{text-decoration:none;text-align:center}
 .studio-reminder{margin:8px 0;padding:10px 14px;border:1px solid var(--gold);border-radius:12px;background:var(--inset);text-align:center}
+.code-maker.hidden{display:none}
+.code-maker-toggle{display:block;width:100%;max-width:460px;margin:16px auto;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
