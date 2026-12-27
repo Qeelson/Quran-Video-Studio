@@ -879,7 +879,7 @@
     // A video left unfinished waits at the top of Studio, and the Home tile names it.
     const video = studioSession();
     $('#studio-continue').innerHTML = continueCards(true);
-    $('#home-studio-note').textContent = video ? 'Continue ' + nameOf(video.surah) + ' · ' + video.start + (Number(video.end) ? '–' + video.end : '') : 'Make a video';
+    $('#profile-studio-note').textContent = video ? 'Continue ' + nameOf(video.surah) + ' · ' + video.start + (Number(video.end) ? '–' + video.end : '') : 'Make a video';
     $('#profile-continue').innerHTML = cards || '<p class="reader-note">Nothing yet.</p>';
   }
   function renderProfile() {
