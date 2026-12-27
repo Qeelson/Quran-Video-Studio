@@ -123,10 +123,10 @@
   }
 
   function openMaker(open) {
-    const card = $('#code-maker'); if (!card) return;
-    card.classList.toggle('hidden', !open);
-    $('#code-maker-toggle').setAttribute('aria-expanded', String(open));
-    if (open) card.scrollIntoView({ block: 'nearest' });
+    const box = $('#code-maker-dialog'); if (!box) return;
+    if (open && !box.open) box.showModal();
+    if (!open && box.open) box.close();
+    $('#code-maker-toggle').setAttribute('aria-expanded', String(box.open));
   }
   function codeMaker(show) {
     let card = $('#code-maker');
@@ -134,15 +134,21 @@
       if (!show && !ownerKeyFile()) return;
       card = document.createElement('div');
       card.id = 'code-maker'; card.className = 'code-maker';
-      card.classList.add('hidden');
+      const box = document.createElement('dialog');
+      box.id = 'code-maker-dialog'; box.className = 'sleep-timer-dialog tile-dialog'; box.setAttribute('aria-label', 'Code maker');
+      box.innerHTML = '<div class="sleep-timer-panel"><button type="button" class="tile-close" aria-label="Close">✕</button></div>';
+      box.firstChild.append(card);
+      box.querySelector('.tile-close').onclick = () => openMaker(false);
+      box.addEventListener('click', e => { if (e.target === box) openMaker(false); });
       const toggle = document.createElement('button');
       toggle.type = 'button'; toggle.id = 'code-maker-toggle';
       toggle.innerHTML = '<svg aria-hidden="true"><use href="#i-key"/></svg><span><b>Code maker</b><small>Studio access</small></span>';
       toggle.setAttribute('aria-expanded', 'false');
-      toggle.onclick = () => openMaker(card.classList.contains('hidden'));
+      toggle.onclick = () => openMaker(true);
+      box.addEventListener('close', () => toggle.setAttribute('aria-expanded', 'false'));
       const settings = $('#profile-view .quick-grid [data-go="appsettings"]');
       settings.after(toggle);
-      settings.parentElement.after(card);
+      settings.parentElement.after(box);
     }
     const file = ownerKeyFile();
     card.innerHTML = '<h3>Code maker</h3>' + (file

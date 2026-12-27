@@ -173,5 +173,10 @@ body.bar-hidden #toolbar{display:none}
 /* Profile tiles */
 #profile-view .quick-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 #profile-view .quick-grid [aria-expanded=true]{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
-#backup-panel{margin-top:16px}
-#profile-view .quick-grid button:last-child:nth-child(odd){grid-column:1/-1}
+/* Profile popups, in the same style as the sleep timer */
+.tile-dialog{max-height:86vh;overflow:auto;overscroll-behavior:contain}
+.tile-dialog .sleep-timer-heading{align-items:flex-start}
+.tile-close{flex:none;width:44px;height:44px;min-height:44px;padding:0;border:1px solid var(--line);border-radius:50%;background:none;color:var(--text);cursor:pointer}
+#code-maker-dialog .tile-close{display:block;margin-left:auto}
+.tile-dialog .code-maker{border:0;margin:0;padding:0;background:none;box-shadow:none;max-width:none}
+.tile-dialog input[type=file]{width:100%;margin-top:10px}

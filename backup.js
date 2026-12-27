@@ -13,19 +13,22 @@
 
   const grid=view.querySelector('.quick-grid');
   grid.insertAdjacentHTML('beforeend','<button type="button" id="backup-toggle" aria-expanded="false" aria-controls="backup-panel"><svg aria-hidden="true"><use href="#i-download"/></svg><span><b>Backup</b><small>Save or restore</small></span></button>');
-  view.insertAdjacentHTML('beforeend',`<div class="panel hidden" id="backup-panel">
-      <h3>Backup and restore</h3>
+  view.insertAdjacentHTML('beforeend',`<dialog class="sleep-timer-dialog tile-dialog" id="backup-panel" aria-labelledby="backup-title"><div class="sleep-timer-panel">
+      <div class="sleep-timer-heading"><div><span class="eyebrow">YOUR DATA</span><h3 id="backup-title">Backup and restore</h3></div><button type="button" class="tile-close" aria-label="Close">✕</button></div>
       <p class="hint">Save your Hifz progress, reading plan, Ramadan records, circles, bookmarks, favourites and settings to a file. Keep it somewhere safe, or use it to move to a new phone. Videos, backgrounds and downloads are not included.</p>
       <div class="timing-toolbar"><button type="button" class="secondary" id="backup-save">Save backup</button><button type="button" class="secondary" id="backup-restore">Restore from file</button></div>
       <input type="file" id="backup-file" accept=".json,application/json">
       <p class="hint" id="backup-status" role="status"></p>
-    </div>`);
+    </div></dialog>`);
   const $=selector=>view.querySelector(selector);
   const status=message=>{$('#backup-status').textContent=message};
   const RESTORED='quranStudioRestored';
   const toggle=$('#backup-toggle'),panel=$('#backup-panel');
-  const openBackup=open=>{panel.classList.toggle('hidden',!open);toggle.setAttribute('aria-expanded',String(open));if(open)panel.scrollIntoView({block:'nearest'})};
-  toggle.addEventListener('click',()=>openBackup(panel.classList.contains('hidden')));
+  const openBackup=open=>{if(open&&!panel.open)panel.showModal();if(!open&&panel.open)panel.close();toggle.setAttribute('aria-expanded',String(panel.open))};
+  toggle.addEventListener('click',()=>openBackup(true));
+  panel.querySelector('.tile-close').addEventListener('click',()=>openBackup(false));
+  panel.addEventListener('click',event=>{if(event.target===panel)openBackup(false)});
+  panel.addEventListener('close',()=>toggle.setAttribute('aria-expanded','false'));
   document.addEventListener('viewchange',event=>{if(event.detail!=='profile')openBackup(false)});
 
   function collect(){

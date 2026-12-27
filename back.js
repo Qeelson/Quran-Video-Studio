@@ -39,10 +39,6 @@
     if (dialogs.length) { dialogs[dialogs.length - 1].close(); return true; }
     const panel = $('#colour-panel');
     if (panel && !panel.hidden) { panel.hidden = true; return true; }
-    const maker = $('#code-maker-toggle[aria-expanded=true]');
-    if (shown(maker)) { maker.click(); return true; }
-    const backup = $('#backup-toggle[aria-expanded=true]');
-    if (shown(backup)) { backup.click(); return true; }
     for (const s of ['#azkar-back', '#listen-back-reciters']) {
       if (shown($(s))) { $(s).click(); return true; }
     }
