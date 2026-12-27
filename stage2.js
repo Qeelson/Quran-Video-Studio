@@ -135,12 +135,12 @@
   function openReader(surah,ayah){
     const button=document.createElement('button');button.type='button';button.hidden=true;button.dataset.surah=String(surah);button.dataset.ayah=String(ayah);document.body.append(button);button.click();button.remove();
   }
-  function onClick(event){
+  async function onClick(event){
     const tab=event.target.closest('[data-s2-tab]');if(tab){openTab(tab.dataset.s2Tab);return}
     const button=event.target.closest('[data-s2-action]');if(!button)return;
     const action=button.dataset.s2Action,data=state(),current=practiceAyah();
     if(action==='show-word'){shown.add(Number(button.dataset.word));renderHifz();return}
-    if(action==='remove'){if(!window.confirm('Remove this ayah from your Hifz list?'))return;data.hifz=data.hifz.filter(x=>x.key!==button.dataset.key);write(data);render();return}
+    if(action==='remove'){if(!await QuranAsk('Remove this ayah from your Hifz list?','','Remove'))return;data.hifz=data.hifz.filter(x=>x.key!==button.dataset.key);write(data);render();return}
     if(action==='add-range'){addRange();return}
     if(action==='start-session'){startNext(true);return}
     if(action==='add-current'&&current){
@@ -176,7 +176,7 @@
     }
     if(action==='read-today'){readPage(planNumbers(data).done+1);return}
     if(action==='undo-today'){delete data.logs[today()];write(data);renderPlan();return}
-    if(action==='reset-plan'){if(!window.confirm('Reset your reading plan and its progress?'))return;data.plan=null;data.logs={};write(data);renderPlan()}
+    if(action==='reset-plan'){if(!await QuranAsk('Reset your reading plan?','Its progress will be cleared too.','Reset'))return;data.plan=null;data.logs={};write(data);renderPlan()}
   }
   function openItem(item){
     AyahPlayer.stop();

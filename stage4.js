@@ -209,13 +209,13 @@
     return circle.name+' · this week\n'+circle.members.map(m=>(weekPages(m)>=goal?'✅ ':'▫️ ')+m.name+': '+weekPages(m)+'/'+goal+' pages').join('\n')+'\nKhatmah '+k.round+': '+done+'/30 Juz done';
   }
   // A link sent by the group opens the app with the circle in the address.
-  function openLink() {
+  async function openLink() {
     if (!location.hash.startsWith('#circle=')) return;
     const link=location.href;
     history.replaceState(null,'',location.pathname+location.search);
     document.querySelector('[data-go="stage4"]')?.click();
     setTab('circles');
-    try { const circle=decode(link); if (window.confirm('Add or update the study circle “'+circle.name+'” on this device?')) { importCircle(link); setTab('circles'); } }
+    try { const circle=decode(link); if (await QuranAsk('Add or update the study circle “'+circle.name+'” on this device?','','Add')) { importCircle(link); setTab('circles'); } }
     catch (error) { status(error.message||'That circle link could not be read.', true); }
   }
   function render() {
@@ -291,7 +291,7 @@
     log.prayers={};document.querySelectorAll('[data-s4-prayer]').forEach(x=>log.prayers[x.dataset.s4Prayer]=x.checked);log.pages=pages;
     data.ramadan.logs[day]=log;save(data);return true;
   }
-  function onClick(event) {
+  async function onClick(event) {
     const tab=event.target.closest('[data-s4-tab]');if(tab){setTab(tab.dataset.s4Tab);return;}
     const dayButton=event.target.closest('[data-s4-day]');if(dayButton){chosenDay=dayButton.dataset.s4Day;renderRamadan();return;}
     const button=event.target.closest('[data-s4-action]');if(!button)return;
@@ -324,12 +324,12 @@
       if(!Number.isInteger(amount)||amount<1||amount>604)return status('Enter a whole number from 1 to 604.',true);
       member[field]=Number(member[field]||0)+amount;if(field==='pages'){member.weekPages=weekPages(member)+amount;member.week=weekStart();}save(data);renderCircles();status('Member progress updated.');
     } else if(action==='remove-member'){
-      const member=circle.members[Number(button.dataset.member)];if(!member||!window.confirm('Remove '+member.name+' from this circle?'))return;
+      const member=circle.members[Number(button.dataset.member)];if(!member||!await QuranAsk('Remove '+member.name+' from this circle?','','Remove'))return;
       circle.removed={...(circle.removed||{}),[lower(member.name)]:Date.now()};circle.members=circle.members.filter(m=>m!==member);
       for(const [n,item] of Object.entries(cleanKhatmah(circle.khatmah).juz))if(item.by===member.name&&!item.done)setJuz(circle,n,{by:''});
       save(data);renderCircles();status('Member removed.');
     } else if(action==='delete-circle'){
-      if(!window.confirm('Delete “'+circle.name+'” from this device?'))return;
+      if(!await QuranAsk('Delete “'+circle.name+'” from this device?','','Delete'))return;
       data.circles=data.circles.filter(c=>c.id!==circle.id);data.selectedCircle=data.circles[0]?.id||null;save(data);renderCircles();status('Study circle deleted from this device.');
     }
   }

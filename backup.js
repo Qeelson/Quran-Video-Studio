@@ -67,7 +67,7 @@
       if(!entries.length)throw new Error();
     }catch(_){status('That file is not a Quran Studio backup. Nothing was changed.');return}
     const saved=new Date(backup.savedAt),when=Number.isNaN(saved.getTime())?'':` saved on ${saved.toLocaleDateString()}`;
-    if(!confirm(`Restore the backup${when}? Your progress, records and settings on this device will be replaced by the ones in the file.`))return;
+    if(!await QuranAsk(`Restore the backup${when}?`,'Your progress, records and settings on this device will be replaced by the ones in the file.','Restore'))return;
     // Stop playback first so it cannot write its old position over the restored one.
     document.dispatchEvent(new CustomEvent('quran:inline-play'));
     const before=collect();

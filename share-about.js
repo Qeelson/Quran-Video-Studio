@@ -54,7 +54,7 @@
     try {
       await send(await picture(arabic.textContent.trim(), english?.textContent.trim() || '', reference, getComputedStyle(arabic).fontFamily));
     } catch (error) {
-      if (!/abort|cancel/i.test(error?.name + ' ' + error?.message)) alert('The picture could not be shared. Please try again.');
+      if (!/abort|cancel/i.test(error?.name + ' ' + error?.message)) showProblem('The picture could not be shared. Please try again.');
     }
   }
   const button = (label, extra) => {
