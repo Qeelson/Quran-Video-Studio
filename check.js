@@ -187,8 +187,9 @@ console.log('Android viewport, safe-area, touch-target and responsive-layout che
 
 // Native Android system bars must not overlay the Quran reader toolbar.
 if (!workflow.includes('WindowCompat.setDecorFitsSystemWindows(getWindow(), true)') ||
-    !workflow.includes('setStatusBarColor(Color.rgb(8, 26, 20))') ||
-    !workflow.includes('setNavigationBarColor(Color.rgb(8, 26, 20))')) {
+    !workflow.includes('QuranSystemBars.restore(') ||
+    !workflow.includes('registerPlugin(QuranSystemBars.class)') ||
+    !workflow.includes('setAppearanceLightStatusBars(!dark)')) {
   throw new Error('Android native status/navigation bar insets are not configured.');
 }
 const readerTheme = fs.readFileSync('theme.css','utf8');
