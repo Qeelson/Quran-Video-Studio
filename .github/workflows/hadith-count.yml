@@ -1,0 +1,19 @@
+name: Count hadith candidates
+on:
+  push:
+    branches: [hadith-count]
+    paths: ['tools/hadith_count.py', '.github/workflows/hadith-count.yml']
+permissions:
+  contents: write
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -u tools/hadith_count.py
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add hadith-candidates.json
+          git commit -m "Hadith candidate list"
+          git push
