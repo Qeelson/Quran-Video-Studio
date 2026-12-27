@@ -229,3 +229,11 @@ body.bar-hidden #toolbar{display:none}
 .access-details a.secondary{text-align:center;text-decoration:none}
 /* The locked screen runs to the bottom edge, with the menu floating over it. */
 #studio-lock{inset:0;z-index:29;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+/* About and update notice */
+#about-dialog a{color:var(--primary);overflow-wrap:anywhere}
+#about-dialog ul{padding-left:18px;display:grid;gap:8px;font-size:13px}
+#update-notice{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));max-width:520px;margin:auto;z-index:70;display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card);color:var(--text);border:1px solid var(--primary);border-radius:18px;box-shadow:var(--shadow)}
+#update-notice span{flex:1;display:grid}
+#update-notice small{color:var(--muted);font-size:11px}
+#update-notice a{padding:10px 14px;border-radius:20px;background:var(--primary);color:var(--card);text-decoration:none;font-size:13px;font-weight:600}
+#update-notice button{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}

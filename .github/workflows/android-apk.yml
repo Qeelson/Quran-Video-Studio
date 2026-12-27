@@ -38,6 +38,7 @@ on:
       - 'stage4.css'
       - 'toolbar.js'
       - 'back.js'
+      - 'share-about.js'
       - 'backup.js'
       - 'welcome.js'
       - 'mode.js'
@@ -80,13 +81,15 @@ jobs:
       - name: Prepare app web assets
         run: |
           mkdir -p www
-          cp index.html media-picker.js ayah-player.js recorded-audio.js library.js studio-settings.js app.js preview-engine.js split.js timing-editor.js reciters.js local-renderer.js local-store.js quran-data.js styles.css theme.css dua.css stage1.css stage1.js stage2.css stage2.js stage3.css stage3.js stage4.css stage4.js mushaf.js ui-select.js studio-access.js mushaf.css mushaf-layout.json reader.js azkar.js azkar-data.js hisnul-muslim-data.js azkar-studio.js dua-data.js toolbar.js back.js backup.js welcome.js mode.js noor.css khalaf-ayah-extractor.html khalaf-ayah-extractor.js icon.svg manifest.webmanifest sw.js www/
+          cp index.html media-picker.js ayah-player.js recorded-audio.js library.js studio-settings.js app.js preview-engine.js split.js timing-editor.js reciters.js local-renderer.js local-store.js quran-data.js styles.css theme.css dua.css stage1.css stage1.js stage2.css stage2.js stage3.css stage3.js stage4.css stage4.js mushaf.js ui-select.js studio-access.js mushaf.css mushaf-layout.json reader.js azkar.js azkar-data.js hisnul-muslim-data.js azkar-studio.js dua-data.js toolbar.js back.js share-about.js backup.js welcome.js mode.js noor.css khalaf-ayah-extractor.html khalaf-ayah-extractor.js icon.svg manifest.webmanifest sw.js www/
           cp -r fonts assets mushaf timings www/
+          # The app compares this with the newest release to offer an update.
+          echo '{"build":${{ github.run_number }}}' > www/build.json
       - name: Install Capacitor
         run: |
-          # Capacitor only builds plugins listed in package.json, so the Back button plugin is saved there.
-          npm install --save @capacitor/app@^7
-          npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/filesystem@^7 @capacitor/share@^7 @capacitor/local-notifications@^7 @capacitor/geolocation@^7
+          # Capacitor only builds plugins listed in package.json, so they are saved there.
+          npm install --save @capacitor/app@^7 @capacitor/filesystem@^7 @capacitor/share@^7 @capacitor/local-notifications@^7 @capacitor/geolocation@^7
+          npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
       - name: Add Android platform
         run: npx cap add android
       - name: Apply Quran Studio launcher icon
@@ -448,7 +451,10 @@ jobs:
           permissions = [
             '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
             '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />',
-            '    <uses-permission android:name="android.permission.WAKE_LOCK" />'
+            '    <uses-permission android:name="android.permission.WAKE_LOCK" />',
+            '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+            '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+            '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
           ]
           s=s.replace('<application', '\n'.join(permissions) + '\n    <application', 1)
           service = '    <service android:name=".QuranPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>'
