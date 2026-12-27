@@ -292,12 +292,14 @@
       const item = await QuranLocalStore.get(url.slice('offline:'.length));
       return item?.blob ? new Response(item.blob) : new Response(null, { status: 404 });
     },
-    async downloaded(reciter) { return new Set(Object.keys(packs()[reciter] || {}).map(Number)); }
+    async downloaded(reciter) { return new Set(Object.keys(packs()[reciter] || {}).map(Number)); },
+    saved: reciter => Object.keys(packs()[reciter] || {}).length,
+    has: (reciter, surah) => !!packs()[reciter]?.[surah]
   };
 
   let downloading = false;
   const say = (selector, message) => { const node = $(selector); if (node) node.textContent = message; };
-  async function download(wholeQuran, chosen, agreed) {
+  async function download(wholeQuran, chosen, agreed, number) {
     if (downloading) return;
     const reciter = chosen || $('#s3-reciter').value || profileReciter();
     const report = message => say('#s3-download-progress', message);
@@ -308,7 +310,7 @@
     try {
       try { await navigator.storage?.persist?.(); } catch (_) {}
       try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
-      list = wholeQuran ? (await QuranData.surahsForReciter(reciter)).map(s => Number(s.number)) : [Number($('#s3-surah').value || 1)];
+      list = wholeQuran ? (await QuranData.surahsForReciter(reciter)).map(s => Number(s.number)) : [Number(number || $('#s3-surah').value || 1)];
       if (!list.length) throw new Error('This reciter has no Surahs to download.');
       for (const surah of list) {
         if (downloadCancelled) break;
@@ -401,6 +403,8 @@
     mushaf: reciter => downloadMushaf(reciter, true),
     audio: reciter => download(true, reciter, true),
     estimate, reciter: profileReciter,
+    surah: (reciter, number) => download(false, reciter, true, number),
+    remove: (reciter, what) => deleteDownload(reciter + '|' + what),
     busy: () => downloading,
     stop: () => { downloadCancelled = true; }
   };

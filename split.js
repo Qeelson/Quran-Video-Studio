@@ -197,5 +197,5 @@
     return {duration,pauses:pauses(buffer,start,duration).map(p=>p*duration),
       words:measured(reciter,surah,ayah,arabic,buffer,start,duration),manual:corrections(reciter,surah)[ayah]||{}};
   }
-  window.QuranSplit={lines,words,translation,schedule,at,pauses,load,timing,corrections,correct};
+  window.QuranSplit={timed:reciter=>reciter in TIMED,lines,words,translation,schedule,at,pauses,load,timing,corrections,correct};
 })();
