@@ -250,3 +250,10 @@ body.bar-hidden #toolbar{display:none}
 #s1-daily-reference{margin-left:auto}
 #s1-daily-share{flex:none;width:32px;height:32px;min-height:32px;margin:-6px 0;padding:0;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text);font-size:15px;line-height:1;box-shadow:none}
 @media(max-width:359px){#home-view .home-head h2{font-size:21px}#home-view .home-head{gap:6px}#hijri-date{margin-right:2px;padding:6px}}
+
+/* Loading bar beside the preview clock */
+#preview-loading{flex:1 1 0;min-width:70px;margin-left:8px;display:grid;gap:5px}
+#preview-loading[hidden]{display:none}
+.preview-loading-track{display:block;height:8px;border-radius:999px;background:var(--inset);border:1px solid var(--line);overflow:hidden}
+.preview-loading-track i{display:block;height:100%;width:0;border-radius:999px;background:var(--primary);transition:width .25s}
+#preview-loading small{font-size:11px;color:var(--muted);text-align:right}
