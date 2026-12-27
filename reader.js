@@ -875,7 +875,11 @@
     const cards = continueCards(), { read, listen } = profile();
     // Home has one card for both: reading always, listening once there is a place to return to.
     $('#home-continue').innerHTML = '<div class="empty-continue"><b>' + (read ? esc(nameOf(read.surah)) + ' · ' + label(read.ayah) : 'Begin with Al-Fatihah') + '</b><button type="button" class="secondary" ' + (read ? 'data-continue="read"' : 'data-surah="1"') + '>Continue reading</button>' +
-      (listen ? '<button type="button" class="secondary home-listen" data-continue="listen" aria-label="Continue listening: ' + esc(nameOf(listen.surah) + ' · ' + label(listen.ayah)) + '">▶ Continue listening</button>' : '') + '</div>' + continueCards(true);
+      (listen ? '<button type="button" class="secondary home-listen" data-continue="listen" aria-label="Continue listening: ' + esc(nameOf(listen.surah) + ' · ' + label(listen.ayah)) + '">▶ Continue listening</button>' : '') + '</div>';
+    // A video left unfinished waits at the top of Studio, and the Home tile names it.
+    const video = studioSession();
+    $('#studio-continue').innerHTML = continueCards(true);
+    $('#home-studio-note').textContent = video ? 'Continue ' + nameOf(video.surah) + ' · ' + video.start + (Number(video.end) ? '–' + video.end : '') : 'Make a video';
     $('#profile-continue').innerHTML = cards || '<p class="reader-note">Nothing yet.</p>';
   }
   function renderProfile() {
@@ -1135,7 +1139,7 @@
     if (view !== 'reader' && mode !== 'listen') pause();
     if (view === 'appsettings') renderSettings();
     highlightNav();
-    if (view === 'home' || view === 'profile') refresh();
+    if (view === 'home' || view === 'profile' || view === 'studio') refresh();
     if (view === 'quran') renderList();
     if (view !== 'reader') { $('.main').scrollTop = 0; window.scrollTo(0, 0); }
   });
