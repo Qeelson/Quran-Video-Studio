@@ -11,8 +11,10 @@
     'quran-studio-azkar-studio-settings','quran-studio-dua-studio-settings'];
   const allowed=key=>KEYS.includes(key)||key.startsWith('quran-studio-timings-v2-')||key.startsWith('quran-studio-lines-v1-');
 
-  view.insertAdjacentHTML('beforeend',`<h3 class="section-title">Backup and restore</h3>
-    <div class="panel">
+  const grid=view.querySelector('.quick-grid');
+  grid.insertAdjacentHTML('beforeend','<button type="button" id="backup-toggle" aria-expanded="false" aria-controls="backup-panel"><svg aria-hidden="true"><use href="#i-download"/></svg><span><b>Backup</b><small>Save or restore</small></span></button>');
+  view.insertAdjacentHTML('beforeend',`<div class="panel hidden" id="backup-panel">
+      <h3>Backup and restore</h3>
       <p class="hint">Save your Hifz progress, reading plan, Ramadan records, circles, bookmarks, favourites and settings to a file. Keep it somewhere safe, or use it to move to a new phone. Videos, backgrounds and downloads are not included.</p>
       <div class="timing-toolbar"><button type="button" class="secondary" id="backup-save">Save backup</button><button type="button" class="secondary" id="backup-restore">Restore from file</button></div>
       <input type="file" id="backup-file" accept=".json,application/json">
@@ -21,6 +23,10 @@
   const $=selector=>view.querySelector(selector);
   const status=message=>{$('#backup-status').textContent=message};
   const RESTORED='quranStudioRestored';
+  const toggle=$('#backup-toggle'),panel=$('#backup-panel');
+  const openBackup=open=>{panel.classList.toggle('hidden',!open);toggle.setAttribute('aria-expanded',String(open));if(open)panel.scrollIntoView({block:'nearest'})};
+  toggle.addEventListener('click',()=>openBackup(panel.classList.contains('hidden')));
+  document.addEventListener('viewchange',event=>{if(event.detail!=='profile')openBackup(false)});
 
   function collect(){
     const data={};
@@ -72,6 +78,7 @@
   let restored=false;
   try{restored=sessionStorage.getItem(RESTORED)==='1';sessionStorage.removeItem(RESTORED)}catch(_){}
   if(restored){
+    openBackup(true);
     status('Backup restored. If you use reminders, turn them on again on this device.');
     show('profile');
   }

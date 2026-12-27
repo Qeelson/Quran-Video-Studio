@@ -126,7 +126,7 @@
     const card = $('#code-maker'); if (!card) return;
     card.classList.toggle('hidden', !open);
     $('#code-maker-toggle').setAttribute('aria-expanded', String(open));
-    $('#code-maker-toggle').textContent = open ? 'Close Code maker' : 'Code maker';
+    if (open) card.scrollIntoView({ block: 'nearest' });
   }
   function codeMaker(show) {
     let card = $('#code-maker');
@@ -136,10 +136,13 @@
       card.id = 'code-maker'; card.className = 'code-maker';
       card.classList.add('hidden');
       const toggle = document.createElement('button');
-      toggle.type = 'button'; toggle.id = 'code-maker-toggle'; toggle.className = 'code-maker-toggle';
-      toggle.textContent = 'Code maker'; toggle.setAttribute('aria-expanded', 'false');
+      toggle.type = 'button'; toggle.id = 'code-maker-toggle';
+      toggle.innerHTML = '<svg aria-hidden="true"><use href="#i-key"/></svg><span><b>Code maker</b><small>Studio access</small></span>';
+      toggle.setAttribute('aria-expanded', 'false');
       toggle.onclick = () => openMaker(card.classList.contains('hidden'));
-      $('#profile-view').prepend(toggle, card);
+      const settings = $('#profile-view .quick-grid [data-go="appsettings"]');
+      settings.after(toggle);
+      settings.parentElement.after(card);
     }
     const file = ownerKeyFile();
     card.innerHTML = '<h3>Code maker</h3>' + (file
@@ -192,7 +195,7 @@
   document.addEventListener('click', event => {
     if (!event.target.closest('#page-title') || document.body.dataset.view !== 'profile') return;
     taps = Date.now() - last < 1500 ? taps + 1 : 1; last = Date.now();
-    if (taps === 7) { codeMaker(true); openMaker(true); $('#code-maker').scrollIntoView({ block: 'start' }); }
+    if (taps === 7) { codeMaker(true); openMaker(true); }
   });
 
   new MutationObserver(() => { guard(); if (document.body.dataset.view === 'profile') codeMaker(); else openMaker(false); })
