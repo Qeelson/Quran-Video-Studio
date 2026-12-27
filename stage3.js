@@ -303,7 +303,8 @@
     if (downloading) return;
     const reciter = chosen || $('#s3-reciter').value || profileReciter();
     const report = message => say('#s3-download-progress', message);
-    if (wholeQuran && !agreed && !window.confirm('Download the whole Quran by ' + reciterTitle(reciter) + '?\n\nThis can use about 0.5–1.5 GB of storage and data. Wi-Fi is best.')) return;
+    if (wholeQuran && !agreed && !await QuranAsk('Download the whole Quran by ' + reciterTitle(reciter) + '?', 'This can use about 0.5–1.5 GB of storage and data. Wi-Fi is best.', 'Download')) return;
+    if (downloading) return;
     downloading = true; downloadCancelled = false;
     $('#s3-download').disabled = $('#s3-download-all').disabled = $('#s3-download-mushaf').disabled = true;
     let lock = null, finished = 0, list = [], ok = false;
@@ -342,7 +343,8 @@
     const report = message => say('#s3-download-progress', message);
     const edition = QuranData.textEditionForReciter(reciter);
     if (!edition) return report('There is no Mushaf to download for this reciter\'s riwayah yet.');
-    if (!agreed && !window.confirm('Download the Mushaf for reading without internet?\n\n' + (edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.')) return;
+    if (!agreed && !await QuranAsk('Download the Mushaf for reading without internet?', (edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.', 'Download')) return;
+    if (downloading) return;
     downloading = true; downloadCancelled = false;
     const buttons = ['#s3-download', '#s3-download-all', '#s3-download-mushaf'].map(id => $(id));
     buttons.forEach(button => button.disabled = true);
@@ -432,7 +434,7 @@
   }
   async function deleteDownload(key) {
     const [reciter, surah] = key.split('|');
-    if (surah === 'all' && !window.confirm('Delete every downloaded Surah by ' + reciterTitle(reciter) + '?')) return;
+    if (surah === 'all' && !await QuranAsk('Delete every downloaded Surah by ' + reciterTitle(reciter) + '?', '', 'Delete')) return;
     const all = packs();
     const numbers = surah === 'all' ? Object.keys(all[reciter] || {}) : [surah];
     for (const n of numbers) {

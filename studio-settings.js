@@ -39,7 +39,7 @@
     } catch (error) { summary.textContent = 'Could not read saved files on this device.'; clear.disabled = true; }
   }
   clear.addEventListener('click', async () => {
-    if (!confirm('Delete all saved background videos and images from this device?')) return;
+    if (!await QuranAsk('Delete all saved backgrounds?', 'This removes every saved background video and image from this device.', 'Delete')) return;
     clear.disabled = true;
     try { for (const item of await backgrounds()) await QuranLocalStore.remove(item.id); }
     finally { count(); }

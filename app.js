@@ -260,6 +260,18 @@ async function deleteSavedImages(files){
   for(const item of all)if(item.kind==='background-image'&&files.some(f=>f.name===item.name&&f.size===item.blob?.size))await QuranLocalStore.remove(item.id);
   await refreshFootageLibrary();
 }
+// A yes-or-no question in the app's own style, instead of the phone's plain popup.
+// Resolves true only when the action button is tapped; Back and Escape mean no.
+window.QuranAsk=(title,detail='',action='OK')=>new Promise(resolve=>{
+  const box=document.createElement('dialog');box.className='sleep-timer-dialog tile-dialog ask-dialog';box.setAttribute('aria-label',title);
+  box.innerHTML='<div class="sleep-timer-panel"><div class="sleep-timer-heading"><h3></h3></div><p></p><div class="ask-actions"><button type="button" class="secondary">Cancel</button><button type="button" class="primary"></button></div></div>';
+  box.querySelector('h3').textContent=title;
+  const text=box.querySelector('p');text.textContent=detail;text.hidden=!detail;
+  const [no,yes]=box.querySelectorAll('button');yes.textContent=action;
+  no.onclick=()=>box.close();yes.onclick=()=>box.close('yes');
+  box.addEventListener('close',()=>{box.remove();resolve(box.returnValue==='yes')});
+  document.body.append(box);box.showModal();
+});
 // What went wrong, in the middle of the screen, with a way to put it right.
 function showProblem(message,actions=[]){
   let box=$('#problem-dialog');
