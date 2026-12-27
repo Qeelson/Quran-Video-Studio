@@ -1,6 +1,27 @@
+// Recitation files for preview and video. A weak connection often drops one verse,
+// so every address is tried several times before giving up.
+window.QuranAudio={
+  async load(track,context){
+    const urls=[track.audioUrl,...(track.audioSecondary||[])].filter((url,index,all)=>url&&all.indexOf(url)===index);
+    let lastError=null;
+    for(let attempt=0;attempt<4;attempt++){
+      if(attempt)await new Promise(resolve=>setTimeout(resolve,attempt*1500));
+      for(const url of urls){
+        const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),45000);
+        try{
+          const response=await fetch(url,{mode:'cors',cache:attempt?'reload':'force-cache',signal:abort.signal});
+          if(!response.ok)throw new Error('Audio server returned HTTP '+response.status);
+          return {url,buffer:await context.decodeAudioData(await response.arrayBuffer())};
+        }catch(error){lastError=error}
+        finally{clearTimeout(timer)}
+      }
+    }
+    throw new Error('Could not load recitation audio for verse '+track.numberInSurah+'. Check your internet connection and try again. ('+(lastError?.message||'audio unavailable')+')');
+  }
+};
 /* On-device renderer: records a canvas composition and recitation audio locally. */
 window.QuranLocalRenderer = {
- async render({videoFile,videoFiles=[],backgroundImages=[],audioTracks,verses,options,onProgress}){
+ async render({videoFile,videoFiles=[],backgroundImages=[],audioTracks,verses,options,onProgress,onLoad}){
   const footageFiles=videoFiles.length?videoFiles:(videoFile?[videoFile]:[]);
   if(!footageFiles.length&&!backgroundImages.length)throw new Error('Choose one or more background videos or at least one image.');
   if(backgroundImages.length>20)throw new Error('Select no more than 20 background images.');
@@ -30,7 +51,7 @@ window.QuranLocalRenderer = {
   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000,audioBitsPerSecond:160000});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=e=>{failed=e.error||new Error('Browser video recorder failed.')};
   let current=0,elapsed=0,total=0,raf=0,failed=null;
-  const decodedTracks=[],decodedByUrl=new Map();for(const track of audioTracks){const urls=[track.audioUrl,...(track.audioSecondary||[])].filter((url,index,all)=>url&&all.indexOf(url)===index);let lastError;let buffer=null;for(const url of urls){try{if(decodedByUrl.has(url)){buffer=decodedByUrl.get(url);break}const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)throw new Error('Audio server returned HTTP '+response.status);const bytes=await response.arrayBuffer();buffer=await audioContext.decodeAudioData(bytes);decodedByUrl.set(url,buffer);break}catch(error){lastError=error}}if(!buffer)throw new Error('Could not load recitation audio for verse '+track.numberInSurah+'. '+(lastError?.message||'The audio server may be blocking browser access.'));const start=Number.isFinite(track.segmentStartMs)?track.segmentStartMs/1000:0;const end=Number.isFinite(track.segmentEndMs)?track.segmentEndMs/1000:buffer.duration;if(start<0||end<=start||end>buffer.duration+.25)throw new Error('Invalid verse timing data for verse '+track.numberInSurah+'.');decodedTracks.push({track,buffer,start,end,duration:end-start});if(decodedTracks.reduce((a,b)=>a+b.duration,0)>900)throw new Error('Choose a shorter verse range: one export is limited to 15 minutes.');onProgress?.(Math.round(decodedTracks.length/audioTracks.length*10))}
+  const decodedTracks=[],decodedByUrl=new Map();for(const [position,track] of audioTracks.entries()){onLoad?.(position,audioTracks.length);let buffer=decodedByUrl.get(track.audioUrl);if(!buffer){buffer=(await window.QuranAudio.load(track,audioContext)).buffer;decodedByUrl.set(track.audioUrl,buffer)}const start=Number.isFinite(track.segmentStartMs)?track.segmentStartMs/1000:0;const end=Number.isFinite(track.segmentEndMs)?track.segmentEndMs/1000:buffer.duration;if(start<0||end<=start||end>buffer.duration+.25)throw new Error('Invalid verse timing data for verse '+track.numberInSurah+'.');decodedTracks.push({track,buffer,start,end,duration:end-start});if(decodedTracks.reduce((a,b)=>a+b.duration,0)>900)throw new Error('Choose a shorter verse range: one export is limited to 15 minutes.');onProgress?.(Math.round(decodedTracks.length/audioTracks.length*10))}
   const durations=decodedTracks.map(item=>item.duration);if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations.');total=durations.reduce((a,b)=>a+b,0);
   const scheduledSources=[];let audioStart=0;
   await document.fonts?.ready;

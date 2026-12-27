@@ -242,6 +242,12 @@ body.bar-hidden #toolbar{display:none}
 #problem-dialog .problem-text p{margin:0 0 10px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .problem-actions{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
 #problem-dialog button{width:100%;margin:0}
+/* Questions before downloading or deleting */
+.ask-dialog h3{margin:0;font-size:20px;line-height:1.35;overflow-wrap:anywhere}
+.ask-dialog p{margin:10px 0 0;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.ask-actions{display:flex;gap:10px;margin-top:18px}
+.ask-dialog .ask-actions button{flex:1;margin:0}
+.ask-dialog .ask-actions button.primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
 /* Islamic date on Home */
 #hijri-date{margin-left:auto;margin-right:8px;max-width:112px;text-align:center;line-height:1.35;padding:7px 10px;border:1px solid var(--line);border-radius:18px;background:var(--card);align-self:center}
 #hijri-date b{display:block;font-size:12px;color:var(--primary)}
@@ -250,3 +256,10 @@ body.bar-hidden #toolbar{display:none}
 #s1-daily-reference{margin-left:auto}
 #s1-daily-share{flex:none;width:32px;height:32px;min-height:32px;margin:-6px 0;padding:0;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text);font-size:15px;line-height:1;box-shadow:none}
 @media(max-width:359px){#home-view .home-head h2{font-size:21px}#home-view .home-head{gap:6px}#hijri-date{margin-right:2px;padding:6px}}
+
+/* Loading bar beside the preview clock */
+#preview-loading{flex:1 1 0;min-width:70px;margin-left:8px;display:grid;gap:5px}
+#preview-loading[hidden]{display:none}
+.preview-loading-track{display:block;height:8px;border-radius:999px;background:var(--inset);border:1px solid var(--line);overflow:hidden}
+.preview-loading-track i{display:block;height:100%;width:0;border-radius:999px;background:var(--primary);transition:width .25s}
+#preview-loading small{font-size:11px;color:var(--muted);text-align:right}

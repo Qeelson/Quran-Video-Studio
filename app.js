@@ -102,13 +102,19 @@ function applyTextPosition(){const value=Number($('#text-position')?.value||80);
 let continuousContext=null,continuousSources=[],continuousBuffers=[],continuousGeneration=0,continuousPaused=false,continuousMode='preview',continuousStart=0,continuousDuration=0,continuousTimer=null;
 let previewTracks=[],previewIndex=0,previewPlaying=false;
 function clock(seconds){const n=Math.max(0,Math.floor(seconds||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
-function stopContinuousPlayback(){
+function stopContinuousPlayback(){previewLoading(null);
  continuousGeneration++;continuousSources.forEach(source=>{try{source.stop()}catch(error){}});continuousSources=[];continuousBuffers=[];continuousPaused=false;previewPlaying=false;clearInterval(continuousTimer);continuousTimer=null;
  if(continuousContext&&continuousContext.state!=='closed')continuousContext.close().catch(()=>{});continuousContext=null;
  if(window.QuranPreviewEngine)QuranPreviewEngine.stop();const video=$('#uploaded-video');if(video)video.pause();
  $('#play-preview').textContent='▶ Preview with recitation';$('#play-recitation').textContent='▶ Play recitation';$('#preview-state').textContent='Preview stopped';
 }
 function stopCanvasPreview(){stopContinuousPlayback()}
+// The bar beside the preview clock while backgrounds and recitation load. null hides it.
+function previewLoading(percent){
+ const box=$('#preview-loading');if(!box)return;box.hidden=percent===null;if(box.hidden)return;
+ const value=Math.round(Math.max(3,Math.min(100,percent)));box.setAttribute('aria-valuenow',value);box.querySelector('i').style.width=value+'%';box.querySelector('small').textContent='Loading '+value+'%';
+}
+let previewLoadRun=0;
 function showPreviewImageAt(index){
  const files=activeBackgroundImages;if(!files.length)return;
  if(activePreviewImageUrls.length!==files.length){activePreviewImageUrls.forEach(url=>URL.revokeObjectURL(url));activePreviewImageUrls=files.map(file=>URL.createObjectURL(file))}
@@ -119,24 +125,26 @@ function showPreviewImageAt(index){
 }
 async function startContinuousPlayback(tracks,mode){
  stopContinuousPlayback();const generation=continuousGeneration;continuousMode=mode;
+ if(mode==='preview')previewLoading(8);
  const previewSequence=mode==='preview'?getPreviewBackgroundSequence():[];const imageItems=previewSequence.filter(item=>item.kind==='image');
  if(mode==='preview'){
   $('#preview-state').textContent='Preparing preview 1%';
-  await QuranPreviewEngine.prepare(previewSequence,percent=>{$('#preview-state').textContent='Preparing preview '+Math.max(1,Math.round(percent*.45))+'% · Preparing backgrounds'});
+  await QuranPreviewEngine.prepare(previewSequence,percent=>{if(generation===continuousGeneration)previewLoading(8+percent*.22);$('#preview-state').textContent='Preparing preview '+Math.max(1,Math.round(percent*.45))+'% · Preparing backgrounds'});
   if(generation!==continuousGeneration)return;
  }
  continuousContext=new (window.AudioContext||window.webkitAudioContext)();
  await continuousContext.resume();
  const decodedByUrl=new Map(),buffers=[];
  for(let i=0;i<tracks.length;i++){
-  const urls=[tracks[i].audioUrl,...(tracks[i].audioSecondary||[])].filter(Boolean);let buffer=null,lastError=null,usedUrl='';
-  for(const url of urls){try{if(decodedByUrl.has(url)){buffer=decodedByUrl.get(url);usedUrl=url;break}const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)throw new Error('Audio server HTTP '+response.status);buffer=await continuousContext.decodeAudioData(await response.arrayBuffer());decodedByUrl.set(url,buffer);usedUrl=url;break}catch(error){lastError=error}}
+  const known=decodedByUrl.get(tracks[i].audioUrl);
+  const loaded=known||await QuranAudio.load(tracks[i],continuousContext);decodedByUrl.set(tracks[i].audioUrl,loaded);
   if(generation!==continuousGeneration)return;
-  if(!buffer)throw new Error('Could not load verse '+tracks[i].numberInSurah+' for gapless playback: '+(lastError?.message||'audio source unavailable'));
+  const {buffer,url:usedUrl}=loaded;
   const start=Number.isFinite(tracks[i].segmentStartMs)?tracks[i].segmentStartMs/1000:0;
   const end=Number.isFinite(tracks[i].segmentEndMs)?tracks[i].segmentEndMs/1000:buffer.duration;
   if(start<0||end<=start||end>buffer.duration+.25)throw new Error('Invalid verse timing data for verse '+tracks[i].numberInSurah+'.');
   buffers.push({buffer,start,end,duration:end-start,track:tracks[i],url:usedUrl});
+  if(mode==='preview')previewLoading(30+(i+1)/tracks.length*68);
   if(mode==='preview')$('#preview-state').textContent='Preparing preview '+Math.max(1,Math.round((imageItems.length+i+1)/Math.max(1,imageItems.length+tracks.length)*100))+'%';
   else audioStatus('Preparing continuous recitation '+Math.round((i+1)/tracks.length*100)+'%…');
  }
@@ -153,6 +161,7 @@ async function startContinuousPlayback(tracks,mode){
   source.onended=()=>{if(generation!==continuousGeneration)return;if(index===buffers.length-1){stopContinuousPlayback();if(mode==='preview'){previewPlaying=false;$('#preview-state').textContent='Preview complete';$('#play-preview').textContent='▶ Preview with recitation'}else{recitationBusy=false;$('#play-recitation').textContent='▶ Play recitation';audioStatus('Recitation finished.')}}};
   cursor+=item.duration;
  });
+ if(mode==='preview')previewLoading(null);
  continuousPaused=false;previewPlaying=mode==='preview';if(mode==='preview')$('#play-preview').textContent='Ⅱ Pause preview';else $('#play-recitation').textContent='Ⅱ Pause recitation';
  if(mode==='preview'&&previewSequence.length){QuranPreviewEngine.show(0,previewSequence);$('#preview-state').textContent='Preview ready · Playing';}
  let cumulative=[];let sum=0;buffers.forEach(item=>{cumulative.push(sum);sum+=item.duration});let lastPreviewMediaStep=0;
@@ -181,7 +190,13 @@ async function toggleContinuous(mode){
  if(!tracks.length)throw new Error('No recitation tracks found for this selection.');
  await startContinuousPlayback(tracks,mode);
 }
-async function startCanvasPreview(){try{activeBackgroundImages=await usableImages(activeBackgroundImages);await toggleContinuous('preview')}catch(error){stopContinuousPlayback();setStatus(error.message,true)}}
+async function startCanvasPreview(){
+ const run=++previewLoadRun;
+ // Pause and resume have nothing to load.
+ if(!(continuousContext&&continuousMode==='preview'))previewLoading(3);
+ try{activeBackgroundImages=await usableImages(activeBackgroundImages);await toggleContinuous('preview')}catch(error){stopContinuousPlayback();setStatus(error.message,true)}
+ finally{if(run===previewLoadRun)previewLoading(null)}
+}
 
 let visualPreviewTimer=null,visualPreviewIndex=0,visualPreviewRunning=false,visualPreviewUrls=[];
 function stopVisualPreview(message='Preview stopped'){
@@ -260,6 +275,18 @@ async function deleteSavedImages(files){
   for(const item of all)if(item.kind==='background-image'&&files.some(f=>f.name===item.name&&f.size===item.blob?.size))await QuranLocalStore.remove(item.id);
   await refreshFootageLibrary();
 }
+// A yes-or-no question in the app's own style, instead of the phone's plain popup.
+// Resolves true only when the action button is tapped; Back and Escape mean no.
+window.QuranAsk=(title,detail='',action='OK')=>new Promise(resolve=>{
+  const box=document.createElement('dialog');box.className='sleep-timer-dialog tile-dialog ask-dialog';box.setAttribute('aria-label',title);
+  box.innerHTML='<div class="sleep-timer-panel"><div class="sleep-timer-heading"><h3></h3></div><p></p><div class="ask-actions"><button type="button" class="secondary">Cancel</button><button type="button" class="primary"></button></div></div>';
+  box.querySelector('h3').textContent=title;
+  const text=box.querySelector('p');text.textContent=detail;text.hidden=!detail;
+  const [no,yes]=box.querySelectorAll('button');yes.textContent=action;
+  no.onclick=()=>box.close();yes.onclick=()=>box.close('yes');
+  box.addEventListener('close',()=>{box.remove();resolve(box.returnValue==='yes')});
+  document.body.append(box);box.showModal();
+});
 // What went wrong, in the middle of the screen, with a way to put it right.
 function showProblem(message,actions=[]){
   let box=$('#problem-dialog');
@@ -471,12 +498,17 @@ function ensureExportPanel(){
  $('#auto-create').insertAdjacentElement('afterend',panel);return panel;
 }
 function updateExportProgress(stage,percent,detail){ensureExportPanel();$('#export-stage').textContent=stage;$('#export-percent').textContent=Math.round(percent)+'%';$('#export-progress').value=Math.max(0,Math.min(100,percent));$('#export-detail').textContent=detail||''}
+// One percentage for the button, the status line and the progress card.
+function renderProgress(percent,stage,detail){
+ const value=Math.round(percent);
+ updateExportProgress(stage,value,detail);setStatus(stage+'… '+value+'%');$('#auto-create').textContent='Making your video… '+value+'%';
+}
 async function startAutomaticRender(){
  activeBackgroundImages=await usableImages(activeBackgroundImages);
  const backgroundType=$('#background-type').value;if((backgroundType==='video'||backgroundType==='mixed')&&!activeBackgroundFiles.length&&!activeBackgroundFile)throw new Error('Choose or reuse at least one background video.');if((backgroundType==='image'||backgroundType==='mixed')&&!activeBackgroundImages.length)throw new Error('Choose or reuse at least one background image.');
  if(!reciterSelect.value)throw new Error('Choose a reciter first.');
  if(!currentVerses.length)throw new Error(QuranData.textEditionForReciter(reciterSelect.value)?'Wait for the selected Surah text to finish loading.':'This riwayah has no verified digital Arabic text in the app. Quran Studio will not substitute Hafs or generate a mismatched video; use its matching printed Mushaf until a text source is verified.');
- ensureExportPanel();stopContinuousPlayback();stopVisualPreview('Preparing render…');updateExportProgress('Preparing recitation',2,'Loading the selected ayah audio.');setStatus('Loading recitation tracks…');
+ ensureExportPanel();stopContinuousPlayback();stopVisualPreview('Preparing render…');renderProgress(2,'Loading recitation','Loading the selected ayah audio.');
  const recitation=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);
  assertRecitationMatchesText(recitation);
  const range=getVerseSelection();const selectedVerses=currentVerses.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);const selectedAudio=recitation.ayahs.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);
@@ -485,14 +517,15 @@ async function startAutomaticRender(){
  if(range.start===1&&recitation.bismillah){selectedAudio.unshift(recitation.bismillah);const basmalah=currentVerses.find(v=>Number(v.numberInSurah)===0)||QuranData.BISMILLAH;verses.unshift({number:0,arabic:basmalah.arabic,english:basmalah.english})}
  else if(range.start===1&&(QuranData.hasBismillah(Number(surahSelect.value))||currentVerses.some(v=>Number(v.numberInSurah)===0))&&verses.length){const basmalah=currentVerses.find(v=>Number(v.numberInSurah)===0)||QuranData.BISMILLAH;verses[0].arabic=basmalah.arabic+' '+verses[0].arabic;verses[0].english=basmalah.english+' '+verses[0].english}
  const timings=loadVerseTimingOverrides();
- updateExportProgress('Rendering video',10,'Preparing video frames and audio. Keep the app open.');setStatus('Rendering on this device. Keep Quran Studio open while it works…');
+ renderProgress(5,'Loading recitation','Keep the app open.');
  const result=await QuranLocalRenderer.render({
   videoFile:backgroundType==='image'?null:activeBackgroundFile,videoFiles:backgroundType==='image'?[]:activeBackgroundFiles,backgroundImages:backgroundType==='video'?[]:activeBackgroundImages,audioTracks:selectedAudio,verses,
   options:{...overlayOptions(),timings},
-  onProgress:p=>{updateExportProgress('Rendering video',10+(p*.9),'Rendering and synchronizing ayah subtitles…');setStatus('Rendering on your phone… '+p+'%')}
+  onLoad:(done,total)=>renderProgress(5+done/total*25,'Loading recitation','Verse audio '+(done+1)+' of '+total+'. Keep the app open.'),
+  onProgress:p=>renderProgress(30+p*.69,'Making your video','Recording the video with its subtitles. Keep the app open.')
  });
  stopVisualPreview('Rendering complete. Your video is ready to download.');
- updateExportProgress('Rendering complete',100,'Your video is ready. Download it below.');
+ updateExportProgress('Rendering complete',100,'Your video is ready. Download it below.');setStatus('Your video is ready.');
  const id='export-'+Date.now();
  await QuranLocalStore.put({id,kind:'export',name:'Quran video '+new Date().toISOString().replace(/[:.]/g,'-')+'.'+result.filename.split('.').pop(),type:result.mimeType,updatedAt:Date.now(),blob:result.blob,duration:result.duration});await refreshFootageLibrary();
  let link=$('#render-download');if(!link){link=document.createElement('a');link.id='render-download';link.className='render-download';$('#auto-create').after(link)}
@@ -502,7 +535,7 @@ async function startAutomaticRender(){
  link.onclick=async event=>{event.preventDefault();try{const wrap=$('#download-progress-wrap');wrap.style.display='block';const progress=$('#download-progress'),percent=$('#download-percent'),stage=$('#download-stage');const update=(p,label)=>{progress.value=Math.max(0,Math.min(100,p));percent.textContent=Math.round(p)+'%';stage.textContent=label};update(1,'Preparing video file…');if(window.Capacitor?.isNativePlatform?.()){await saveToAndroidDownloads(result.blob,result.filename,p=>update(p,'Saving to phone Downloads…'));update(100,'Verified in Downloads');setStatus('Video verified in Downloads/Quran Studio.')}else{update(40,'Starting browser download…');const url=window.lastQuranExportUrl||URL.createObjectURL(result.blob);const saver=document.createElement('a');saver.href=url;saver.download=result.filename;saver.rel='noopener';document.body.appendChild(saver);saver.click();saver.remove();update(100,'Download requested');setStatus('Download requested. Check your Downloads folder.')}}catch(error){$('#download-stage').textContent='Download failed';setStatus('Download failed: '+(error.message||error),true)}}
  setStatus('Your video is ready. Tap Download video to save it to your device. Format: '+result.filename.split('.').pop().toUpperCase()+'.');
 }
-$('#auto-create').onclick=async()=>{const b=$('#auto-create');b.disabled=true;b.textContent='Preparing render…';try{await startAutomaticRender()}catch(e){setStatus(e.message,true)}finally{b.disabled=false;b.textContent='✦ Generate video automatically'}};
+$('#auto-create').onclick=async()=>{const b=$('#auto-create');b.disabled=true;b.textContent='Preparing render…';try{await startAutomaticRender()}catch(e){if($('#export-panel'))updateExportProgress('Video not made',0,e.message);setStatus(e.message,true)}finally{b.disabled=false;b.textContent='✦ Generate video automatically'}};
 $('#export-top').onclick=()=>$('#auto-create').click();
 
 // Everything that affects how text looks, shared by the preview and the export.

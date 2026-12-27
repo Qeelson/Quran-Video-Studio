@@ -189,8 +189,8 @@
           copy('"' + person.device + '"', 'Device ID copied. Add it inside the [ ] of blocked.json (commas between IDs), then save.');
           window.open('https://github.com/Qeelson/Quran-Video-Studio/edit/main/blocked.json', '_blank', 'noopener');
         }),
-        button('Remove from list', () => {
-          if (!window.confirm('Remove ' + (person.name || person.device) + ' from your list? This does not stop their code working.')) return;
+        button('Remove from list', async () => {
+          if (!await QuranAsk('Remove ' + (person.name || person.device) + ' from your list?', 'This does not stop their code working.', 'Remove')) return;
           keep(people().filter(p => p.device !== person.device)); draw();
         }));
     }

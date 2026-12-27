@@ -967,13 +967,13 @@
   $('#app-translation').addEventListener('change', e => changed({ translation: e.target.checked, readingLayout: e.target.checked ? 'translation' : 'mushaf' }, 'Reading layout'));
   $('#app-verses').addEventListener('change', e => changed({ showVerses: e.target.checked }, 'Show verses'));
   $('#app-autonext').addEventListener('change', e => changed({ autoNext: e.target.checked }, 'Next Surah'));
-  $('#clear-history').onclick = () => {
-    if (!confirm('Forget where you stopped reading and listening?')) return;
+  $('#clear-history').onclick = async () => {
+    if (!await QuranAsk('Forget where you stopped reading and listening?', '', 'Forget')) return;
     stop(); try { localStorage.removeItem('quranStudioSession'); } catch (e) {}
     changed({ read: null, listen: null }, 'History cleared,');
   };
-  $('#clear-bookmarks').onclick = () => {
-    if (!confirm('Remove all your bookmarks?')) return;
+  $('#clear-bookmarks').onclick = async () => {
+    if (!await QuranAsk('Remove all your bookmarks?', '', 'Remove')) return;
     changed({ bookmarks: [] }, 'Bookmarks removed,');
     if (surah) renderVerses();
   };
