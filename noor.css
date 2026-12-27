@@ -242,3 +242,10 @@ body.bar-hidden #toolbar{display:none}
 #problem-dialog .problem-text p{margin:0 0 10px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .problem-actions{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
 #problem-dialog button{width:100%;margin:0}
+/* Islamic date on Home */
+#hijri-date{margin-left:auto;margin-right:8px;max-width:112px;text-align:center;line-height:1.35;padding:7px 10px;border:1px solid var(--line);border-radius:18px;background:var(--card);align-self:center}
+#hijri-date b{display:block;font-size:12px;color:var(--primary)}
+#hijri-date span{font-size:11px;color:var(--muted)}
+#s1-daily .s1-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#s1-daily .s1-actions button{width:100%;margin:0}
+@media(max-width:359px){#home-view .home-head h2{font-size:21px}#home-view .home-head{gap:6px}#hijri-date{margin-right:2px;padding:6px}}
