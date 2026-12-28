@@ -18,7 +18,7 @@
       if (mine !== turn) return;
       if (chosen && chosen.item[0] !== id) setSound(null);
       chosen = { item, text };
-      $('hv-chosen').textContent = item[1] + ' · ' + SOURCES[item[2]];
+      $('hv-chosen').textContent = window.QuranHadith.title(item) + ' · ' + SOURCES[item[2]];
       $('hv-results').replaceChildren();
       $('hv-search').value = '';
       save(); still();
@@ -33,7 +33,7 @@
       host.replaceChildren();
       items.slice(0, 20).forEach(item => {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'surah-item hadith-row'; b.textContent = item[1];
+        b.type = 'button'; b.className = 'surah-item hadith-row'; b.textContent = window.QuranHadith.title(item);
         b.addEventListener('click', () => choose(item[0]));
         host.append(b);
       });

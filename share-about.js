@@ -80,7 +80,7 @@
     }
   }
   window.addEventListener('click', event => {
-    const b = event.target.closest?.('[data-share]'); if (!b) return;
+    const b = event.target.closest?.('[data-share="verse"], [data-share="daily"]'); if (!b) return;
     event.preventDefault(); event.stopPropagation();
     if (b.dataset.share === 'daily') return shareVerse($('#s1-daily-ar'), $('#s1-daily-en'), $('#s1-daily-reference').textContent);
     const verse = b.closest('.verse'), jump = $('#surah-jump');

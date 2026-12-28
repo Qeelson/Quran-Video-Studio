@@ -75,18 +75,20 @@
     stopReadingClock();readingElapsed=0;
     if(document.body.dataset.view==='reader'&&document.visibilityState!=='hidden')runReadingClock();
   }
+  const DAILY_AYAHS='1:5 2:45 2:152 2:153 2:155 2:186 2:195 2:201 2:216 2:255 2:261 2:263 2:269 2:277 2:286 3:8 3:26 3:31 3:92 3:103 3:133 3:139 3:159 3:160 3:173 3:185 3:190 3:200 4:36 4:58 4:86 4:110 5:8 6:17 6:59 6:160 6:162 7:23 7:31 7:56 7:180 7:199 7:204 7:205 8:2 8:46 9:51 9:71 9:119 9:129 10:57 10:62 10:107 11:6 11:88 11:114 11:115 13:11 13:28 14:7 14:40 14:41 15:49 16:90 16:97 16:125 16:128 17:23 17:24 17:36 17:37 17:53 17:80 17:82 18:10 18:46 20:114 20:124 20:132 21:35 21:87 23:1 23:118 24:22 25:63 25:74 26:80 27:19 28:24 28:77 29:45 29:69 31:17 31:18 33:41 33:56 33:70 35:5 39:10 39:53 40:60 41:30 41:34 42:30 46:13 47:7 49:10 49:12 49:13 50:16 51:56 53:39 55:60 57:4 58:11 59:18 59:19 62:10 63:9 64:11 67:2 73:8 87:14 93:5 94:5 94:6 99:7 112:1'.split(' ');
   let dailyVerse=null;
   async function loadDailyAyah(){
     const host=$('#s1-daily');if(!host||!window.QuranData)return;
     try{
       const catalog=await QuranData.surahs();
-      const total=catalog.reduce((n,s)=>n+Number(s.numberOfAyahs||0),0);
-      let offset=Math.floor(new Date().setHours(0,0,0,0)/86400000)%total,chosen=null;
-      for(const s of catalog){const count=Number(s.numberOfAyahs||0);if(offset<count){chosen={surah:Number(s.number),ayah:offset+1};break}offset-=count}
-      if(!chosen)chosen={surah:1,ayah:1};
+      // One well-known ayah a day, jumping around the list so the Surah changes. The same for everyone.
+      const now=new Date(),day=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000; // the phone's calendar date
+      const [surah,ayah]=DAILY_AYAHS[day*41%DAILY_AYAHS.length].split(':').map(Number);
+      const chosen={surah,ayah};
       const p=profile();
       let reciter=p.reciter||'abu-bakr-shatri';
-      if(!QuranData.textEditionForReciter(reciter))reciter='abu-bakr-shatri';
+      // The list uses Hafs verse numbers, so other riwayat fall back to a Hafs reciter here.
+      if((QuranData.textEditionForReciter(reciter)||'')!=='hafs')reciter='abu-bakr-shatri';
       // Verse 1 arrives with the Bismillah attached; show the verse on its own.
       const list=QuranData.splitBismillah(await QuranData.verses(chosen.surah,reciter),chosen.surah);
       const verse=list.find(v=>Number(v.numberInSurah)===chosen.ayah);
