@@ -23,7 +23,7 @@ window.QuranAudio={
    Pictures change when the words change. A video keeps playing and only gives way
    when it ends, or at the end of an ayah once it has had a fair turn. */
 window.QuranTransitions=(()=>{
-  const TYPES=['fade','left','right','up','zoom','wipe','dip'],SECONDS=.7,WORDS=.45,CLIP=10;
+  const TYPES=['fade','zoom','wipe','dip'],SECONDS=.7,WORDS=.45,CLIP=10,HOLD=2;
   const on=()=>{try{return localStorage.getItem('qsTransitions')!=='off'}catch(e){return true}};
   // Random, never the same one twice in a row.
   const picker=list=>{let last='';return()=>{const choices=list.filter(x=>x!==last);return last=choices[Math.floor(Math.random()*choices.length)]}};
@@ -34,7 +34,7 @@ window.QuranTransitions=(()=>{
     return(wordsKey,partKey,now,ended=false)=>{
       let move=false;
       if(words===null)since=now;
-      else if(wordsKey!==words)move=kinds[index]==='image'||(partKey!==part&&now-since>=CLIP);
+      else if(wordsKey!==words)move=partKey!==part?kinds[index]==='image'||now-since>=CLIP:kinds[index]==='image'&&now-since>=HOLD;
       if(ended)move=true;
       words=wordsKey;part=partKey;
       if(move&&kinds.length>1){index=(index+1)%kinds.length;since=now}
@@ -55,7 +55,7 @@ window.QuranTransitions=(()=>{
   // Paints the background of an export, blending from the last frame of the previous one.
   function painter(width,height){
     const make=()=>{const c=document.createElement('canvas');c.width=width;c.height=height;return c};
-    const live=make(),before=make(),liveCtx=live.getContext('2d'),beforeCtx=before.getContext('2d'),pick=picker(TYPES);
+    const live=make(),before=make(),mask=make(),liveCtx=live.getContext('2d'),beforeCtx=before.getContext('2d'),maskCtx=mask.getContext('2d'),pick=picker(TYPES);
     let key=null,type=null,started=0;
     return(ctx,nextKey,now,paint)=>{
       if(key!==null&&nextKey!==key&&on()){beforeCtx.drawImage(live,0,0);type=pick();started=now}
@@ -63,12 +63,17 @@ window.QuranTransitions=(()=>{
       const t=type?(now-started)/SECONDS:1;
       if(t>=1){type=null;ctx.drawImage(live,0,0);return}
       const p=ease(Math.max(0,t));ctx.save();
-      if(type==='left'||type==='right'){const way=type==='left'?1:-1;ctx.drawImage(before,-way*p*width,0);ctx.drawImage(live,way*(1-p)*width,0)}
-      else if(type==='up'){ctx.drawImage(before,0,-p*height);ctx.drawImage(live,0,(1-p)*height)}
-      else if(type==='wipe'){ctx.drawImage(before,0,0);const soft=width*.12,edge=p*(width+soft*2)-soft;
-        for(let i=0;i<8;i++){const x=Math.max(0,edge-soft+i*soft/8),w=(i?soft/8:x+soft/8)+1;ctx.globalAlpha=1-i/8;const from=i?x:0;ctx.drawImage(live,from,0,Math.max(1,Math.min(width-from,w)),height,from,0,Math.max(1,Math.min(width-from,w)),height)}}
+      if(type==='wipe'){
+        // The new picture shows from the left behind a soft edge.
+        const soft=width*.2,edge=p*(width+soft),fade=maskCtx.createLinearGradient(edge-soft,0,edge,0);
+        fade.addColorStop(0,'#000');fade.addColorStop(1,'rgba(0,0,0,0)');
+        maskCtx.globalCompositeOperation='copy';maskCtx.drawImage(live,0,0);
+        maskCtx.globalCompositeOperation='destination-in';maskCtx.fillStyle=fade;maskCtx.fillRect(0,0,width,height);
+        ctx.drawImage(before,0,0);ctx.drawImage(mask,0,0);
+      }
       else if(type==='dip'){ctx.drawImage(p<.5?before:live,0,0);ctx.fillStyle='rgba(0,0,0,'+(1-Math.abs(p-.5)*2)+')';ctx.fillRect(0,0,width,height)}
-      else{ctx.drawImage(before,0,0);ctx.globalAlpha=p;const grow=type==='zoom'?.8+.2*p:1;ctx.drawImage(live,width*(1-grow)/2,height*(1-grow)/2,width*grow,height*grow)}
+      // Zoom settles from slightly larger, so no edges ever show.
+      else{ctx.drawImage(before,0,0);ctx.globalAlpha=p;const grow=type==='zoom'?1.12-.12*p:1;ctx.drawImage(live,width*(1-grow)/2,height*(1-grow)/2,width*grow,height*grow)}
       ctx.restore();
     };
   }
@@ -90,16 +95,25 @@ window.QuranTransitions=(()=>{
     if(!copy||!node?.animate)return;
     node.parentNode.querySelectorAll('.transition-frame').forEach(old=>old.remove());
     copy.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none';
-    const type=pickView(),timing={duration:SECONDS*1000,easing:'ease-in-out',fill:'forwards'};
     node.after(copy);
-    const move=(element,frames)=>element.animate(frames,type==='dip'?{...timing,fill:'none'}:{...timing,fill:'none'});
-    let done;
-    if(type==='left'||type==='right'){const way=type==='left'?1:-1;done=copy.animate([{transform:'translateX(0)'},{transform:'translateX('+(-100*way)+'%)'}],timing);move(node,[{transform:'translateX('+(100*way)+'%)'},{transform:'translateX(0)'}])}
-    else if(type==='up'){done=copy.animate([{transform:'translateY(0)'},{transform:'translateY(-100%)'}],timing);move(node,[{transform:'translateY(100%)'},{transform:'translateY(0)'}])}
-    else if(type==='wipe'){done=copy.animate([{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(0 0 0 100%)'}],timing)}
-    else if(type==='dip'){done=copy.animate([{opacity:1,filter:'brightness(1)'},{opacity:1,filter:'brightness(0)',offset:.5},{opacity:0,filter:'brightness(0)'}],timing);move(node,[{filter:'brightness(0)'},{filter:'brightness(0)',offset:.5},{filter:'brightness(1)'}])}
-    else{done=copy.animate([{opacity:1},{opacity:0}],timing);if(type==='zoom')move(node,[{transform:'scale(.8)'},{transform:'scale(1)'}])}
-    done.onfinish=()=>copy.remove();
+    const type=pickView(),timing={duration:SECONDS*1000,easing:'ease-in-out',fill:'forwards'},incoming={duration:SECONDS*1000,easing:'ease-in-out'};
+    const run=()=>{
+      let done;
+      if(type==='wipe'){
+        const edge='linear-gradient(90deg,transparent 40%,#000 60%)';
+        Object.assign(copy.style,{maskImage:edge,webkitMaskImage:edge,maskSize:'250% 100%',webkitMaskSize:'250% 100%'});
+        done=copy.animate([{maskPosition:'100% 0',webkitMaskPosition:'100% 0'},{maskPosition:'0% 0',webkitMaskPosition:'0% 0'}],timing);
+      }else if(type==='dip'){
+        done=copy.animate([{opacity:1,filter:'brightness(1)'},{opacity:1,filter:'brightness(0)',offset:.5},{opacity:0,filter:'brightness(0)',offset:.51},{opacity:0,filter:'brightness(0)'}],timing);
+        node.animate([{filter:'brightness(0)'},{filter:'brightness(0)',offset:.5},{filter:'brightness(1)'}],incoming);
+      }else{
+        done=copy.animate([{opacity:1},{opacity:0}],timing);
+        if(type==='zoom')node.animate([{transform:'scale(1.12)'},{transform:'scale(1)'}],incoming);
+      }
+      done.onfinish=()=>copy.remove();
+    };
+    // A new video keeps the old view up until it has a frame to show.
+    if(node.tagName==='VIDEO'&&node.readyState<2)node.addEventListener('loadeddata',run,{once:true});else run();
   }
   return{on,director,words,painter,cover,zoomAt,freeze,reveal};
 })();
@@ -142,12 +156,12 @@ window.QuranLocalRenderer = {
   if(options.oneLine)await window.QuranSplit?.load(options.reciterId);
   const sequence=[...videos.map(element=>({kind:'video',element})),...images.map(element=>({kind:'image',element}))];
   const FX=window.QuranTransitions,choose=FX.director(sequence.map(item=>item.kind)),paint=FX.painter(canvas.width,canvas.height),entrance=FX.words();
-  let part=0,passes=0,lastTime=0,lastIndex=0;
+  let part={ayah:-1,piece:0},passes=0,lastTime=0,lastIndex=0;
   const draw=()=>{
    const elapsed=Math.max(0,audioContext.currentTime-audioStart);let offset=0;current=0;while(current<durations.length-1&&elapsed>=offset+durations[current]){offset+=durations[current];current++}
    const last=sequence[lastIndex];let ended=false;
    if(last.kind==='video'){ended=last.element.currentTime<lastTime-.5;}
-   const sequenceIndex=choose(current+':'+part,current,elapsed,ended),{kind,element}=sequence[sequenceIndex];
+   const sequenceIndex=choose(current+':'+(part.ayah===current?part.piece:0),current,elapsed,ended),{kind,element}=sequence[sequenceIndex];
    if(ended)passes++;
    lastIndex=sequenceIndex;lastTime=kind==='video'?element.currentTime:0;
    videoGains.forEach((gain,i)=>{gain.gain.value=i===sequenceIndex?options.sourceVolume:0});
@@ -157,8 +171,7 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
     if(!activeTrack.timing)activeTrack.timing=window.QuranSplit.timing({reciter:options.reciterId,surah:options.surahNumber,ayah:Number(activeTrack.track.numberInSurah),arabic:shown.arabic,buffer:activeTrack.buffer,start:activeTrack.start,duration:activeTrack.duration});
     shown={...shown,time:localElapsed,timing:activeTrack.timing};
    }
-   const found=window.QuranLocalRenderer.drawText(ctx,canvas,shown,{...options,appear:piece=>{part=piece;return entrance.at(current+':'+piece,elapsed,canvas.height)}});
-   if(!found)part=0;
+   window.QuranLocalRenderer.drawText(ctx,canvas,shown,{...options,appear:piece=>{part={ayah:current,piece};return entrance.at(current+':'+piece,elapsed,canvas.height)}});
    if(total>0)onProgress?.(Math.min(99,Math.max(0,Math.round(Math.max(0,elapsed)/total*100))));raf=requestAnimationFrame(draw);
   };
   const stop=()=>new Promise(resolve=>{recorder.onstop=resolve;recorder.stop()});
