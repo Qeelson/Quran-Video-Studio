@@ -548,15 +548,6 @@ function drawPreview(){const canvas=$('#overlay-preview'),options=overlayOptions
  if(playing&&previewEntrance?.busy)queuePreview()}
 let lineState={};
 let previewQueued=false;
-// One-tap looks set the ordinary controls, so everything stays adjustable afterwards.
-const LOOKS={gold:['cinematic','#f6d98b',50,40,13],clean:['minimal','#ffffff',80,36,12],bold:['classic','#ffffff',50,46,15],mint:['minimal','#cdeee2',50,40,13]};
-$$('[data-look]').forEach(button=>button.addEventListener('click',()=>{
- const [style,color,position,arabic,english]=LOOKS[button.dataset.look];
- const set=(id,value,type)=>{const el=$(id);el.value=value;el.dispatchEvent(new Event(type,{bubbles:true}))};
- $('.style-choice[data-style="'+style+'"]').click();
- set('#text-color',color,'input');set('#text-position',position,'change');set('#arabic-size',arabic,'input');set('#arabic-weight',400,'input');set('#english-size',english,'input');
- showSaved('✓ '+button.textContent+' look');
-}));
 function queuePreview(){if(previewQueued)return;previewQueued=true;requestAnimationFrame(()=>{previewQueued=false;drawPreview()})}
 // Keep the preview on screen while editing text settings or defaults.
 function placePreview(){const canvas=$('#canvas'),view=['#editor-view','#settings-view'].map($).find(v=>!v.classList.contains('hidden'));if(view){if(canvas.parentElement!==view)view.querySelector('.intro').after(canvas)}else{const transport=$('.preview-panel .transport');if(canvas.nextElementSibling!==transport)transport.before(canvas)}}

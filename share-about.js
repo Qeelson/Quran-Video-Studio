@@ -13,7 +13,7 @@
     return lines;
   }
   // Backgrounds: the user's own pictures if they added any, otherwise the five that come with the app.
-  const READY = ['mountains', 'desert', 'night', 'sea', 'mosque'].map(n => './assets/share/' + n + '.jpg');
+  const READY = ['quran-night', 'mosque-hall', 'madinah', 'kaaba-lantern', 'kaaba-clouds'].map(n => './assets/share/' + n + '.jpg');
   const KIND = 'share-background', MAX = 10, SHADE = 'qsShareShade', LAST = 'qsShareLast';
   const own = async () => {
     try { return (await QuranLocalStore.all()).filter(r => r.kind === KIND && r.blob).sort((a, b) => a.updatedAt - b.updatedAt); }
@@ -285,6 +285,7 @@
       '<li>Mushaf pages and fonts: King Fahd Quran Printing Complex, via ' + link('https://github.com/namat4131-lgtm/tarjuman-riwayat', 'tarjuman-riwayat') + ' and ' + link('https://github.com/zonetecde/mushaf-layout', 'mushaf-layout') + '</li>' +
       '<li>Khalaf pages: ' + link('https://archive.org/details/ALAJRE_KHOLFHAMZA', 'Internet Archive scan') + '</li>' +
       '<li>Recitations: ' + link('https://alfurqan.online', 'AlFurqan') + ', ' + link('https://mp3quran.net', 'MP3Quran') + ', ' + link('https://everyayah.com', 'EveryAyah') + ', Internet Archive</li>' +
+      '<li>Word timing: ' + link('https://github.com/cpfair/quran-align', 'quran-align') + ' by Collin Fair (' + link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0') + ')</li>' +
       '<li>Azkar and duas: Hisnul Muslim, ' + link('https://sunnah.com', 'Sunnah.com') + '</li></ul>' +
       '<p class="hint">Recitations and fonts belong to their owners.</p>' +
       '<p class="hint" id="about-version">Website</p></div>';
