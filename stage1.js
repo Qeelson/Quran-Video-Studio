@@ -82,7 +82,7 @@
     try{
       const catalog=await QuranData.surahs();
       // One well-known ayah a day, jumping around the list so the Surah changes. The same for everyone.
-      const day=Math.floor(new Date().setHours(0,0,0,0)/86400000);
+      const now=new Date(),day=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000; // the phone's calendar date
       const [surah,ayah]=DAILY_AYAHS[day*41%DAILY_AYAHS.length].split(':').map(Number);
       const chosen={surah,ayah};
       const p=profile();
