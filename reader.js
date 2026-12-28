@@ -817,7 +817,7 @@
   }
   function highlightNav() {
     const view = document.body.dataset.view;
-    const nav = view === 'reader' ? (mode === 'listen' ? 'listen' : 'quran') : ['settings', 'quranvideo', 'azkarstudio', 'editor'].includes(view) ? 'studio' : view;
+    const nav = view === 'reader' ? (mode === 'listen' ? 'listen' : 'quran') : ['settings', 'quranvideo', 'azkarstudio', 'editor', 'media'].includes(view) ? 'studio' : view;
     document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.view === nav));
     document.querySelectorAll('button[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   }

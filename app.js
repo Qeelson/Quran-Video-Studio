@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);const $$=s=>document.querySelectorAll(s);
 const mediaPanel=$('#media-panel-content');const mediaControls=$('.settings-panel .field-group');if(mediaPanel&&mediaControls)mediaPanel.append(mediaControls);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const VIEW_TITLES={home:'Home',explore:'Explore',stage2:'Hifz & Reading Plans',stage3:'Phone Features',stage4:'Ramadan & Study Circles',quran:'Quran',reader:'Quran',listen:'Listen',azkar:'Azkar & Dua',hadith:'Hadith',hadithstudio:'Hadith Video',names:'99 Names of Allah',zakat:'Zakat calculator',profile:'My profile',studio:'Studio',quranvideo:'Quran Video',azkarstudio:'Azkar & Dua Video',duastudio:'Dua Video',projects:'My projects',reciters:'Reciter library',appsettings:'Settings',settings:'Video settings'};
+const VIEW_TITLES={home:'Home',explore:'Explore',stage2:'Hifz & Reading Plans',stage3:'Phone Features',stage4:'Ramadan & Study Circles',quran:'Quran',reader:'Quran',listen:'Listen',azkar:'Azkar & Dua',hadith:'Hadith',hadithstudio:'Hadith Video',names:'99 Names of Allah',zakat:'Zakat calculator',profile:'My profile',studio:'Studio',media:'My media',quranvideo:'Quran Video',azkarstudio:'Azkar & Dua Video',duastudio:'Dua Video',projects:'My projects',reciters:'Reciter library',appsettings:'Settings',settings:'Video settings'};
 function show(view){if(view!=='studio')stopContinuousPlayback();Object.keys(VIEW_TITLES).forEach(v=>$('#'+v+'-view')?.classList.toggle('hidden',v!==view));$('#editor-view').classList.add('hidden');$('#page-title').textContent=VIEW_TITLES[view];$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===view||(n.dataset.view==='studio'&&(view==='quranvideo'||view==='azkarstudio'||view==='duastudio'))));document.body.dataset.view=view;document.dispatchEvent(new CustomEvent('viewchange',{detail:view}))}
 $$('.nav').forEach(n=>n.addEventListener('click',()=>n.dataset.view==='listen'?n.dispatchEvent(new CustomEvent('listen',{bubbles:true})):show(n.dataset.view)));
 // Android app only: the WebView cannot download blob links, so write the file natively, 1 MB at a time.
@@ -584,3 +584,22 @@ on('#arabic-toggle','change',el=>remember({arabic:el.checked},'Arabic text '+(el
 on('#english-toggle','change',el=>remember({english:el.checked},'English translation '+(el.checked?'on':'off')));
 $('#settings-view').addEventListener('change',e=>showSaved('\u2713 '+(e.target.closest('label')?.textContent.trim()||document.querySelector('label[for="'+e.target.id+'"]')?.firstChild?.textContent.trim()||'Default')+' \u00b7 saved'));
 initPreferences();
+
+// A file deleted in My media must also leave the video being set up.
+document.addEventListener('quranmediadeleted',event=>{
+ const gone=file=>!!file&&event.detail.some(d=>d.name===file.name&&d.size===file.size);
+ if(![activeBackgroundFile,...activeBackgroundFiles,...activeBackgroundImages].some(gone))return;
+ stopContinuousPlayback();
+ activeBackgroundFiles=activeBackgroundFiles.filter(f=>!gone(f));activeBackgroundImages=activeBackgroundImages.filter(f=>!gone(f));
+ if(gone(activeBackgroundFile)){
+  activeBackgroundFile=null;activeBackgroundId=null;$('#uploaded-video')?.remove();
+  if(activeBackgroundUrl)URL.revokeObjectURL(activeBackgroundUrl);activeBackgroundUrl=null;
+  if(activeBackgroundFiles.length)attachBackground(activeBackgroundFiles[0]);
+ }
+ activePreviewImageUrls.forEach(url=>URL.revokeObjectURL(url));activePreviewImageUrls=activeBackgroundImages.map(file=>URL.createObjectURL(file));activePreviewImageIndex=0;
+ const layer=$('#image-preview-layer');if(layer){if(activePreviewImageUrls.length)layer.src=activePreviewImageUrls[0];else layer.remove()}
+ $('#video-file').value='';$('#image-files').value='';$('#selected-video-list').replaceChildren();
+ $('#file-name').textContent=activeBackgroundFiles.length?activeBackgroundFiles.length+' video(s) selected':'';
+ $('#image-count').textContent=activeBackgroundImages.length?activeBackgroundImages.length+' image(s) selected':'No background images selected';
+ updateBackgroundMode();
+});

@@ -187,6 +187,11 @@
   }
 
   /* ---------- wiring ---------- */
+  document.addEventListener('quranmediadeleted', event => {
+    const kept = media.filter(f => !event.detail.some(d => d.name === f.name && d.size === f.size));
+    if (kept.length < media.length) { stopPreview(); media.splice(0, media.length, ...kept); window.SavedMedia.backdrop($('hv-backdrop'), media[0]); }
+    backgrounds();
+  });
   const backgrounds = () => window.SavedMedia.render($('hv-saved'), media, (files, kind) => {
     stopPreview(); media.splice(0, media.length, ...files); $('hv-type').value = kind;
     $('hv-media-note').textContent = files.length + ' background file(s) selected.';

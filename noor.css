@@ -301,3 +301,11 @@ body.bar-hidden #toolbar{display:none}
 /* One-tap looks */
 .quick-looks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
 .quick-looks button{margin:0;padding-left:4px;padding-right:4px}
+
+/* My media */
+#open-media{margin:0 0 14px}
+.media-group{margin-bottom:14px}
+.media-group h3{margin:0 0 8px}
+.media-group>.secondary{margin-bottom:10px}
+#media-groups .saved-media-tile[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:-3px;opacity:.75}
+#media-delete{position:sticky;bottom:96px;z-index:5}
