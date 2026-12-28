@@ -33,26 +33,38 @@
       return await createImageBitmap(blob);
     } catch (e) { return null; }
   }
-  // Returns null when the words are too long to stay readable on one status picture.
+  // Everything goes on one card: the words shrink to fit a status picture, and past that the card grows taller.
+  // Returns null only for something too enormous for a phone to draw.
   async function picture(arabic, english, reference, family) {
-    const W = 1080, H = 1920, width = W - 160, room = 1360;
+    const W = 1080, width = W - 140, room = 1450, TALLEST = 12000;
     await document.fonts?.load('60px ' + family, arabic).catch(() => {});
     const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
-    canvas.width = W; canvas.height = H;
     let size = 1.3, top, bottom, ar, en, body;
-    for (;;) {
+    const lay = () => {
       ar = Math.round(68 * size) + 'px ' + family; en = Math.round(40 * size) + 'px Poppins, sans-serif';
       ctx.font = ar; top = wrap(ctx, arabic, width);
       ctx.font = en; bottom = wrap(ctx, english, width);
       body = top.length * 136 * size + (bottom.length ? 56 + bottom.length * 62 * size : 0);
-      if (body <= room) break;
-      size -= .05;
-      if (size < .7) return null;
+    };
+    for (lay(); body > room && size > .66; lay()) size -= .05;
+    let H = 1920;
+    if (body > room) {
+      size = .8; lay();
+      H = Math.max(1920, Math.round(body) + 560);
+      if (H > TALLEST) return null;
     }
+    canvas.width = W; canvas.height = H;
     const photo = await background(), shade = read(SHADE) !== 'off', start = (H - body) / 2;
     if (photo) {
-      const scale = Math.max(W / photo.width, H / photo.height);
-      ctx.drawImage(photo, (W - photo.width * scale) / 2, (H - photo.height * scale) / 2, photo.width * scale, photo.height * scale);
+      // A tall card repeats the picture downwards, mirrored each time so there is no visible join.
+      const scale = Math.max(W / photo.width, 1920 / photo.height), w = photo.width * scale, h = photo.height * scale;
+      for (let i = 0; i * h < H; i++) {
+        ctx.save();
+        ctx.translate((W - w) / 2, i % 2 ? (i + 1) * h : i * h);
+        if (i % 2) ctx.scale(1, -1);
+        ctx.drawImage(photo, 0, H === 1920 ? (1920 - h) / 2 : 0, w, h);
+        ctx.restore();
+      }
       if (shade) {
         const edge = 190, from = start - edge, height = body + edge * 2, fade = ctx.createLinearGradient(0, from, 0, from + height);
         fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(edge / height, 'rgba(0,0,0,.6)');
@@ -64,7 +76,7 @@
     // Without the shade a strong outline shadow keeps the words readable on bright pictures.
     ctx.shadowColor = 'rgba(0,0,0,.95)'; ctx.shadowBlur = shade ? 10 : 22;
     const line = (text, y) => { ctx.fillText(text, W / 2, y); if (!shade) ctx.fillText(text, W / 2, y); };
-    ctx.fillStyle = '#f6d98b'; ctx.font = '600 34px Poppins, sans-serif'; wrap(ctx, reference, width).slice(0, 3).reverse().forEach((text, i) => line(text, Math.max(230, start - 80) - i * 46));
+    ctx.fillStyle = '#f6d98b'; ctx.font = '600 34px Poppins, sans-serif'; wrap(ctx, reference, width).slice(0, 3).reverse().forEach((text, i) => line(text, Math.max(230, start - 100) - i * 46));
     let y = start + 68 * size;
     ctx.fillStyle = '#ffffff'; ctx.font = ar; ctx.direction = 'rtl';
     for (const text of top) { line(text, y); y += 136 * size; }
@@ -74,13 +86,13 @@
     return canvas;
   }
   async function send(canvas) {
-    const name = 'quran-ayah.png', share = window.Capacitor?.Plugins?.Share, files = window.Capacitor?.Plugins?.Filesystem;
+    const name = 'quran-ayah.jpg', share = window.Capacitor?.Plugins?.Share, files = window.Capacitor?.Plugins?.Filesystem;
     if (share && files) {
-      const saved = await files.writeFile({ path: name, data: canvas.toDataURL('image/png').split(',')[1], directory: 'CACHE' });
+      const saved = await files.writeFile({ path: name, data: canvas.toDataURL('image/jpeg', .9).split(',')[1], directory: 'CACHE' });
       return share.share({ files: [saved.uri] });
     }
-    const blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
-    const file = new File([blob], name, { type: 'image/png' });
+    const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', .9));
+    const file = new File([blob], name, { type: 'image/jpeg' });
     if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob); link.download = name; link.click();
