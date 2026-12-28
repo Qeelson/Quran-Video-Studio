@@ -36,7 +36,7 @@ window.AyahPlayer = (() => {
     });
   }
   /* verses: [{surah, ayah}] from one Surah. times: how often to play the whole list, 0 = until stopped. */
-  async function play(verses, { times = 1, textEdition = '', onStatus = () => {}, onStop = () => {} } = {}) {
+  async function play(verses, { times = 1, gap = false, textEdition = '', onStatus = () => {}, onStop = () => {} } = {}) {
     stop();
     const mine = run;
     done = onStop;
@@ -60,6 +60,12 @@ window.AyahPlayer = (() => {
           for (let u = 0; u < urls.length; u++) {
             try { await playUrl(urls[u], list[i], mine); break; }
             catch (error) { if (mine !== run) return; if (u === urls.length - 1) throw error; }
+          }
+          if (gap && mine === run) {
+            // Quiet time about as long as the ayah, for the listener to recite it.
+            const length = list[i].segmentEndMs ? (list[i].segmentEndMs - (list[i].segmentStartMs || 0)) / 1000 : audio.duration;
+            onStatus('Your turn: recite it now…');
+            await new Promise(resolve => setTimeout(resolve, Math.min(60, Math.max(2, length || 5) * 1.15) * 1000));
           }
         }
       }

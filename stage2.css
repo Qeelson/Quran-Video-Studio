@@ -18,3 +18,16 @@ button.s2-hidden-word{border:0;font:inherit;cursor:pointer;line-height:1.4}.s2-m
 .s2-lesson-head{display:flex;justify-content:space-between;align-items:center}
 .s2-steps{display:flex;gap:4px}.s2-steps span{flex:1;padding-top:7px;border-top:4px solid var(--line);font-size:10px;text-align:center;color:var(--muted)}.s2-steps .done{border-color:var(--gold)}.s2-steps .now{border-color:var(--gold);color:var(--gold);font-weight:700}
 .s2-lesson-nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}.s2-lesson-nav button{min-height:48px}
+
+.s2-tabs button{padding-inline:9px}
+.s2-mistake{text-decoration:underline wavy #c0392b;text-underline-offset:8px}
+button.s2-word{border:0;background:none;padding:0 2px;font:inherit;color:inherit;cursor:pointer}button.s2-word.s2-mistake{background:rgba(192,57,43,.14);border-radius:6px}
+.s2-rate{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.s2-rate button{min-height:48px}
+.s2-check{display:flex;align-items:center;gap:8px;flex-basis:100%;font-size:13px}
+.s2-choice{display:block;width:100%;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font:24px/2 'Amiri',serif;text-align:right;cursor:pointer}.s2-choice.right{border:2px solid #2e8b57;background:rgba(46,139,87,.14)}.s2-choice.wrong{border:2px solid #c0392b;background:rgba(192,57,43,.12)}
+.s2-week-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.s2-week-grid>div{display:grid;gap:3px;padding:10px 4px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.s2-week-grid b{font-size:20px;color:var(--gold)}.s2-week-grid span{font-size:10px;color:var(--muted)}
+.s2-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:5px}.s2-map button{height:40px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-size:12px;cursor:pointer}
+.s2-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--muted)}.s2-legend span{display:flex;align-items:center;gap:5px}.s2-legend i{width:12px;height:12px;border-radius:3px;border:1px solid var(--line);background:var(--panel)}
+.s2-map .learning,.s2-legend .learning{background:#e8c66a;color:#2b2200}.s2-map .done,.s2-legend .done{background:#2e8b57;color:#fff}.s2-map .revise,.s2-legend .revise{background:#c0623b;color:#fff}
+#s2-lesson [data-s2-action^=map],#s2-progress-panel [aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#s2-progress-panel .s2-map [aria-pressed]{color:inherit}
