@@ -326,3 +326,5 @@ body.bar-hidden #toolbar{display:none}
 @media(max-width:760px){.main{min-width:0;max-width:100vw;overflow-wrap:break-word}}
 .main #preferences-status{flex:1 1 100%;width:100%;white-space:normal}
 @media(max-width:360px){.main .s2-tabs button,.main #appsettings-view button{padding-inline:6px}}
+#update-notice .update-new{color:var(--text)}
+#update-check{width:100%;margin-top:8px}

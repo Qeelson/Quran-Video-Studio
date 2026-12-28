@@ -320,27 +320,65 @@
   checkWebView();
 
   /* ---------- update notice (Android app only; the website updates itself) ---------- */
-  async function checkForUpdate() {
-    if (!window.Capacitor?.isNativePlatform?.()) return;
+  const REPO = 'https://github.com/Qeelson/Quran-Video-Studio/';
+  // Written by the Android build after each release. It has no daily limit, unlike GitHub's list of
+  // releases, which refuses phones that share an internet address with many others.
+  const LATEST = 'https://raw.githubusercontent.com/Qeelson/Quran-Video-Studio/app-version/latest.json';
+  const RELEASES = 'https://api.github.com/repos/Qeelson/Quran-Video-Studio/releases?per_page=15';
+  const json = async url => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
+  async function newestRelease() {
     try {
-      const mine = (await (await fetch('./build.json', { cache: 'no-store' })).json()).build;
-      const releases = await (await fetch('https://api.github.com/repos/Qeelson/Quran-Video-Studio/releases?per_page=15')).json();
-      let newest = null;
-      for (const release of releases) {
-        const n = Number(/^android-build-(\d+)$/.exec(release.tag_name)?.[1]);
-        const apk = release.assets?.find(a => a.name === 'app-release.apk');
-        if (apk && n > (newest?.n || mine)) newest = { n, url: apk.browser_download_url };
-      }
-      if (!newest || localStorage.getItem('qsUpdateLater') === String(newest.n) || $('#update-notice')) return;
+      const info = await json(LATEST);
+      if (info.build) return { n: Number(info.build), notes: info.notes || '' };
+    } catch (_) {}
+    let newest = { n: 0, notes: '' };
+    for (const release of await json(RELEASES)) {
+      const n = Number(/^android-build-(\d+)$/.exec(release.tag_name)?.[1]);
+      if (n > newest.n && release.assets?.some(a => a.name === 'app-release.apk')) newest = { n, notes: release.body || '' };
+    }
+    return newest;
+  }
+  let lastCheck = 0;
+  // Resolves 'new', 'latest' or 'failed'. "asked" is a tap on Check for update, which ignores Later.
+  async function checkForUpdate(asked) {
+    if (!window.Capacitor?.isNativePlatform?.()) return;
+    lastCheck = Date.now();
+    try {
+      const mine = (await json('./build.json')).build;
+      const newest = await newestRelease();
+      if (!newest.n) return 'failed';
+      if (newest.n <= mine) return 'latest';
+      if (!asked && read('qsUpdateLater') === String(newest.n)) return 'new';
+      $('#update-notice')?.remove();
       const note = document.createElement('div');
       note.id = 'update-notice'; note.setAttribute('role', 'status');
-      note.innerHTML = '<span><b>Update available</b><small>Install it over this app. Your data stays.</small></span>';
+      note.innerHTML = '<span><b>Update available</b><small class="update-new" hidden></small><small>Install it over this app. Your data stays.</small></span>';
+      const what = note.querySelector('.update-new');
+      if (newest.notes) { what.textContent = 'New: ' + newest.notes.slice(0, 140); what.hidden = false; }
       const get = document.createElement('a');
-      get.href = newest.url; get.target = '_blank'; get.rel = 'noopener'; get.textContent = 'Download';
+      get.href = REPO + 'releases/download/android-build-' + newest.n + '/app-release.apk';
+      get.target = '_blank'; get.rel = 'noopener'; get.textContent = 'Download';
       const later = button('Later', {});
-      later.onclick = () => { localStorage.setItem('qsUpdateLater', String(newest.n)); note.remove(); };
+      later.onclick = () => { write('qsUpdateLater', String(newest.n)); note.remove(); };
       note.append(get, later); document.body.append(note);
-    } catch (_) {} // offline or rate limited: try again next time
+      return 'new';
+    } catch (_) { return 'failed'; } // offline: try again next time
+  }
+  // Also look when someone comes back to the app, not more than once in ten minutes.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastCheck > 600000) checkForUpdate();
+  });
+  const about = $('#about-version');
+  if (about && window.Capacitor?.isNativePlatform?.()) {
+    const check = button('Check for update', { className: 'secondary', id: 'update-check' });
+    check.onclick = async () => {
+      check.disabled = true; check.textContent = 'Checking…';
+      const result = await checkForUpdate(true);
+      check.disabled = false; check.textContent = 'Check for update';
+      if (result === 'new') check.closest('dialog').close();
+      else check.textContent = result === 'latest' ? '✓ You have the latest version' : 'Could not check. Tap to try again';
+    };
+    about.after(check);
   }
   checkForUpdate();
 })();

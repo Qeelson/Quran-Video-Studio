@@ -566,6 +566,22 @@ jobs:
           files: ${{ steps.signing.outputs.enabled == 'true' && 'android/app/build/outputs/apk/release/app-release.apk' || 'android/app/build/outputs/apk/debug/app-debug.apk' }}
           make_latest: true
           prerelease: true
+      # The installed app reads this small file to learn that a newer version exists.
+      - name: Tell the app about the new version
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.signing.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/git/ref/heads/app-version" >/dev/null 2>&1 ||
+            gh api "$api/git/refs" -f ref=refs/heads/app-version -f sha="$GITHUB_SHA" >/dev/null
+          current=$(gh api "$api/contents/latest.json?ref=app-version" --jq .content 2>/dev/null | base64 -d | jq -r .build || true)
+          if [ "${current:-0}" -ge "$GITHUB_RUN_NUMBER" ] 2>/dev/null; then exit 0; fi
+          # "What's new" is the first plain line of the change that was merged.
+          notes=$(git log -1 --pretty=%B | grep -vE '^(Merge |Co-Authored-By|Claude-Session|$)' | head -n 1 || true)
+          content=$(jq -cn --argjson build "$GITHUB_RUN_NUMBER" --arg notes "$notes" '{build:$build,notes:$notes}' | base64 -w0)
+          old=$(gh api "$api/contents/latest.json?ref=app-version" --jq .sha 2>/dev/null) || old=""
+          gh api -X PUT "$api/contents/latest.json" -f branch=app-version -f message="Version $GITHUB_RUN_NUMBER" -f content="$content" ${old:+-f sha="$old"} >/dev/null
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
