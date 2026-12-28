@@ -73,7 +73,7 @@ if (!html.includes('azkar-video-saved-backgrounds')) {
   throw new Error('Saved background selectors are missing from a creator.');
 }
 if (!azkarStudio.includes('repeatCounts') || !azkarStudio.includes('repeatInput') ||
-    !renderer.includes('textCanvas') || !renderer.includes('bg.currentTime=0') ||
+    !renderer.includes('textCanvas') || (renderer.match(/this\.slideStage\(/g) || []).length < 2 ||
     !azkarStudio.includes("textCanvas:$('azkar-video-preview-overlay')")) {
   throw new Error('Creator preview is not using the same text renderer and background sequence as export.');
 }

@@ -27,6 +27,10 @@
     }
     view.append(panel('STUDIO DEFAULTS', title, grid));
   }
+  const motion = make('input', { type: 'checkbox', id: 'pref-transitions' });
+  try { motion.checked = localStorage.getItem('qsTransitions') !== 'off'; } catch (e) { motion.checked = true; }
+  motion.addEventListener('change', () => { try { localStorage.setItem('qsTransitions', motion.checked ? 'on' : 'off'); } catch (e) {} });
+  view.append(panel('ALL VIDEOS', 'Transitions', make('label', { className: 'setting-row' }, motion, 'Move smoothly between pictures, videos and words')));
   const summary = make('p', { className: 'hint', id: 'saved-media-summary' });
   const clear = make('button', { type: 'button', className: 'secondary', id: 'clear-saved-media', textContent: 'Delete saved backgrounds' });
   view.append(panel('THIS DEVICE', 'Saved backgrounds', summary, clear));
