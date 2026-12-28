@@ -112,9 +112,18 @@
     document.querySelectorAll('[data-rc-download]').forEach(mark);
   }
   function mark(button){
-    const done=window.QuranOffline?.has(open,Number(button.dataset.rcDownload));
-    button.textContent=done?'✓':'⤓';button.disabled=!!done;button.setAttribute('aria-label',done?'Downloaded':'Download this Surah');
+    const surah=Number(button.dataset.rcDownload),done=window.QuranOffline?.has(open,surah),now=window.QuranDownloads?.current?.();
+    const loading=!done&&now&&now.reciter===open&&now.surah===surah;
+    button.classList.toggle('loading',!!loading);button.disabled=!!done;
+    if(loading){
+      let ring=button.querySelector('.rc-ring');
+      if(!ring){button.textContent='';ring=Object.assign(document.createElement('span'),{className:'rc-ring'});button.append(ring)}
+      ring.style.setProperty('--done',now.percent);ring.textContent=now.percent+'%';
+      button.setAttribute('aria-label','Downloading, '+now.percent+' percent');return;
+    }
+    button.textContent=done?'✓':'⤓';button.setAttribute('aria-label',done?'Downloaded':'Download this Surah');
   }
+  document.addEventListener('qurandownload',()=>document.querySelectorAll('[data-rc-download]').forEach(mark));
   function setDefault(){
     const profile=read('quranStudioProfile',{}),preferences=read('quranStudioPreferences',{});
     write('quranStudioProfile',{...profile,reciter:open});write('quranStudioPreferences',{...preferences,reciter:open});

@@ -230,14 +230,29 @@
     // Some riwayat have no verified digital text; their audio still downloads.
     if (edition) await cachedJson('surah-pages-' + edition + '-' + surah, () => QuranData.verses(surah, reciter));
   }
-  async function fetchAudio(track) {
+  // Reads a file piece by piece so the download ring can move while one long recording arrives.
+  async function readBlob(response, part) {
+    const length = Number(response.headers.get('content-length'));
+    if (!length || !response.body?.getReader) return response.blob();
+    const reader = response.body.getReader(), chunks = [];
+    for (let got = 0;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length; part(Math.min(1, got / length));
+    }
+    return new Blob(chunks, { type: response.headers.get('content-type') || 'audio/mpeg' });
+  }
+  // The Surah being saved right now, for the ring on its download button.
+  let current = null;
+  const announce = next => { current = next; document.dispatchEvent(new CustomEvent('qurandownload')); };
+  async function fetchAudio(track, part = () => {}) {
     let failure;
     for (const url of [track.audioUrl, ...(track.audioSecondary || []), track.audioUrl]) {
       if (downloadCancelled) throw new Error('Stopped.');
       try {
         const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout?.(120000) });
         if (!response.ok) { failure = new Error('Server replied ' + response.status + '.'); continue; }
-        const blob = await response.blob();
+        const blob = await readBlob(response, part);
         if (blob.size) return blob;
         failure = new Error('The file was empty.');
       } catch (error) { failure = error; }
@@ -253,6 +268,14 @@
     // Verses that share one long recording are saved against a single copy of it.
     const holders = new Map(), jobs = [], index = [];
     let size = 0, done = 0, cursor = 0;
+    // Percent counts real audio files, since many verses can share one long recording.
+    const files = jobs.filter(j => !j.holder).length, parts = new Map();
+    let saved = 0;
+    const ring = () => {
+      const percent = Math.min(99, Math.floor((saved + [...parts.values()].reduce((a, b) => a + b, 0)) / files * 100));
+      if (current && percent !== current.percent) announce({ ...current, percent });
+    };
+    announce({ reciter, surah, percent: 0 });
     for (const track of tracks) {
       const id = audioKey(reciter, surah, Number(track.numberInSurah));
       const holder = holders.get(track.audioUrl);
@@ -264,12 +287,13 @@
         const { track, id, holder } = jobs[cursor++], ayah = Number(track.numberInSurah);
         const existing = await QuranLocalStore.get(id);
         let blob = existing?.blob || null;
-        if (!holder && !blob) blob = await fetchAudio(track);
+        if (!holder && !blob) blob = await fetchAudio(track, fraction => { parts.set(id, fraction); ring(); });
         const startMs = track.segmentStartMs ?? null, endMs = track.segmentEndMs ?? null;
         await QuranLocalStore.put({ id, kind: 'stage3-audio', reciter, surah, ayah, name: 'Surah ' + surah + ' · Ayah ' + ayah, mimeType: blob?.type || 'audio/mpeg', size: blob?.size || 0, updatedAt: Date.now(), blob, source: holder || null, startMs, endMs }, { silent: true });
         size += blob?.size || 0;
         index.push({ ayah, key: holder || id, startMs, endMs });
         progress(++done, jobs.length);
+        if (!holder) { parts.delete(id); saved++; ring(); }
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
@@ -328,8 +352,11 @@
     } catch (error) {
       report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
         : 'Download paused after ' + finished + ' Surah(s): ' + error.message + ' Check your connection and free space, then tap download again to continue.');
+      // The message above can be off screen when a button far down the list was tapped.
+      if (number && !downloadCancelled) showProblem('The download did not finish. Check your connection and free space, then tap it again.');
     } finally {
       downloading = false;
+      announce(null);
       try { await lock?.release(); } catch (_) {}
       $('#s3-download').disabled = $('#s3-download-all').disabled = $('#s3-download-mushaf').disabled = false;
       await renderDownloads();
@@ -408,6 +435,7 @@
     surah: (reciter, number) => download(false, reciter, true, number),
     remove: (reciter, what) => deleteDownload(reciter + '|' + what),
     busy: () => downloading,
+    current: () => current,
     stop: () => { downloadCancelled = true; }
   };
 
