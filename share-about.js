@@ -106,8 +106,71 @@
     await navigator.clipboard.writeText(text);
     showSaved('✓ Copied, ready to paste');
   }
-  // Shares a picture, or the words themselves when they are too long for one.
-  async function shareWords({ arabic, english, reference, family = 'Amiri, serif', text }) {
+  /* ---------- long ones: share all, or a part the person chooses ---------- */
+  // Long means the words would have to be noticeably small on a status picture.
+  async function isLong(arabic, english, family) {
+    await document.fonts?.load('60px ' + family, arabic).catch(() => {});
+    const ctx = document.createElement('canvas').getContext('2d'), width = 940;
+    ctx.font = '58px ' + family; const top = wrap(ctx, arabic, width);
+    ctx.font = '34px Poppins, sans-serif'; const bottom = wrap(ctx, english, width);
+    return top.length * 116 + (bottom.length ? 56 + bottom.length * 53 : 0) > 1450;
+  }
+  // Cut only where the text itself pauses: Quran stop marks and sentence punctuation.
+  const pieces = text => text.split(/(?<=[\u06D6-\u06DC.!?;:\u061B\u061F]["'»”’)\]]*)\s+/).filter(piece => /[\p{L}\p{N}]/u.test(piece));
+  function makeDialog(label, html) {
+    const box = document.createElement('dialog'); box.className = 'sleep-timer-dialog tile-dialog ask-dialog'; box.setAttribute('aria-label', label);
+    box.innerHTML = '<div class="sleep-timer-panel"><div class="sleep-timer-heading"><h3>' + label + '</h3></div>' + html + '</div>';
+    box.addEventListener('close', () => box.remove());
+    document.body.append(box); box.showModal();
+    return box;
+  }
+  const actions = (first, second) => '<div class="ask-actions">' + first + second + '</div>';
+  const action = (kind, value, label) => '<button type="button" class="' + kind + '" value="' + value + '">' + label + '</button>';
+  function choosePart(words) {
+    const box = makeDialog('Choose a part', '<p class="hint">Tap the pieces to share. They stay next to each other, so the meaning is not stitched together.</p><div class="part-list"></div>' + actions(action('primary', 'share', 'Share'), action('secondary', '', 'Cancel')));
+    const share = box.querySelector('[value=share]'), list = box.querySelector('.part-list');
+    const groups = [['Arabic', words.arabic, 'rtl'], ['English', words.english, 'ltr']].filter(g => g[1]).map(([title, text, dir]) => {
+      const heading = document.createElement('h4'); heading.textContent = title; list.append(heading);
+      const boxes = pieces(text).map(piece => {
+        const label = document.createElement('label'), check = document.createElement('input'), span = document.createElement('span');
+        check.type = 'checkbox'; check.value = piece; span.textContent = piece; span.dir = dir;
+        label.append(check, span); list.append(label); return check;
+      });
+      boxes.forEach((check, index) => check.addEventListener('change', () => {
+        const on = boxes.map((b, i) => b.checked ? i : -1).filter(i => i >= 0);
+        if (check.checked) boxes.forEach((b, i) => { b.checked = i >= on[0] && i <= on[on.length - 1]; });
+        else if (on.some(i => i < index)) boxes.forEach((b, i) => { if (i > index) b.checked = false; });
+        share.disabled = !list.querySelector('input:checked');
+      }));
+      return boxes;
+    });
+    share.disabled = true;
+    box.querySelectorAll('.ask-actions button').forEach(b => b.onclick = () => {
+      box.close();
+      if (b.value !== 'share') return;
+      const chosen = text => groups.flat().filter(c => c.checked && text.includes(c.value)).map(c => c.value);
+      const [arabic, english] = ['Arabic', 'English'].map(title => {
+        const source = words[title.toLowerCase()];
+        return source ? chosen(source) : [];
+      });
+      const partial = (picked, source) => picked.length > 0 && picked.length < pieces(source).length;
+      const part = partial(arabic, words.arabic) || partial(english, words.english);
+      sharePicture({ ...words, arabic: arabic.join(' '), english: english.join(' '), reference: (part ? 'Part of ' : '') + words.reference, text: undefined });
+    });
+  }
+  async function shareWords(words) {
+    words = { family: 'Amiri, serif', ...words };
+    const canChoose = pieces(words.arabic).length > 1 || pieces(words.english).length > 1;
+    if (!canChoose || !await isLong(words.arabic, words.english, words.family)) return sharePicture(words);
+    const box = makeDialog('This one is long', actions(action('primary', 'part', 'Choose a part'), action('secondary', 'all', 'Share all')) + '<div class="ask-actions">' + action('secondary', '', 'Cancel') + '</div>');
+    box.querySelectorAll('button').forEach(b => b.onclick = () => {
+      box.close();
+      if (b.value === 'part') choosePart(words);
+      if (b.value === 'all') sharePicture(words);
+    });
+  }
+  // Shares a picture, or the words themselves when they are too enormous for one.
+  async function sharePicture({ arabic, english, reference, family = 'Amiri, serif', text }) {
     try {
       const canvas = await picture(arabic, english, reference, family);
       if (canvas) return await send(canvas);
