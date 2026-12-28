@@ -13,7 +13,7 @@
     return lines;
   }
   // Backgrounds: the user's own pictures if they added any, otherwise the five that come with the app.
-  const READY = ['mountains', 'desert', 'night', 'sea', 'mosque'].map(n => './assets/share/' + n + '.jpg');
+  const READY = ['quran-night', 'mosque-hall', 'madinah', 'kaaba-lantern', 'kaaba-clouds'].map(n => './assets/share/' + n + '.jpg');
   const KIND = 'share-background', MAX = 10, SHADE = 'qsShareShade', LAST = 'qsShareLast';
   const own = async () => {
     try { return (await QuranLocalStore.all()).filter(r => r.kind === KIND && r.blob).sort((a, b) => a.updatedAt - b.updatedAt); }
