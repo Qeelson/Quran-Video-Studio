@@ -1,6 +1,6 @@
 (function(){
  const urls=new Map();let activeSequence=[];let activeIndex=-1;let activeVideoUrl=null;
- function stop(){const v=document.getElementById('uploaded-video');if(v)v.pause();activeIndex=-1}
+ function stop(){const v=document.getElementById('uploaded-video');if(v)v.pause();activeIndex=-1;document.querySelectorAll('.transition-frame').forEach(n=>n.remove())}
  async function prepare(sequence,onProgress=()=>{}){
   const total=Math.max(1,sequence.length);let done=0;
   for(const item of sequence){
@@ -22,6 +22,8 @@
   if(next===activeIndex)return;activeIndex=next;
   const item=sequence[next],canvas=document.getElementById('canvas');if(!canvas)return;
   let image=document.getElementById('image-preview-layer'),video=document.getElementById('uploaded-video');
+  const visible=node=>node&&node.style.display!=='none'?node:null;
+  const before=window.QuranTransitions?.freeze(canvas,visible(image)||visible(video));
   if(item.kind==='image'){
    if(video){video.pause();video.style.display='none'}
    if(!image){image=document.createElement('img');image.id='image-preview-layer';image.alt='Preview background';image.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';canvas.prepend(image)}
@@ -34,6 +36,7 @@
    if(video.dataset.previewKey!==key){if(activeVideoUrl)URL.revokeObjectURL(activeVideoUrl);activeVideoUrl=URL.createObjectURL(item.file);video.src=activeVideoUrl;video.dataset.previewKey=key;video.load()}
    video.style.display='block';video.currentTime=0;video.play().catch(()=>{});
   }
+  window.QuranTransitions?.reveal(before,item.kind==='image'?image:video);
   const empty=canvas.querySelector('.canvas-empty');if(empty)empty.style.display='none';
  }
  window.QuranPreviewEngine={prepare,show,stop};

@@ -301,6 +301,14 @@ body.bar-hidden #toolbar{display:none}
 /* One-tap looks */
 .quick-looks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
 .quick-looks button{margin:0;padding-left:4px;padding-right:4px}
+
+/* My media */
+#open-media{margin:0 0 14px}
+.media-group{margin-bottom:14px}
+.media-group h3{margin:0 0 8px}
+.media-group>.secondary{margin-bottom:10px}
+#media-groups .saved-media-tile[aria-pressed=true]{outline:3px solid var(--gold);outline-offset:-3px;opacity:.75}
+#media-delete{position:sticky;bottom:96px;z-index:5}
 #webview-notice{position:fixed;left:12px;right:12px;bottom:96px;z-index:70;display:flex;align-items:center;flex-wrap:wrap;padding:12px 14px;background:#fff8e6;color:#1d1b16;border:1px solid #80530f;border-radius:14px}
 #webview-notice span{flex:1 1 100%;display:block}#webview-notice small{display:block;font-size:12px}#webview-notice a{margin:8px 12px 0 0;color:#0d5c63;font-weight:700}#webview-notice button{margin-top:8px;border:0;background:none;color:#1d1b16;font:inherit}
 /* Narrow phones and larger phone fonts: let things shrink and wrap instead of running off the screen. */
@@ -318,3 +326,5 @@ body.bar-hidden #toolbar{display:none}
 @media(max-width:760px){.main{min-width:0;max-width:100vw;overflow-wrap:break-word}}
 .main #preferences-status{flex:1 1 100%;width:100%;white-space:normal}
 @media(max-width:360px){.main .s2-tabs button,.main #appsettings-view button{padding-inline:6px}}
+#update-notice .update-new{color:var(--text)}
+#update-check{width:100%;margin-top:8px}

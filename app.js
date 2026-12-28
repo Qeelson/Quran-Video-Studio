@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);const $$=s=>document.querySelectorAll(s);
 const mediaPanel=$('#media-panel-content');const mediaControls=$('.settings-panel .field-group');if(mediaPanel&&mediaControls)mediaPanel.append(mediaControls);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const VIEW_TITLES={home:'Home',explore:'Explore',stage2:'Hifz & Reading Plans',stage3:'Phone Features',stage4:'Ramadan & Study Circles',quran:'Quran',reader:'Quran',listen:'Listen',azkar:'Azkar & Dua',hadith:'Hadith',hadithstudio:'Hadith Video',names:'99 Names of Allah',zakat:'Zakat calculator',profile:'My profile',studio:'Studio',quranvideo:'Quran Video',azkarstudio:'Azkar & Dua Video',duastudio:'Dua Video',projects:'My projects',reciters:'Reciter library',appsettings:'Settings',settings:'Video settings'};
+const VIEW_TITLES={home:'Home',explore:'Explore',stage2:'Hifz & Reading Plans',stage3:'Phone Features',stage4:'Ramadan & Study Circles',quran:'Quran',reader:'Quran',listen:'Listen',azkar:'Azkar & Dua',hadith:'Hadith',hadithstudio:'Hadith Video',names:'99 Names of Allah',zakat:'Zakat calculator',profile:'My profile',studio:'Studio',media:'My media',quranvideo:'Quran Video',azkarstudio:'Azkar & Dua Video',duastudio:'Dua Video',projects:'My projects',reciters:'Reciter library',appsettings:'Settings',settings:'Video settings'};
 function show(view){if(view!=='studio')stopContinuousPlayback();Object.keys(VIEW_TITLES).forEach(v=>$('#'+v+'-view')?.classList.toggle('hidden',v!==view));$('#editor-view').classList.add('hidden');$('#page-title').textContent=VIEW_TITLES[view];$$('.nav').forEach(n=>n.classList.toggle('active',n.dataset.view===view||(n.dataset.view==='studio'&&(view==='quranvideo'||view==='azkarstudio'||view==='duastudio'))));document.body.dataset.view=view;document.dispatchEvent(new CustomEvent('viewchange',{detail:view}))}
 $$('.nav').forEach(n=>n.addEventListener('click',()=>n.dataset.view==='listen'?n.dispatchEvent(new CustomEvent('listen',{bubbles:true})):show(n.dataset.view)));
 // Android app only: the WebView cannot download blob links, so write the file natively, 1 MB at a time.
@@ -163,6 +163,7 @@ async function startContinuousPlayback(tracks,mode){
  });
  if(mode==='preview')previewLoading(null);
  continuousPaused=false;previewPlaying=mode==='preview';if(mode==='preview')$('#play-preview').textContent='Ⅱ Pause preview';else $('#play-recitation').textContent='Ⅱ Pause recitation';
+ previewDirector=QuranTransitions.director(previewSequence.map(item=>item.kind));previewEntrance=QuranTransitions.words();previewPart=0;
  if(mode==='preview'&&previewSequence.length){QuranPreviewEngine.show(0,previewSequence);$('#preview-state').textContent='Preview ready · Playing';}
  let cumulative=[];let sum=0;buffers.forEach(item=>{cumulative.push(sum);sum+=item.duration});let lastPreviewMediaStep=0;
  clearInterval(continuousTimer);continuousTimer=setInterval(()=>{
@@ -170,7 +171,7 @@ async function startContinuousPlayback(tracks,mode){
   const elapsed=Math.max(0,continuousContext.currentTime-continuousStart);let index=cumulative.findIndex((v,i)=>elapsed>=v&&elapsed<v+buffers[i].duration);if(index<0)index=buffers.length-1;
   const track=tracks[index],verseIndex=currentVerses.findIndex(v=>v.numberInSurah===track.numberInSurah),override=previewTimings.find(item=>Number(item.number)===Number(track.numberInSurah)),localElapsed=elapsed-cumulative[index],visibleStart=Number.isFinite(override?.start)?override.start:0,visibleEnd=Number.isFinite(override?.end)?override.end:buffers[index].duration;if(mode==='preview'&&window.QuranSplit){const item=buffers[index];const ayah=Number(track.numberInSurah);lineState={number:ayah,time:localElapsed,timing:QuranSplit.timing({reciter:reciterSelect.value,surah:Number(surahSelect.value),ayah,arabic:lineArabic(ayah),buffer:item.buffer,start:item.start,duration:item.duration})};queuePreview()}
   if(localElapsed>=visibleStart&&localElapsed<visibleEnd){if(verseIndex>=0)renderVerse(verseIndex);else if(track.numberInSurah===0)showBismillah()}else{$('.arabic-preview').textContent='';$('.translation-preview').textContent=''}
-  if(mode==='preview'){$('#preview-state').textContent=ayahLabel(track.numberInSurah);$('#preview-clock').textContent=clock(elapsed)+' / '+clock(continuousDuration);if(previewSequence.length&&index!==lastPreviewMediaStep){lastPreviewMediaStep=index;QuranPreviewEngine.show(index,previewSequence);$('#preview-state').textContent='Playing '+ayahLabel(track.numberInSurah)+' · Background '+((index%previewSequence.length)+1)+' of '+previewSequence.length}}
+  if(mode==='preview'){$('#preview-state').textContent=ayahLabel(track.numberInSurah);$('#preview-clock').textContent=clock(elapsed)+' / '+clock(continuousDuration);if(previewSequence.length){const at=previewDirector(index+':'+previewPart,index,elapsed);if(at!==lastPreviewMediaStep){lastPreviewMediaStep=at;QuranPreviewEngine.show(at,previewSequence);$('#preview-state').textContent='Playing '+ayahLabel(track.numberInSurah)+' · Background '+(at+1)+' of '+previewSequence.length}const single=previewSequence.length===1&&previewSequence[0].kind==='image'?$('#image-preview-layer'):null;if(single)single.style.transform='scale('+QuranTransitions.zoomAt(elapsed)+')'}queuePreview();}
   else audioStatus('Playing '+ayahLabel(track.numberInSurah)+'…');
  },100);
 }
@@ -540,7 +541,11 @@ $('#export-top').onclick=()=>$('#auto-create').click();
 
 // Everything that affects how text looks, shared by the preview and the export.
 function overlayOptions(){const p=readPreferences(),textEdition=QuranData.textEditionForReciter(reciterSelect.value)||'hafs';return {textEdition,arabicFontFamily:'\"Quran '+textEdition+'\", Amiri, serif',subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size').value||36),arabicFontWeight:Number($('#arabic-weight').value||400),englishFontSize:Number($('#english-size').value||12),textColor:$('#text-color').value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position').value||72),surahTitle:surahTitle(activeSurahArabicName),reciterName:reciterBannerName(),surahBannerPosition:p.surahBannerPosition||'top',surahBannerFontSize:Number(p.surahBannerFontSize||42),sourceVolume:Number($('#source-volume').value||0)/100,oneLine:$('#one-line-toggle')?.checked!==false,highlightWord:!!$('#word-highlight-toggle')?.checked,reciterId:reciterSelect.value,surahNumber:Number(surahSelect.value)}}
-function drawPreview(){const canvas=$('#overlay-preview'),options=overlayOptions(),portrait=options.aspectRatio==='portrait';canvas.width=portrait?720:1280;canvas.height=portrait?1280:720;window.QuranLocalRenderer.drawText(canvas.getContext('2d'),canvas,{arabic:$('.arabic-preview').textContent,english:$('.translation-preview').textContent,...(previewPlaying||continuousContext?lineState:{})},options)}
+let previewDirector=null,previewEntrance=null,previewPart=0;
+function drawPreview(){const canvas=$('#overlay-preview'),options=overlayOptions(),portrait=options.aspectRatio==='portrait';canvas.width=portrait?720:1280;canvas.height=portrait?1280:720;const playing=previewPlaying||continuousContext;
+ if(playing&&previewEntrance)options.appear=piece=>{previewPart=piece;return previewEntrance.at($('.arabic-preview').textContent+':'+piece,performance.now()/1000,canvas.height)};
+ window.QuranLocalRenderer.drawText(canvas.getContext('2d'),canvas,{arabic:$('.arabic-preview').textContent,english:$('.translation-preview').textContent,...(playing?lineState:{})},options);
+ if(playing&&previewEntrance?.busy)queuePreview()}
 let lineState={};
 let previewQueued=false;
 // One-tap looks set the ordinary controls, so everything stays adjustable afterwards.
@@ -584,3 +589,22 @@ on('#arabic-toggle','change',el=>remember({arabic:el.checked},'Arabic text '+(el
 on('#english-toggle','change',el=>remember({english:el.checked},'English translation '+(el.checked?'on':'off')));
 $('#settings-view').addEventListener('change',e=>showSaved('\u2713 '+(e.target.closest('label')?.textContent.trim()||document.querySelector('label[for="'+e.target.id+'"]')?.firstChild?.textContent.trim()||'Default')+' \u00b7 saved'));
 initPreferences();
+
+// A file deleted in My media must also leave the video being set up.
+document.addEventListener('quranmediadeleted',event=>{
+ const gone=file=>!!file&&event.detail.some(d=>d.name===file.name&&d.size===file.size);
+ if(![activeBackgroundFile,...activeBackgroundFiles,...activeBackgroundImages].some(gone))return;
+ stopContinuousPlayback();
+ activeBackgroundFiles=activeBackgroundFiles.filter(f=>!gone(f));activeBackgroundImages=activeBackgroundImages.filter(f=>!gone(f));
+ if(gone(activeBackgroundFile)){
+  activeBackgroundFile=null;activeBackgroundId=null;$('#uploaded-video')?.remove();
+  if(activeBackgroundUrl)URL.revokeObjectURL(activeBackgroundUrl);activeBackgroundUrl=null;
+  if(activeBackgroundFiles.length)attachBackground(activeBackgroundFiles[0]);
+ }
+ activePreviewImageUrls.forEach(url=>URL.revokeObjectURL(url));activePreviewImageUrls=activeBackgroundImages.map(file=>URL.createObjectURL(file));activePreviewImageIndex=0;
+ const layer=$('#image-preview-layer');if(layer){if(activePreviewImageUrls.length)layer.src=activePreviewImageUrls[0];else layer.remove()}
+ $('#video-file').value='';$('#image-files').value='';$('#selected-video-list').replaceChildren();
+ $('#file-name').textContent=activeBackgroundFiles.length?activeBackgroundFiles.length+' video(s) selected':'';
+ $('#image-count').textContent=activeBackgroundImages.length?activeBackgroundImages.length+' image(s) selected':'No background images selected';
+ updateBackgroundMode();
+});
