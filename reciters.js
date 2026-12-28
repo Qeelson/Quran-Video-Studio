@@ -111,8 +111,13 @@
     const message=$('#rc-status').textContent;actions();say(message);
     document.querySelectorAll('[data-rc-download]').forEach(mark);
   }
+  let going=null; // the Surah being downloaded now, with its percentage
+  document.addEventListener('quran:download-progress',event=>{going=event.detail;document.querySelectorAll('[data-rc-download]').forEach(mark)});
   function mark(button){
-    const done=window.QuranOffline?.has(open,Number(button.dataset.rcDownload));
+    const surah=Number(button.dataset.rcDownload),done=window.QuranOffline?.has(open,surah);
+    const busy=!done&&going&&going.reciter===open&&going.surah===surah;
+    button.classList.toggle('rc-busy',!!busy);
+    if(busy){button.disabled=false;button.style.setProperty('--p',going.percent);button.textContent=going.percent+'%';button.setAttribute('aria-label','Downloading, '+going.percent+' percent');return}
     button.textContent=done?'✓':'⤓';button.disabled=!!done;button.setAttribute('aria-label',done?'Downloaded':'Download this Surah');
   }
   function setDefault(){

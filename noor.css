@@ -312,19 +312,23 @@ body.bar-hidden #toolbar{display:none}
 #webview-notice{position:fixed;left:12px;right:12px;bottom:96px;z-index:70;display:flex;align-items:center;flex-wrap:wrap;padding:12px 14px;background:#fff8e6;color:#1d1b16;border:1px solid #80530f;border-radius:14px}
 #webview-notice span{flex:1 1 100%;display:block}#webview-notice small{display:block;font-size:12px}#webview-notice a{margin:8px 12px 0 0;color:#0d5c63;font-weight:700}#webview-notice button{margin-top:8px;border:0;background:none;color:#1d1b16;font:inherit}
 /* Narrow phones and larger phone fonts: let things shrink and wrap instead of running off the screen. */
-.main :where(section,div,article,form,fieldset,label,select,input,h2,h3,span,b,small){min-width:0}
-.main :where(select,input){max-width:100%}
+:where(.main) :where(section,div,article,form,fieldset,label,select,input,h2,h3){min-width:0}
+:where(.main) :where(select,input){max-width:100%}
 .main .style-options{flex-wrap:wrap}
-.main :where(h2,h3,p,small,b){overflow-wrap:break-word}
+:where(.main) :where(h2,h3,p,small,b){overflow-wrap:break-word}
 .main .quick-grid button{min-width:0;padding-inline:10px;overflow:hidden}.main .quick-grid button span{overflow-wrap:anywhere}.main .quick-grid button svg{flex:none}
 .main .primary{white-space:normal;max-width:100%}
-.main :where(button){min-width:0;max-width:100%}
+:where(.main) :where(button){max-width:100%;white-space:normal}
 .main .s4-tabs,.main .preferences-actions{flex-wrap:wrap}
 .main .quick-looks{grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr))}
 .main .studio-category-card,.main .studio-category-card>*{max-width:100%;min-width:0;white-space:normal}
-.main button{white-space:normal}
 @media(max-width:760px){.main{min-width:0;max-width:100vw;overflow-wrap:break-word}}
 .main #preferences-status{flex:1 1 100%;width:100%;white-space:normal}
 @media(max-width:360px){.main .s2-tabs button,.main #appsettings-view button{padding-inline:6px}}
 #update-notice .update-new{color:var(--text)}
 #update-check{width:100%;margin-top:8px}
+/* Number circles keep their shape, and each Surah download shows its own progress. */
+.main .verse-number{flex:none;min-width:32px;width:auto;height:32px}
+#verses .verse-tools [data-share]{font-size:19px}
+.rc-download{align-self:center;height:44px;border-radius:50%}
+.rc-download.rc-busy{border:0;font-size:11px;font-weight:700;background:radial-gradient(closest-side,var(--card) 76%,transparent 78% 100%),conic-gradient(var(--green) calc(var(--p)*1%),var(--line) 0)}

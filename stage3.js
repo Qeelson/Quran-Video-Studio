@@ -230,19 +230,32 @@
     // Some riwayat have no verified digital text; their audio still downloads.
     if (edition) await cachedJson('surah-pages-' + edition + '-' + surah, () => QuranData.verses(surah, reciter));
   }
-  async function fetchAudio(track) {
+  async function fetchAudio(track, part = () => {}) {
     let failure;
     for (const url of [track.audioUrl, ...(track.audioSecondary || []), track.audioUrl]) {
       if (downloadCancelled) throw new Error('Stopped.');
       try {
         const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout?.(120000) });
         if (!response.ok) { failure = new Error('Server replied ' + response.status + '.'); continue; }
-        const blob = await response.blob();
+        const blob = await readBlob(response, part);
         if (blob.size) return blob;
         failure = new Error('The file was empty.');
       } catch (error) { failure = error; }
     }
     throw failure;
+  }
+  // Reads the file in pieces where the server says how big it is, so progress can move inside one long file.
+  async function readBlob(response, part) {
+    const length = Number(response.headers.get('content-length'));
+    if (!length || !response.body?.getReader) return response.blob();
+    const reader = response.body.getReader(), chunks = [];
+    for (let got = 0;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (downloadCancelled) { reader.cancel().catch(() => {}); throw new Error('Stopped.'); }
+      chunks.push(value); got += value.length; part(Math.min(1, got / length));
+    }
+    return new Blob(chunks, { type: response.headers.get('content-type') || 'audio/mpeg' });
   }
   async function saveSurah(surah, reciter, progress) {
     await saveText(surah, reciter);
@@ -259,12 +272,19 @@
       if (!holder) holders.set(track.audioUrl, id);
       jobs.push({ track, id, holder });
     }
+    // The percentage counts real files: verses that share a recording add nothing of their own.
+    const files = jobs.filter(job => !job.holder).length || 1, parts = new Map();
+    let fetched = 0;
+    const announce = () => document.dispatchEvent(new CustomEvent('quran:download-progress', { detail: { reciter, surah,
+      percent: Math.min(99, Math.floor((fetched + [...parts.values()].reduce((a, b) => a + b, 0)) / files * 100)) } }));
+    announce();
     const worker = async () => {
       while (cursor < jobs.length) {
         const { track, id, holder } = jobs[cursor++], ayah = Number(track.numberInSurah);
         const existing = await QuranLocalStore.get(id);
         let blob = existing?.blob || null;
-        if (!holder && !blob) blob = await fetchAudio(track);
+        if (!holder && !blob) blob = await fetchAudio(track, share => { parts.set(id, share); announce(); });
+        if (!holder) { parts.delete(id); fetched++; announce(); }
         const startMs = track.segmentStartMs ?? null, endMs = track.segmentEndMs ?? null;
         await QuranLocalStore.put({ id, kind: 'stage3-audio', reciter, surah, ayah, name: 'Surah ' + surah + ' · Ayah ' + ayah, mimeType: blob?.type || 'audio/mpeg', size: blob?.size || 0, updatedAt: Date.now(), blob, source: holder || null, startMs, endMs }, { silent: true });
         size += blob?.size || 0;
@@ -330,6 +350,7 @@
         : 'Download paused after ' + finished + ' Surah(s): ' + error.message + ' Check your connection and free space, then tap download again to continue.');
     } finally {
       downloading = false;
+      document.dispatchEvent(new CustomEvent('quran:download-progress', { detail: null }));
       try { await lock?.release(); } catch (_) {}
       $('#s3-download').disabled = $('#s3-download-all').disabled = $('#s3-download-mushaf').disabled = false;
       await renderDownloads();
