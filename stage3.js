@@ -275,8 +275,11 @@
     // The percentage counts real files: verses that share a recording add nothing of their own.
     const files = jobs.filter(job => !job.holder).length || 1, parts = new Map();
     let fetched = 0;
-    const announce = () => document.dispatchEvent(new CustomEvent('quran:download-progress', { detail: { reciter, surah,
-      percent: Math.min(99, Math.floor((fetched + [...parts.values()].reduce((a, b) => a + b, 0)) / files * 100)) } }));
+    const announce = () => {
+      const percent = Math.min(99, Math.floor((fetched + [...parts.values()].reduce((a, b) => a + b, 0)) / files * 100));
+      progress(percent);
+      document.dispatchEvent(new CustomEvent('quran:download-progress', { detail: { reciter, surah, percent } }));
+    };
     announce();
     const worker = async () => {
       while (cursor < jobs.length) {
@@ -289,7 +292,6 @@
         await QuranLocalStore.put({ id, kind: 'stage3-audio', reciter, surah, ayah, name: 'Surah ' + surah + ' · Ayah ' + ayah, mimeType: blob?.type || 'audio/mpeg', size: blob?.size || 0, updatedAt: Date.now(), blob, source: holder || null, startMs, endMs }, { silent: true });
         size += blob?.size || 0;
         index.push({ ayah, key: holder || id, startMs, endMs });
-        progress(++done, jobs.length);
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
@@ -318,7 +320,15 @@
   };
 
   let downloading = false;
-  const say = (selector, message) => { const node = $(selector); if (node) node.textContent = message; };
+  // A message with a percentage in it also gets a loading bar, wherever it is shown.
+  window.QuranBar = (node, message) => {
+    if (!node) return;
+    const percent = /(\d+)%/.exec(message || '');
+    node.textContent = message || '';
+    node.classList.toggle('dl-bar', !!percent);
+    if (percent) node.style.setProperty('--p', percent[1]);
+  };
+  const say = (selector, message) => QuranBar($(selector), message);
   async function download(wholeQuran, chosen, agreed, number) {
     if (downloading) return;
     const reciter = chosen || $('#s3-reciter').value || profileReciter();
@@ -333,15 +343,23 @@
       try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
       list = wholeQuran ? (await QuranData.surahsForReciter(reciter)).map(s => Number(s.number)) : [Number(number || $('#s3-surah').value || 1)];
       if (!list.length) throw new Error('This reciter has no Surahs to download.');
+      // The whole Quran counts longer Surahs for more, and keeps the last 5% for the Mushaf pages.
+      const surahs = wholeQuran ? await QuranData.surahsForReciter(reciter) : [];
+      const weight = surah => Number(surahs.find(s => Number(s.number) === surah)?.numberOfAyahs) || 1;
+      const total = list.reduce((sum, surah) => sum + weight(surah), 0);
+      let before = 0;
       for (const surah of list) {
         if (downloadCancelled) break;
         const title = wholeQuran ? 'Surah ' + surah + ' (' + (finished + 1) + ' of ' + list.length + ')' : 'Surah ' + surah;
-        report(title + ': preparing…');
-        await saveSurah(surah, reciter, (done, total) => report(title + ': ' + done + ' of ' + total + ' verses saved'));
+        const show = percent => report('Downloading ' + (wholeQuran ? Math.floor((before + weight(surah) * percent / 100) / total * 95) : percent) + '% · ' + title);
+        show(0);
+        await saveSurah(surah, reciter, show);
+        if (!wholeQuran) show(100);
+        before += weight(surah);
         finished++;
         if (wholeQuran) await renderDownloads();
       }
-      if (wholeQuran && !downloadCancelled) await window.QuranMushaf?.downloadAll((done, total) => report('Mushaf pages: ' + done + ' of ' + total + ' saved'), () => downloadCancelled, QuranData.textEditionForReciter(reciter) || 'hafs');
+      if (wholeQuran && !downloadCancelled) await window.QuranMushaf?.downloadAll((done, total) => report('Downloading ' + (95 + Math.floor(done / total * 5)) + '% · Mushaf pages'), () => downloadCancelled, QuranData.textEditionForReciter(reciter) || 'hafs');
       report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
         : finished + ' Surah(s) ready to play without internet.');
       ok = !downloadCancelled;
@@ -374,10 +392,10 @@
       try { await navigator.storage?.persist?.(); } catch (_) {}
       try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
       for (let surah = 1; surah <= 114 && !downloadCancelled; surah++) {
-        report('Verses: Surah ' + surah + ' of 114');
+        report('Downloading ' + Math.floor((surah - 1) / 114 * 20) + '% · Mushaf text');
         await saveText(surah, reciter);
       }
-      if (!downloadCancelled) await window.QuranMushaf.downloadAll((done, total) => report('Mushaf pages: ' + done + ' of ' + total + ' saved'), () => downloadCancelled, edition);
+      if (!downloadCancelled) await window.QuranMushaf.downloadAll((done, total) => report('Downloading ' + (20 + Math.floor(done / total * 80)) + '% · Mushaf pages'), () => downloadCancelled, edition);
       report(downloadCancelled ? 'Stopped. Tap Download Mushaf only again to continue.' : 'The Mushaf is ready to read without internet.');
       if (!downloadCancelled) { ok = true; try { localStorage.setItem('quranStudioMushafReady', '1'); } catch (_) {} }
     } catch (error) {

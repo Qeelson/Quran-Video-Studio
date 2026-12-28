@@ -80,7 +80,7 @@
 
   /* ---------- one reciter ---------- */
   let open='';
-  const say=message=>{const node=$('#rc-status');if(node)node.textContent=message||''};
+  const say=message=>{const node=$('#rc-status');window.QuranBar?.(node,message)};
   function page(id){
     const item=byId(id);if(!item)return;
     open=item.id;stop();

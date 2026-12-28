@@ -25,7 +25,7 @@
     if(!dialog.open)dialog.showModal();
   }
   function note(message,buttons){
-    bar.querySelector('p').textContent=message;
+    window.QuranBar(bar.querySelector('p'),message);
     bar.querySelector('div').replaceChildren(...buttons);
     bar.classList.remove('hidden');
   }
