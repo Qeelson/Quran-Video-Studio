@@ -284,3 +284,8 @@ body.bar-hidden #toolbar{display:none}
 #zakat-result{margin:14px 0;text-align:center}
 #zakat-result strong{display:block;font-size:30px;color:var(--primary)}
 #zakat-result p{margin:6px 0 0;font-size:13px;line-height:1.55}
+
+/* One-tap looks and the ayah picture button */
+.quick-looks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.quick-looks button{margin:0;padding-left:4px;padding-right:4px}
+#ayah-picture{width:100%;margin:10px 0 0}

@@ -58,6 +58,7 @@
     }
   }
   window.QuranShare = shareVerse;
+  window.QuranSendPicture = send;
   const button = (label, extra) => {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = label; Object.assign(b, extra); return b;
