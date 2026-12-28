@@ -287,6 +287,11 @@ jobs:
               registerPlugin(QuranPlaybackPlugin.class);
               super.onCreate(savedInstanceState);
 
+              // A very large phone font setting breaks the layout, so follow it only up to 110%.
+              // The Quran text has its own size buttons inside the app.
+              float scale = getResources().getConfiguration().fontScale;
+              getBridge().getWebView().getSettings().setTextZoom(Math.round(Math.max(0.85f, Math.min(scale, 1.1f)) * 100));
+
               // Keep the WebView below Android system bars on every supported API level.
               WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
               QuranSystemBars.restore(this, (android.view.View) getBridge().getWebView().getParent());

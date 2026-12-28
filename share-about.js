@@ -286,12 +286,38 @@
       '<li>Khalaf pages: ' + link('https://archive.org/details/ALAJRE_KHOLFHAMZA', 'Internet Archive scan') + '</li>' +
       '<li>Recitations: ' + link('https://alfurqan.online', 'AlFurqan') + ', ' + link('https://mp3quran.net', 'MP3Quran') + ', ' + link('https://everyayah.com', 'EveryAyah') + ', Internet Archive</li>' +
       '<li>Azkar and duas: Hisnul Muslim, ' + link('https://sunnah.com', 'Sunnah.com') + '</li></ul>' +
-      '<p class="hint">Recitations and fonts belong to their owners.</p></div>';
+      '<p class="hint">Recitations and fonts belong to their owners.</p>' +
+      '<p class="hint" id="about-version">Website</p></div>';
     document.body.append(box);
+    // Shown so anyone can say exactly which version and phone software they have.
+    const engine = /Chrome\/(\d+)/.exec(navigator.userAgent)?.[1];
+    if (window.Capacitor?.isNativePlatform?.()) {
+      const android = /Android (\d+)/.exec(navigator.userAgent)?.[1];
+      fetch('./build.json').then(r => r.json()).then(info => {
+        box.querySelector('#about-version').textContent = 'Version 1.0.' + info.build + (android ? ' · Android ' + android : '') + (engine ? ' · WebView ' + engine : '');
+      }).catch(() => {});
+    } else if (engine) box.querySelector('#about-version').textContent = 'Website · Browser engine ' + engine;
     tile.onclick = () => box.showModal();
     box.querySelector('.tile-close').onclick = () => box.close();
     box.addEventListener('click', e => { if (e.target === box) box.close(); });
   }
+
+  /* ---------- old phone software ---------- */
+  // The app is drawn by Android System WebView. Old copies cannot show some of the design.
+  function checkWebView() {
+    if (!window.Capacitor?.isNativePlatform?.() || window.CSS?.supports?.('color', 'color-mix(in srgb, red 50%, blue)') && window.CSS.supports('selector(:has(a))')) return;
+    if (read('qsWebViewNoted')) return;
+    const note = document.createElement('div');
+    note.id = 'webview-notice'; note.setAttribute('role', 'status');
+    note.innerHTML = '<span><b>Your phone needs an update</b><small>Screens may look wrong. Update “Android System WebView” in the Play Store, then reopen the app.</small></span>';
+    const get = document.createElement('a');
+    get.href = 'https://play.google.com/store/apps/details?id=com.google.android.webview';
+    get.target = '_blank'; get.rel = 'noopener'; get.textContent = 'Update';
+    const later = button('Later', {});
+    later.onclick = () => { write('qsWebViewNoted', '1'); note.remove(); };
+    note.append(get, later); document.body.append(note);
+  }
+  checkWebView();
 
   /* ---------- update notice (Android app only; the website updates itself) ---------- */
   async function checkForUpdate() {
