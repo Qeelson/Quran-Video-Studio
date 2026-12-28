@@ -263,3 +263,29 @@ body.bar-hidden #toolbar{display:none}
 .preview-loading-track{display:block;height:8px;border-radius:999px;background:var(--inset);border:1px solid var(--line);overflow:hidden}
 .preview-loading-track i{display:block;height:100%;width:0;border-radius:999px;background:var(--primary);transition:width .25s}
 #preview-loading small{font-size:11px;color:var(--muted);text-align:right}
+/* Quran search, 99 Names, Zakat */
+#names-view,#zakat-view{padding-top:14px}
+#ayah-search{display:block;width:100%;margin:0 0 10px}
+#ayah-search[hidden],#surah-list[hidden],.ayah-more[hidden]{display:none}
+.ayah-hit{display:grid;gap:8px;width:100%;margin:0 0 10px;padding:14px 16px;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:18px;font:inherit;font-size:13px;line-height:1.6;cursor:pointer}
+.ayah-hit b{color:var(--primary)}
+.ayah-hit-arabic{font-family:'Amiri',serif;font-size:21px;line-height:2;text-align:right}
+.ayah-more{width:100%}
+.names-link{display:block;width:100%;margin:0 0 12px}
+#names-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding-bottom:12px}
+.name-card{display:grid;gap:4px;justify-items:center;align-content:start;text-align:center;padding:14px 10px;background:var(--card);border:1px solid var(--line);border-radius:18px}
+.name-card small{color:var(--muted);font-size:11px}
+.name-card strong{font-family:'Amiri',serif;font-weight:400;font-size:26px;line-height:1.7;color:var(--gold)}
+.name-card b{font-size:13px}
+.name-card span{font-size:12px;color:var(--muted)}
+#zakat-form{display:grid;gap:12px}
+#zakat-form label{display:grid;gap:6px;font-size:13px}
+#zakat-form input,#zakat-form select{width:100%;box-sizing:border-box;min-height:44px;margin:0;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:inherit}
+#zakat-result{margin:14px 0;text-align:center}
+#zakat-result strong{display:block;font-size:30px;color:var(--primary)}
+#zakat-result p{margin:6px 0 0;font-size:13px;line-height:1.55}
+
+/* One-tap looks and the ayah picture button */
+.quick-looks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.quick-looks button{margin:0;padding-left:4px;padding-right:4px}
+#ayah-picture{width:100%;margin:10px 0 0}

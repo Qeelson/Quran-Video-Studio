@@ -84,6 +84,41 @@
     }).join(' ');
   }
   const row=x=>'<article class="s2-review-row"><div><b>'+label(x)+'</b><small>'+esc(x.status)+' · '+(x.dueAt<=Date.now()?'Due now':'Due '+new Date(x.dueAt).toLocaleDateString())+'</small></div><div class="s2-row-actions"><button type="button" class="secondary" data-s2-action="open-review" data-key="'+esc(x.key)+'">Practise</button><button type="button" class="secondary" data-s2-action="remove" data-key="'+esc(x.key)+'" aria-label="Remove '+label(x)+'">✕</button></div></article>';
+  // Record yourself, then play it beside the reciter. Only the last recording is kept,
+  // in memory: it is dropped when the ayah changes or the screen is left.
+  const mine={key:'',url:'',recorder:null,audio:new Audio(),note:''};
+  const recording=()=>!!mine.recorder;
+  function stopRecording(){const r=mine.recorder;mine.recorder=null;if(r&&r.state!=='inactive')r.stop()}
+  function dropRecording(){
+    mine.audio.pause();const r=mine.recorder;mine.recorder=null;
+    if(r){r.onstop=()=>r.stream.getTracks().forEach(t=>t.stop());if(r.state!=='inactive')r.stop()}
+    if(mine.url)URL.revokeObjectURL(mine.url);mine.url='';mine.key='';mine.note='';
+  }
+  async function startRecording(id){
+    dropRecording();AyahPlayer.stop();mine.key=id;
+    let stream;
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+    catch(error){mine.note='The microphone is not available. Allow microphone access for this app, then try again.';renderHifz();return}
+    // The ayah or screen may have changed while the phone was asking for permission.
+    if(mine.key!==id||mine.recorder||document.body.dataset.view!=='stage2'){stream.getTracks().forEach(t=>t.stop());return}
+    const recorder=new MediaRecorder(stream),chunks=[];
+    recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data)};
+    recorder.onstop=()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      if(mine.key!==id)return;
+      mine.url=URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType}));mine.note='Listen to yourself, then to the reciter.';renderHifz();
+    };
+    mine.recorder=recorder;mine.note='Recording… recite, then tap Stop.';recorder.start();renderHifz();
+  }
+  function recordRow(current,button){
+    const id=key(current.surah,current.ayah,current.textEdition);
+    if(mine.key&&mine.key!==id)dropRecording();
+    return '<div class="s2-actions s2-record">'+button('record',recording()?'■ Stop recording':mine.url?'● Record again':'● Record yourself')+
+      (mine.url?button('play-mine','▶ My recording')+button('play-reciter','▶ Reciter'):'')+
+      '<span class="s2-repeat-status" aria-live="polite">'+(mine.note||'Recite, then compare with the reciter.')+'</span></div>';
+  }
+  document.addEventListener('viewchange',dropRecording);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRecording()});
   function renderHifz(){
     const host=$('#s2-hifz-panel');if(!host)return;
     const data=state(),current=practiceAyah(),item=current?getItem(current.surah,current.ayah,current.textEdition):null;
@@ -94,7 +129,7 @@
       '<div class="s2-ayah-picker"><label for="s2-surah-select">Surah<select id="s2-surah-select">'+surahCatalog.map(x=>'<option value="'+Number(x.number)+'" '+(Number(x.number)===selectionSurah?'selected':'')+'>'+Number(x.number)+'. '+esc(x.englishName)+'</option>').join('')+'</select></label><label for="s2-ayah-select">Ayah<select id="s2-ayah-select">'+options(1,total,Number(current?.ayah))+'</select></label><label for="s2-ayah-to">Up to ayah<select id="s2-ayah-to">'+options(Number(current?.ayah)||1,total,Number(current?.ayah)||1)+'</select></label>'+button('add-range','Add range to Hifz')+'</div>'+
       (current?'<article class="s2-current"><div class="s2-reference">'+label(current)+(sessionOn?' · REVIEW SESSION, '+due+' left':'')+'</div><p class="s2-arabic" dir="rtl" lang="ar">'+practiceText(current,practice)+'</p>'+(current.english?'<p class="s2-meaning">'+esc(current.english)+'</p>':'')+
         '<div class="s2-actions">'+button('add-current',item?'Saved to Hifz':'Add ayah to Hifz','','primary')+'</div><div class="s2-actions">'+button('repeat-ayah','▶ Play ayah','','primary')+button('play-range','▶ Play range')+button('repeat-surah','▶ Play Surah')+button('repeat-off','■ Stop')+'<label class="s2-times">Times <select id="s2-times">'+[1,3,5,10,0].map(n=>'<option value="'+n+'"'+(n===times?' selected':'')+'>'+(n||'Until stopped')+'</option>').join('')+'</select></label><span id="s2-repeat-status" class="s2-repeat-status" aria-live="polite">Play it here as many times as you need.</span></div>'+
-        '<div class="s2-actions"><select id="s2-hide-mode" aria-label="How to hide the ayah"><option value="some"'+(hideMode==='some'?' selected':'')+'>Hide some words</option><option value="letters"'+(hideMode==='letters'?' selected':'')+'>Show first letters only</option><option value="all"'+(hideMode==='all'?' selected':'')+'>Hide all words</option></select>'+button('practice-current',practice?'Restart practice':'Hide words')+button('reveal',revealed?'Hide again':'Reveal answer',practice?'':'disabled')+'</div>'+
+        recordRow(current,button)+'<div class="s2-actions"><select id="s2-hide-mode" aria-label="How to hide the ayah"><option value="some"'+(hideMode==='some'?' selected':'')+'>Hide some words</option><option value="letters"'+(hideMode==='letters'?' selected':'')+'>Show first letters only</option><option value="all"'+(hideMode==='all'?' selected':'')+'>Hide all words</option></select>'+button('practice-current',practice?'Restart practice':'Hide words')+button('reveal',revealed?'Hide again':'Reveal answer',practice?'':'disabled')+'</div>'+
         '<p class="s2-status" aria-live="polite">'+(item?'Status: '+esc(item.status)+' · '+(item.dueAt<=Date.now()?'Due for revision':'Next review '+new Date(item.dueAt).toLocaleDateString()):'Add this ayah to begin tracking memorisation.')+(practice&&!revealed?' · Tap a hidden word to show it.':'')+'</p><div class="s2-actions">'+button('memorised','I memorised it',item?'':'disabled')+button('again','Review again',item?'':'disabled')+'</div></article>':'<div class="s2-empty">Choose a Surah and ayah to start memorising.</div>')+
       '<div class="s2-summary-grid"><div><b>'+data.hifz.filter(x=>x.status==='memorised').length+'</b><span>Memorised</span></div><div><b>'+due+'</b><span>Due to revise</span></div><div><b>'+data.hifz.length+'</b><span>In your list</span></div></div>'+
       (data.hifz.length?'<h4>Your memorisation list</h4>'+data.hifz.slice().sort((a,b)=>a.surah-b.surah||a.ayah-b.ayah).map(row).join(''):'<div class="s2-empty">Your saved ayahs will appear here.</div>');
@@ -139,6 +174,10 @@
     const tab=event.target.closest('[data-s2-tab]');if(tab){openTab(tab.dataset.s2Tab);return}
     const button=event.target.closest('[data-s2-action]');if(!button)return;
     const action=button.dataset.s2Action,data=state(),current=practiceAyah();
+    if(action==='record'&&current){if(recording())stopRecording();else await startRecording(key(current.surah,current.ayah,current.textEdition));return}
+    if(action==='play-mine'){stopRecording();AyahPlayer.stop();mine.audio.src=mine.url;mine.audio.play().catch(()=>{});return}
+    if(action==='play-reciter'&&current){mine.audio.pause();AyahPlayer.play([{surah:current.surah,ayah:current.ayah}],{times:1,textEdition:current.textEdition,onStatus:playStatus});return}
+    if(action.startsWith('repeat-')||action==='play-range'){stopRecording();mine.audio.pause()}
     if(action==='show-word'){shown.add(Number(button.dataset.word));renderHifz();return}
     if(action==='remove'){if(!await QuranAsk('Remove this ayah from your Hifz list?','','Remove'))return;data.hifz=data.hifz.filter(x=>x.key!==button.dataset.key);write(data);render();return}
     if(action==='add-range'){addRange();return}
