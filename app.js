@@ -543,26 +543,6 @@ function overlayOptions(){const p=readPreferences(),textEdition=QuranData.textEd
 function drawPreview(){const canvas=$('#overlay-preview'),options=overlayOptions(),portrait=options.aspectRatio==='portrait';canvas.width=portrait?720:1280;canvas.height=portrait?1280:720;window.QuranLocalRenderer.drawText(canvas.getContext('2d'),canvas,{arabic:$('.arabic-preview').textContent,english:$('.translation-preview').textContent,...(previewPlaying||continuousContext?lineState:{})},options)}
 let lineState={};
 let previewQueued=false;
-// The ayah on the canvas, with the chosen background and lettering, as a still picture.
-$('#ayah-picture').addEventListener('click',async()=>{
- const button=$('#ayah-picture');button.disabled=true;
- try{
-  const options=overlayOptions(),portrait=options.aspectRatio==='portrait',size=portrait?{width:720,height:1280}:{width:1280,height:720};
-  const type=$('#background-type').value,video=$('#uploaded-video');
-  let background=type!=='image'&&video&&video.videoWidth?video:null;
-  if(!background&&type!=='video'){const images=await usableImages(activeBackgroundImages);const file=images[activePreviewImageIndex%images.length||0];if(file)background=await createImageBitmap(file)}
-  if(!background)return showProblem('Choose a background picture or video first, then save the picture.');
-  const canvas=document.createElement('canvas');canvas.width=size.width*1.5;canvas.height=size.height*1.5;
-  const ctx=canvas.getContext('2d'),w=background.videoWidth||background.width,h=background.videoHeight||background.height,scale=Math.max(canvas.width/w,canvas.height/h);
-  ctx.drawImage(background,(canvas.width-w*scale)/2,(canvas.height-h*scale)/2,w*scale,h*scale);
-  ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(0,0,canvas.width,canvas.height);
-  await document.fonts?.load('40px "Quran '+options.textEdition+'"',$('.arabic-preview').textContent).catch(()=>{});
-  ctx.setTransform(1.5,0,0,1.5,0,0);
-  QuranLocalRenderer.drawText(ctx,size,{arabic:$('.arabic-preview').textContent,english:$('.translation-preview').textContent},{...options,oneLine:false,highlightWord:false,reciterName:''});
-  await QuranSendPicture(canvas);
- }catch(error){if(!/abort|cancel/i.test(error?.name+' '+error?.message))showProblem('The picture could not be saved. Please try again.')}
- finally{button.disabled=false}
-});
 // One-tap looks set the ordinary controls, so everything stays adjustable afterwards.
 const LOOKS={gold:['cinematic','#f6d98b',50,40,13],clean:['minimal','#ffffff',80,36,12],bold:['classic','#ffffff',50,46,15],mint:['minimal','#cdeee2',50,40,13]};
 $$('[data-look]').forEach(button=>button.addEventListener('click',()=>{
