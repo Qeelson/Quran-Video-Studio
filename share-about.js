@@ -12,28 +12,65 @@
     if (line) lines.push(line);
     return lines;
   }
+  // Backgrounds: the user's own pictures if they added any, otherwise the five that come with the app.
+  const READY = ['mountains', 'desert', 'night', 'sea', 'mosque'].map(n => './assets/share/' + n + '.jpg');
+  const KIND = 'share-background', MAX = 10, SHADE = 'qsShareShade', LAST = 'qsShareLast';
+  const own = async () => {
+    try { return (await QuranLocalStore.all()).filter(r => r.kind === KIND && r.blob).sort((a, b) => a.updatedAt - b.updatedAt); }
+    catch (e) { return []; }
+  };
+  const read = key => { try { return localStorage.getItem(key); } catch (e) { return null; } };
+  const write = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
+  // Picked at random, never the same picture twice in a row.
+  async function background() {
+    const mine = await own();
+    const choices = mine.length ? mine.map(r => ({ id: r.id, blob: r.blob })) : READY.map(url => ({ id: url, url }));
+    const others = choices.filter(c => c.id !== read(LAST)), list = others.length ? others : choices;
+    const pick = list[Math.floor(Math.random() * list.length)];
+    write(LAST, pick.id);
+    try {
+      const blob = pick.blob || await (await fetch(pick.url)).blob();
+      return await createImageBitmap(blob);
+    } catch (e) { return null; }
+  }
+  // Returns null when the words are too long to stay readable on one status picture.
   async function picture(arabic, english, reference, family) {
-    const W = 1080, width = W - 180, ar = '56px ' + family, en = '34px Poppins, sans-serif';
-    await document.fonts?.load(ar, arabic).catch(() => {});
+    const W = 1080, H = 1920, width = W - 160, room = 1360;
+    await document.fonts?.load('60px ' + family, arabic).catch(() => {});
     const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
-    ctx.font = ar; const top = wrap(ctx, arabic, width);
-    ctx.font = en; const bottom = wrap(ctx, english, width);
-    // A long verse makes a taller picture, never smaller lettering.
-    const body = top.length * 112 + (bottom.length ? 60 + bottom.length * 52 : 0);
-    const H = Math.max(1350, body + 420);
     canvas.width = W; canvas.height = H;
-    ctx.fillStyle = '#f5efe4'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#0d5c63'; ctx.lineWidth = 4; ctx.strokeRect(36, 36, W - 72, H - 72);
+    let size = 1.3, top, bottom, ar, en, body;
+    for (;;) {
+      ar = Math.round(68 * size) + 'px ' + family; en = Math.round(40 * size) + 'px Poppins, sans-serif';
+      ctx.font = ar; top = wrap(ctx, arabic, width);
+      ctx.font = en; bottom = wrap(ctx, english, width);
+      body = top.length * 136 * size + (bottom.length ? 56 + bottom.length * 62 * size : 0);
+      if (body <= room) break;
+      size -= .05;
+      if (size < .7) return null;
+    }
+    const photo = await background(), shade = read(SHADE) !== 'off', start = (H - body) / 2;
+    if (photo) {
+      const scale = Math.max(W / photo.width, H / photo.height);
+      ctx.drawImage(photo, (W - photo.width * scale) / 2, (H - photo.height * scale) / 2, photo.width * scale, photo.height * scale);
+      if (shade) {
+        const edge = 190, from = start - edge, height = body + edge * 2, fade = ctx.createLinearGradient(0, from, 0, from + height);
+        fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(edge / height, 'rgba(0,0,0,.6)');
+        fade.addColorStop(1 - edge / height, 'rgba(0,0,0,.6)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fade; ctx.fillRect(0, from, W, height);
+      }
+    } else { ctx.fillStyle = '#0d3b32'; ctx.fillRect(0, 0, W, H); }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#0d5c63'; ctx.font = '600 34px Poppins, sans-serif';
-    ctx.fillText(reference, W / 2, 130);
-    let y = (H - body) / 2 + 56;
-    ctx.fillStyle = '#1d1b16'; ctx.font = ar; ctx.direction = 'rtl';
-    for (const line of top) { ctx.fillText(line, W / 2, y); y += 112; }
-    ctx.fillStyle = '#4d483e'; ctx.font = en; ctx.direction = 'ltr'; y += 40;
-    for (const line of bottom) { ctx.fillText(line, W / 2, y); y += 52; }
-    ctx.fillStyle = '#8a5a12'; ctx.font = '600 30px Poppins, sans-serif';
-    ctx.fillText('Quran Studio', W / 2, H - 100);
+    // Without the shade a strong outline shadow keeps the words readable on bright pictures.
+    ctx.shadowColor = 'rgba(0,0,0,.95)'; ctx.shadowBlur = shade ? 10 : 22;
+    const line = (text, y) => { ctx.fillText(text, W / 2, y); if (!shade) ctx.fillText(text, W / 2, y); };
+    ctx.fillStyle = '#f6d98b'; ctx.font = '600 34px Poppins, sans-serif'; wrap(ctx, reference, width).slice(0, 3).reverse().forEach((text, i) => line(text, Math.max(230, start - 80) - i * 46));
+    let y = start + 68 * size;
+    ctx.fillStyle = '#ffffff'; ctx.font = ar; ctx.direction = 'rtl';
+    for (const text of top) { line(text, y); y += 136 * size; }
+    ctx.fillStyle = '#f4f2ea'; ctx.font = en; ctx.direction = 'ltr'; y += 24;
+    for (const text of bottom) { line(text, y); y += 62 * size; }
+    ctx.fillStyle = '#f6d98b'; ctx.font = '600 30px Poppins, sans-serif'; line('Quran Studio', H - 110);
     return canvas;
   }
   async function send(canvas) {
@@ -49,16 +86,80 @@
     link.href = URL.createObjectURL(blob); link.download = name; link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 4000);
   }
-  async function shareVerse(arabic, english, reference) {
-    if (!arabic?.textContent.trim()) return;
+  const cancelled = error => /abort|cancel/i.test(error?.name + ' ' + error?.message);
+  async function sendText(text) {
+    const native = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Share;
+    if (native) return native.share({ text });
+    if (navigator.share) return navigator.share({ text });
+    await navigator.clipboard.writeText(text);
+    showSaved('✓ Copied, ready to paste');
+  }
+  // Shares a picture, or the words themselves when they are too long for one.
+  async function shareWords({ arabic, english, reference, family = 'Amiri, serif', text }) {
     try {
-      await send(await picture(arabic.textContent.trim(), english?.textContent.trim() || '', reference, getComputedStyle(arabic).fontFamily));
+      const canvas = await picture(arabic, english, reference, family);
+      if (canvas) return await send(canvas);
+      await sendText(text || [arabic, english, reference].filter(Boolean).join('\n\n'));
     } catch (error) {
-      if (!/abort|cancel/i.test(error?.name + ' ' + error?.message)) showProblem('The picture could not be shared. Please try again.');
+      if (!cancelled(error)) showProblem('This could not be shared. Please try again.');
     }
   }
+  async function shareVerse(arabic, english, reference) {
+    if (!arabic?.textContent.trim()) return;
+    await shareWords({ arabic: arabic.textContent.trim(), english: english?.textContent.trim() || '', reference, family: getComputedStyle(arabic).fontFamily || 'Amiri, serif' });
+  }
+  // Azkar and du'a can also go as text, so the words can be copied.
+  window.QuranShareChoice = words => {
+    const box = document.createElement('dialog'); box.className = 'sleep-timer-dialog tile-dialog ask-dialog'; box.setAttribute('aria-label', 'Share as');
+    box.innerHTML = '<div class="sleep-timer-panel"><div class="sleep-timer-heading"><h3>Share as</h3></div><div class="ask-actions"><button type="button" class="primary" value="picture">Picture</button><button type="button" class="secondary" value="text">Text</button></div><div class="ask-actions"><button type="button" class="secondary" value="">Cancel</button></div></div>';
+    box.querySelectorAll('button').forEach(b => b.onclick = () => {
+      box.close();
+      if (b.value === 'picture') shareWords(words);
+      if (b.value === 'text') sendText(words.text).catch(error => { if (!cancelled(error)) showProblem('This could not be shared. Please try again.'); });
+    });
+    box.addEventListener('close', () => box.remove());
+    document.body.append(box); box.showModal();
+  };
+
+  /* ---------- Settings: share backgrounds ---------- */
+  async function showBackgrounds() {
+    const host = $('#share-bg-list'); if (!host) return;
+    const mine = await own();
+    host.querySelectorAll('img').forEach(img => URL.revokeObjectURL(img.src));
+    host.replaceChildren(...mine.map(record => {
+      const item = document.createElement('div'), img = document.createElement('img');
+      img.src = URL.createObjectURL(record.blob); img.alt = record.name || 'Your background';
+      const remove = button('✕', { onclick: async () => { await QuranLocalStore.remove(record.id); showBackgrounds(); } });
+      remove.setAttribute('aria-label', 'Remove this background');
+      item.append(img, remove); return item;
+    }));
+    $('#share-bg-add').disabled = mine.length >= MAX;
+    $('#share-bg-status').textContent = mine.length
+      ? mine.length + ' of ' + MAX + ' added. Sharing uses your pictures.'
+      : 'Using the 5 pictures that come with the app. Add your own to use them instead.';
+  }
+  async function addBackgrounds(files) {
+    let room = MAX - (await own()).length, failed = 0, left = 0, order = Date.now();
+    for (const file of files) {
+      if (room <= 0) { left++; continue; }
+      try {
+        const bitmap = await createImageBitmap(file), scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas'); canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', .85));
+        await QuranLocalStore.put({ id: KIND + '-' + (++order), kind: KIND, name: file.name, blob, updatedAt: order });
+        room--;
+      } catch (e) { failed++; }
+    }
+    await showBackgrounds();
+    if (failed || left) showProblem((failed ? failed + ' picture(s) could not be opened. ' : '') + (left ? 'Only ' + MAX + ' pictures can be kept, so ' + left + (left === 1 ? ' was left out.' : ' were left out.') : ''));
+  }
+  $('#share-bg-add')?.addEventListener('click', () => $('#share-bg-files').click());
+  $('#share-bg-files')?.addEventListener('change', async event => { const files = [...event.target.files]; event.target.value = ''; await addBackgrounds(files); });
+  const shadeBox = $('#share-shade');
+  if (shadeBox) { shadeBox.checked = read(SHADE) !== 'off'; shadeBox.addEventListener('change', () => write(SHADE, shadeBox.checked ? 'on' : 'off')); }
+  showBackgrounds();
   window.QuranShare = shareVerse;
-  window.QuranSendPicture = send;
   const button = (label, extra) => {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = label; Object.assign(b, extra); return b;
