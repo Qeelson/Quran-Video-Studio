@@ -5,9 +5,14 @@
   const KEY = 'quranStudioNotify';
   const read = key => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch (_) { return {}; } };
   const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {} };
-  const own = () => ({ style: 'both', before: 0, ayah: false, ayahTime: '07:00', ...read(KEY) });
+  const own = () => ({ style: 'both', tone: 'chime', before: 0, ayah: false, ayahTime: '07:00', ...read(KEY) });
   const plugin = () => window.Capacitor?.Plugins?.LocalNotifications || null;
   const STYLES = [['both', 'Tone and vibration'], ['tone', 'Tone only'], ['vibrate', 'Vibration only'], ['silent', 'Silent']];
+  const TONES = [['chime', 'Soft chime'], ['bell', 'Bell'], ['drops', 'Water drops'], ['rising', 'Rising'], ['marimba', 'Wood taps'], ['harp', 'Harp'], ['pulse', 'Three beeps'], ['dawn', 'Calm dawn']];
+  // Android ties a sound to a channel, so each tone has its own.
+  const channel = () => { const s = own(); return s.style === 'vibrate' || s.style === 'silent' ? 'qs_' + s.style : 'qs_' + s.tone + '_' + s.style; };
+  const hasTone = style => style === 'both' || style === 'tone';
+  const play = () => new Audio('./assets/tones/' + own().tone + '.wav').play().catch(() => {});
   const PRAYER_DAYS = 10, AYAH_DAYS = 10, TEST_ID = 79999;
 
   // id, key, default time, title, hint, message, weekday (6 = Friday), screen to open
@@ -79,7 +84,7 @@
 
   const android = n => ({
     id: n.id, title: n.title, body: n.body, ...(n.largeBody ? { largeBody: n.largeBody } : {}),
-    channelId: 'qs_' + own().style, extra: { go: n.go }, schedule: { ...n.schedule, allowWhileIdle: true }
+    channelId: channel(), extra: { go: n.go }, schedule: { ...n.schedule, allowWhileIdle: true }
   });
 
   async function allowed(ask) {
@@ -127,6 +132,7 @@
       '<div class="notify-body">' +
       (plugin() ? '' : '<p class="notify-note">Reminders arrive in the Android app only. Your choices are saved.</p>') +
       '<div class="notify-sound"><label class="notify-inline">Sound<select id="notify-style">' + STYLES.map(([v, t]) => '<option value="' + v + '"' + (s.style === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label><button type="button" class="secondary" id="notify-test">Test</button></div>' +
+      '<div class="notify-sound" id="notify-tone-row"' + (hasTone(s.style) ? '' : ' hidden') + '><label class="notify-inline">Tone<select id="notify-tone">' + TONES.map(([v, t]) => '<option value="' + v + '"' + (s.tone === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label><button type="button" class="secondary" id="notify-play" aria-label="Play tone">▶</button></div>' +
       '<p id="notify-status" role="status"></p>' +
       '<div id="notify-exact" hidden><p class="notify-note">Your phone may deliver reminders late.</p><button type="button" class="secondary" id="notify-exact-button">Allow on-time reminders</button></div>' +
       group('Prayer', row('prayer', 'Prayer times', place ? 'All five prayers' : 'Set your location first', early + (place ? '' : locate)) + row('ramadan', 'Ramadan', 'Suhoor and Iftar')) +
@@ -148,7 +154,7 @@
   async function test() {
     const style = own().style, p = plugin();
     if (!p) {
-      if (style === 'both' || style === 'tone') new Audio('./assets/soft_tone.wav').play().catch(() => {});
+      if (hasTone(style)) play();
       if (style === 'both' || style === 'vibrate') navigator.vibrate?.([180, 90, 180]);
       return status('This is a preview. Reminders arrive in the Android app.');
     }
@@ -167,11 +173,13 @@
   box.addEventListener('click', async event => {
     if (event.target === box || event.target.closest('.tile-close') || event.target.closest('[data-go]')) return box.close();
     if (event.target.closest('#notify-test')) return test();
+    if (event.target.closest('#notify-play')) return play();
     if (event.target.closest('#notify-exact-button')) { try { await plugin().changeExactNotificationSetting(); } catch (_) {} checkExact(); sync(false); }
   });
   box.addEventListener('change', event => {
     const el = event.target;
-    if (el.id === 'notify-style') { write(KEY, { ...own(), style: el.value }); return apply(); }
+    if (el.id === 'notify-style') { write(KEY, { ...own(), style: el.value }); box.querySelector('#notify-tone-row').hidden = !hasTone(el.value); return apply(); }
+    if (el.id === 'notify-tone') { write(KEY, { ...own(), tone: el.value }); play(); return apply(); }
     if (el.id === 'notify-before') { write(KEY, { ...own(), before: Number(el.value) }); return apply(); }
     const key = el.dataset.notify || el.dataset.notifyTime; if (!key) return;
     const toggle = box.querySelector('[data-notify="' + key + '"]'), time = box.querySelector('[data-notify-time="' + key + '"]');

@@ -350,7 +350,10 @@ body.bar-hidden #toolbar{display:none}
 .notify-dialog .notify-time,.notify-dialog .notify-extra{display:none}
 .notify-dialog .notify-row.on .notify-time{display:block}
 .notify-dialog .notify-row.on .notify-extra,.notify-dialog .notify-extra.notify-always{display:block;padding:0 0 10px}
-.notify-sound{display:flex;align-items:center;gap:8px}
+.notify-sound{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.notify-sound[hidden]{display:none}
+.notify-sound .notify-inline{min-width:0}
+.notify-sound .notify-inline>select{margin-left:auto}
 .notify-sound .notify-inline{flex:1;min-width:0}
 .notify-dialog .notify-inline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;font-size:13px}
 .notify-dialog .notify-inline select{flex:1;min-width:0;width:auto;min-height:40px;margin:0}

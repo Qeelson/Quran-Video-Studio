@@ -307,18 +307,24 @@ jobs:
             // Android fixes a channel's sound when it is made, so there is one channel for each choice.
             private void createReminderChannels() {
               if (Build.VERSION.SDK_INT < 26) return;
-              channel("qs_both", "Reminders: tone and vibration", true, true, NotificationManager.IMPORTANCE_HIGH);
-              channel("qs_tone", "Reminders: tone only", true, false, NotificationManager.IMPORTANCE_HIGH);
-              channel("qs_vibrate", "Reminders: vibration only", false, true, NotificationManager.IMPORTANCE_HIGH);
-              channel("qs_silent", "Reminders: silent", false, false, NotificationManager.IMPORTANCE_LOW);
+              NotificationManager manager = getSystemService(NotificationManager.class);
+              manager.deleteNotificationChannel("qs_both");
+              manager.deleteNotificationChannel("qs_tone");
+              for (String tone : new String[] { "chime", "bell", "drops", "rising", "marimba", "harp", "pulse", "dawn" }) {
+                String label = tone.substring(0, 1).toUpperCase() + tone.substring(1);
+                channel("qs_" + tone + "_both", "Reminders: " + label + " and vibration", tone, true, NotificationManager.IMPORTANCE_HIGH);
+                channel("qs_" + tone + "_tone", "Reminders: " + label, tone, false, NotificationManager.IMPORTANCE_HIGH);
+              }
+              channel("qs_vibrate", "Reminders: vibration only", null, true, NotificationManager.IMPORTANCE_HIGH);
+              channel("qs_silent", "Reminders: silent", null, false, NotificationManager.IMPORTANCE_LOW);
             }
 
-            private void channel(String id, String name, boolean tone, boolean vibrate, int importance) {
+            private void channel(String id, String name, String tone, boolean vibrate, int importance) {
               NotificationChannel channel = new NotificationChannel(id, name, importance);
-              if (tone) {
+              if (tone != null) {
                 AudioAttributes use = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
                   .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
-                channel.setSound(Uri.parse("android.resource://" + getPackageName() + "/raw/soft_tone"), use);
+                channel.setSound(Uri.parse("android.resource://" + getPackageName() + "/raw/tone_" + tone), use);
               } else {
                 channel.setSound(null, null);
               }
@@ -515,7 +521,7 @@ jobs:
       - name: Add the reminder tone
         run: |
           mkdir -p android/app/src/main/res/raw
-          cp assets/soft_tone.wav android/app/src/main/res/raw/soft_tone.wav
+          for file in assets/tones/*.wav; do cp "$file" "android/app/src/main/res/raw/tone_$(basename "$file")"; done
       - name: Sync Android app
         run: npx cap sync android
       - name: Set monotonically increasing Android version
