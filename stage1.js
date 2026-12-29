@@ -75,9 +75,9 @@
     stopReadingClock();readingElapsed=0;
     if(document.body.dataset.view==='reader'&&document.visibilityState!=='hidden')runReadingClock();
   }
-  const DAILY_AYAHS='2:42 2:43 2:45 2:83 2:110 2:152 2:153 2:168 2:172 2:188 2:195 2:208 2:238 2:254 2:264 2:267 3:102 3:103 3:130 3:133 3:139 3:200 4:29 4:32 4:36 4:58 4:59 4:86 4:135 5:1 5:2 5:8 5:35 5:87 5:88 5:90 6:108 6:151 6:152 7:31 7:55 7:56 7:199 7:204 7:205 8:20 8:27 8:46 9:119 11:112 11:113 11:114 16:90 16:91 16:125 17:23 17:26 17:29 17:31 17:32 17:34 17:35 17:36 17:37 17:53 18:23 18:28 20:131 20:132 22:77 24:27 24:30 24:56 28:77 28:88 29:45 31:13 31:17 31:18 31:19 33:41 33:70 39:53 40:60 41:34 47:33 49:1 49:2 49:6 49:11 49:12 57:7 58:9 59:18 59:19 62:9 63:9 64:16 66:6 66:8 73:8 93:9 93:10 93:11 94:7 94:8 96:19 108:2'.split(' ');
+  const DAILY_AYAHS='2:43 2:45 2:152 2:153 3:139 3:200 4:106 7:55 7:199 7:204 9:119 11:115 15:98 15:99 17:32 17:80 20:14 22:77 24:56 31:18 31:19 33:41 33:42 33:70 47:7 49:10 51:50 51:55 55:9 55:60 73:8 74:3 74:4 87:14 93:9 93:10 93:11 94:5 94:6 94:7 94:8 99:7 99:8 103:3 108:2'.split(' ');
   let dailyVerse=null;
-  // One ayah a day that says what to do or not to do, jumping around so the Surah changes. The same for everyone.
+  // One ayah a day that says what to do or not to do, short enough for the card, jumping around so the Surah changes. The same for everyone.
   function dailyRef(date){
     const day=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000; // the phone's calendar date
     const [surah,ayah]=DAILY_AYAHS[day*53%DAILY_AYAHS.length].split(':').map(Number);
