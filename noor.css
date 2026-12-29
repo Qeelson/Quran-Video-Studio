@@ -377,9 +377,6 @@ body[data-view=quran] #saved-top{display:inline-flex}
 .focus-text{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;text-align:center}
 .focus-text h4{margin:0 0 8px;font-size:13px;opacity:.75}
 .focus-text .azkar-arabic{line-height:2;text-align:center}
-/* The counter and its buttons sit at the bottom of the screen, within reach of a thumb. */
-.focus-dock{position:fixed;left:0;right:0;bottom:calc(72px + env(safe-area-inset-bottom));z-index:5;display:grid;justify-items:center;gap:12px;padding:10px 12px;background:var(--bg)}
-.focus-card{padding-bottom:calc(var(--count) + 90px)}
 .focus-card .focus-count{width:var(--count);height:var(--count);border-radius:50%;border:0;padding:10px;cursor:pointer;background:conic-gradient(var(--green) calc(var(--p)*1%),var(--line) 0);color:var(--text);touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .focus-count span{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:var(--card)}
 .focus-count b{font-size:calc(var(--count) * .28)}
@@ -391,9 +388,19 @@ body[data-view=quran] #saved-top{display:inline-flex}
 .focus-dock .focus-buttons button{flex:1;min-width:0;padding-inline:4px;font-size:12px}
 .focus-end{align-items:center;text-align:center;padding:24px 0}
 .focus-end .focus-bar{width:100%}
-.focus-card{--count:clamp(150px,27vh,230px)}
 .focus-dock .focus-buttons button{min-height:48px}
 body.azkar-counting .topbar{display:none}
-@media(min-width:900px){.focus-dock{position:sticky;bottom:0}.focus-card{padding-bottom:0}}
 @media(max-width:899px){#azkar-view.azkar-focus #azkar-back{display:none}}
 .focus-count b.word{font-size:calc(var(--count) * .18)}
+/* Counting screen: words above, counter and buttons below, filling the phone. */
+.focus-card:not(.focus-end){--count:200px;overflow:hidden}
+.focus-card>*{flex:none}
+.focus-card>.focus-text{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+.focus-text>*{flex:none}
+.focus-text>:first-child{margin-top:auto}
+.focus-text>:last-child{margin-bottom:auto}
+.focus-dock{display:grid;justify-items:center;gap:12px}
+body.azkar-counting .main{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:0}
+body.azkar-counting #azkar-list-panel{margin:0}
+body.azkar-counting .azkar-list-heading{margin:0 0 4px}
+body.azkar-counting .main>footer{display:none}

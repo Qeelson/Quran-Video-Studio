@@ -9,7 +9,7 @@ const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}cat
 const setStatus=message=>{const el=$("#azkar-status");if(el)el.textContent=message};
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function updateProgress(){const el=$("#azkar-progress-count");if(el)el.textContent=Object.values(progress).reduce((n,p)=>n+(p.date===today()?(p.count||0):0),0)}
-function applyPrefs(){document.documentElement.style.setProperty("--azkar-arabic-size",prefs.arabicSize+"px");const size=$("#azkar-arabic-size"),out=$("#azkar-arabic-size-out");if(size)size.value=prefs.arabicSize;if(out)out.textContent=prefs.arabicSize+" px";const ids={transliteration:"azkar-show-transliteration",translation:"azkar-show-translation",references:"azkar-show-references",keepProgress:"azkar-keep-progress"};Object.keys(ids).forEach(k=>{const el=$("#"+ids[k]);if(el)el.checked=!!prefs[k]})}
+function applyPrefs(){requestAnimationFrame(()=>requestAnimationFrame(fitFocus));document.documentElement.style.setProperty("--azkar-arabic-size",prefs.arabicSize+"px");const size=$("#azkar-arabic-size"),out=$("#azkar-arabic-size-out");if(size)size.value=prefs.arabicSize;if(out)out.textContent=prefs.arabicSize+" px";const ids={transliteration:"azkar-show-transliteration",translation:"azkar-show-translation",references:"azkar-show-references",keepProgress:"azkar-keep-progress"};Object.keys(ids).forEach(k=>{const el=$("#"+ids[k]);if(el)el.checked=!!prefs[k]})}
 const ICONS={morning:'sun',evening:'moon',daily:'tasbih',salah:'dua',sleep:'bed',waking:'sunrise',protection:'shield',travel:'bag',food:'food',mosque:'mosque',home:'home',quran:'quran',forgiveness:'dua',guidance:'explore',patience:'leaf',provision:'sprout',family:'home',wellbeing:'sun',prayer:'mosque',sickness:'heart','hisnul-muslim':'quran'};
 function iconFor(c){return ICONS[c.id]?'<svg class="ui-icon"><use href="#i-'+ICONS[c.id]+'"/></svg>':c.icon}
 function renderCategories(){const host=$("#azkar-categories");if(!host)return;host.classList.toggle("hidden",!!activeCategory||showFavourites);const card=c=>'<button class="azkar-category" data-category="'+c.id+'"><span class="azkar-category-icon">'+iconFor(c)+'</span><span><b>'+esc(c.name)+'</b><small dir="rtl">'+esc(c.arabic)+'</small></span></button>';
@@ -22,6 +22,19 @@ const countOf=e=>progress[e.id]?.date===today()?progress[e.id].count||0:0;
 function setCount(e,n){progress[e.id]={date:today(),count:Math.max(0,Math.min(e.count||1,n))};if(prefs.keepProgress)save(STORE.progress,progress);updateProgress()}
 async function keepAwake(on){try{if(on&&!wake){wake=await navigator.wakeLock?.request("screen");wake?.addEventListener("release",()=>{wake=null})}else if(!on&&wake){const lock=wake;wake=null;await lock.release()}}catch(e){}}
 function focusMode(on){$("#azkar-view")?.classList.toggle("azkar-focus",on);document.body.classList.toggle("azkar-counting",on);if(!on){clearTimeout(advance);keepAwake(false)}}
+/* The words take the room they need and the counter takes the rest, so there is no empty gap. */
+function fitFocus(){
+ const card=$(".focus-card:not(.focus-end)"),text=card?.querySelector(".focus-text");if(!text||!card.offsetParent)return;
+ const bar=$("#toolbar"),box=bar?.getBoundingClientRect(),below=box&&box.height&&box.top>innerHeight/2?innerHeight-box.top+6:12;
+ card.style.height=Math.max(380,innerHeight-(card.getBoundingClientRect().top+scrollY)-below)+"px";
+ card.style.setProperty("--count","0px");
+ const words=[...text.children].reduce((sum,el)=>{const s=getComputedStyle(el);return sum+el.offsetHeight+parseFloat(s.marginTop||0)*(el===text.firstElementChild?0:1)+parseFloat(s.marginBottom||0)*(el===text.lastElementChild?0:1)},34);
+ const others=[...card.children].filter(el=>el!==text).reduce((sum,el)=>sum+el.offsetHeight,0)+12*(card.children.length-1);
+ const free=card.clientHeight-others-words;
+ card.style.setProperty("--count",Math.round(Math.max(120,Math.min(free,card.clientWidth-20,340)))+"px");
+}
+window.addEventListener("resize",()=>requestAnimationFrame(fitFocus));
+document.fonts?.ready.then(fitFocus);
 function goTo(pos){clearTimeout(advance);focusPos=Math.max(0,Math.min(focusItems.length,pos));renderFocus();window.scrollTo(0,0)}
 function renderFocus(){
  const host=$("#azkar-entries"),total=focusItems.length;if(!host)return;
@@ -35,6 +48,7 @@ function renderFocus(){
  '<div class="focus-text"><h4>'+esc(e.title)+'</h4><div class="azkar-arabic" dir="rtl" lang="ar">'+esc(e.arabic)+'</div>'+(prefs.transliteration&&e.transliteration?'<p class="azkar-transliteration">'+esc(e.transliteration)+'</p>':'')+(prefs.translation&&e.translation?'<p class="azkar-translation">'+esc(e.translation)+'</p>':'')+(prefs.references?'<p class="azkar-reference">Source: '+esc(e.reference)+' <a href="'+esc(e.url)+'" target="_blank" rel="noopener">Read ↗</a></p>':'')+'</div>'+
  '<div class="focus-dock"><button type="button" class="focus-count'+(complete?' complete':'')+'" data-focus="count" style="--p:'+Math.round(n/goal*100)+'" aria-label="Count"><span aria-live="polite">'+(complete?'<b>✓</b><small>'+(goal>1?goal+' / '+goal:'Done')+'</small>':goal>1?'<b>'+n+'</b><small>of '+goal+'</small>':'<b class="word">Done</b><small>tap</small>')+'</span></button>'+
  '<div class="focus-buttons"><button type="button" class="secondary" data-focus="previous"'+(focusPos?'':' disabled')+'>‹ Previous</button><button type="button" class="secondary" data-focus="undo"'+(n?'':' disabled')+'>Undo</button><button type="button" class="secondary" data-focus="reset"'+(n?'':' disabled')+'>Reset</button><button type="button" class="secondary" data-focus="next">'+(complete?'Next ›':'Skip ›')+'</button></div></div></div>';
+ fitFocus();requestAnimationFrame(fitFocus);
 }
 function focusAction(action){
  const e=focusItems[focusPos];
