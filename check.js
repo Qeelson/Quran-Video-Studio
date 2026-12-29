@@ -90,7 +90,7 @@ if (!workflow.includes('@capacitor/geolocation')) throw new Error('Android geolo
 const stage2 = fs.readFileSync('stage2.js', 'utf8');
 for (const feature of ['MEMORISATION MODE','SPACED REVISION','s2-plan-days','s2-pages-read','dueAt','quran:opened']) if (!stage2.toLowerCase().includes(feature.toLowerCase())) throw new Error('Stage 2 feature is missing: ' + feature);
 const stage1 = fs.readFileSync('stage1.js', 'utf8');
-for (const feature of ['DAILY AYAH','data-s1-tab="juz"','data-s1-tab="saved"','STREAK_KEY','TASBIH_KEY','Explore','60000','quran:profile-updated','textEditionForReciter']) if (!stage1.includes(feature)) throw new Error('Stage 1 feature is missing: ' + feature);
+for (const feature of ['DAILY AYAH','data-s1-tab="juz"',"'data-s1-tab','saved'",'STREAK_KEY','TASBIH_KEY','Explore','60000','quran:profile-updated','textEditionForReciter']) if (!stage1.includes(feature)) throw new Error('Stage 1 feature is missing: ' + feature);
 if (stage1.includes("if(e.detail==='reader')markReadingDay()") || stage1.includes("dataset.view==='reader')markReadingDay()")) throw new Error('Reading streak must not be awarded just for opening the reader.');
 const reader = fs.readFileSync('reader.js', 'utf8');
 if (stage1.includes('Sleep timer') || !html.includes('id="sleep-timer-open"')) throw new Error('There must be one sleep timer, in the player.');
