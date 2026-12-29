@@ -69,7 +69,7 @@ body select,body .preferences-panel select,body input[type=text],body input[type
 .sleep-timer-error{color:var(--gold)}
 .sleep-timer-state{color:var(--muted)}
 /* Inputs and links that still had the browser's own look. */
-.s1-tasbih input{box-sizing:border-box;border-radius:14px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:22px Amiri,serif;text-align:center}
+
 .main a{color:var(--primary)}
 .studio-category-icon svg{width:34px;height:34px;color:var(--primary)}
 .reciter-list>div span{display:grid;gap:3px}
@@ -395,3 +395,5 @@ body[data-view=quran] #saved-top{display:inline-flex}
 .focus-dock .focus-buttons button{min-height:48px}
 body.azkar-counting .topbar{display:none}
 @media(min-width:900px){.focus-dock{position:sticky;bottom:0}.focus-card{padding-bottom:0}}
+@media(max-width:899px){#azkar-view.azkar-focus #azkar-back{display:none}}
+.focus-count b.word{font-size:calc(var(--count) * .18)}

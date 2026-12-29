@@ -40,7 +40,7 @@
     const panel = $('#colour-panel');
     if (panel && !panel.hidden) { panel.hidden = true; return true; }
     for (const s of ['#s2-lesson-close', '#azkar-back', '#hadith-back', '#listen-back-reciters']) {
-      if (shown($(s))) { $(s).click(); return true; }
+      if (shown($(s)) || (s === '#azkar-back' && document.body.classList.contains('azkar-counting'))) { $(s).click(); return true; }
     }
     if (shown($('#editor-view'))) { open('quranvideo'); window.show('quranvideo'); return true; }
     const previous = stack.pop();

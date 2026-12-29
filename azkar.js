@@ -31,9 +31,9 @@ function renderFocus(){
   host.innerHTML='<div class="focus-card focus-end">'+bar+'<h3>'+(left?'Almost done':'Completed ✓')+'</h3><p>'+(left?left+' still to say.':'May Allah accept it from you.')+'</p><div class="focus-buttons">'+(left?'<button type="button" class="primary" data-focus="left">Go to the ones left</button>':'')+'<button type="button" class="secondary" data-focus="again">Start again</button><button type="button" class="secondary" data-focus="back">Back</button></div></div>';return
  }
  const e=focusItems[focusPos],n=countOf(e),goal=e.count||1,complete=done(e);keepAwake(true);
- host.innerHTML='<div class="focus-card"><div class="focus-top"><b>'+(focusPos+1)+' of '+total+'</b><div class="azkar-actions"><button type="button" data-focus="smaller" aria-label="Smaller text">A−</button><button type="button" data-focus="larger" aria-label="Larger text">A+</button><button type="button" data-speak="'+e.id+'" aria-label="Play recording"><svg class="ui-icon" aria-hidden="true"><use href="#i-speaker"/></svg></button><button type="button" data-fav="'+e.id+'" aria-label="Toggle favourite">'+(favs.includes(e.id)?"♥":"♡")+'</button><button type="button" data-share="'+e.id+'" aria-label="Share">↗</button></div></div>'+bar+
+ host.innerHTML='<div class="focus-card"><div class="focus-top"><b>'+(focusPos+1)+' of '+total+'</b><div class="azkar-actions"><button type="button" data-speak="'+e.id+'" aria-label="Play recording"><svg class="ui-icon" aria-hidden="true"><use href="#i-speaker"/></svg></button><button type="button" data-fav="'+e.id+'" aria-label="Toggle favourite">'+(favs.includes(e.id)?"♥":"♡")+'</button><button type="button" data-share="'+e.id+'" aria-label="Share">↗</button></div></div>'+bar+
  '<div class="focus-text"><h4>'+esc(e.title)+'</h4><div class="azkar-arabic" dir="rtl" lang="ar">'+esc(e.arabic)+'</div>'+(prefs.transliteration&&e.transliteration?'<p class="azkar-transliteration">'+esc(e.transliteration)+'</p>':'')+(prefs.translation&&e.translation?'<p class="azkar-translation">'+esc(e.translation)+'</p>':'')+(prefs.references?'<p class="azkar-reference">Source: '+esc(e.reference)+' <a href="'+esc(e.url)+'" target="_blank" rel="noopener">Read ↗</a></p>':'')+'</div>'+
- '<div class="focus-dock"><button type="button" class="focus-count'+(complete?' complete':'')+'" data-focus="count" style="--p:'+Math.round(n/goal*100)+'" aria-label="Count"><span aria-live="polite">'+(complete?'<b>✓</b><small>'+(goal>1?goal+' / '+goal:'Done')+'</small>':goal>1?'<b>'+n+'</b><small>of '+goal+'</small>':'<b>Done</b><small>tap</small>')+'</span></button>'+
+ '<div class="focus-dock"><button type="button" class="focus-count'+(complete?' complete':'')+'" data-focus="count" style="--p:'+Math.round(n/goal*100)+'" aria-label="Count"><span aria-live="polite">'+(complete?'<b>✓</b><small>'+(goal>1?goal+' / '+goal:'Done')+'</small>':goal>1?'<b>'+n+'</b><small>of '+goal+'</small>':'<b class="word">Done</b><small>tap</small>')+'</span></button>'+
  '<div class="focus-buttons"><button type="button" class="secondary" data-focus="previous"'+(focusPos?'':' disabled')+'>‹ Previous</button><button type="button" class="secondary" data-focus="undo"'+(n?'':' disabled')+'>Undo</button><button type="button" class="secondary" data-focus="reset"'+(n?'':' disabled')+'>Reset</button><button type="button" class="secondary" data-focus="next">'+(complete?'Next ›':'Skip ›')+'</button></div></div></div>';
 }
 function focusAction(action){
@@ -50,7 +50,6 @@ function focusAction(action){
  else if(action==="left")goTo(focusItems.findIndex(x=>!done(x)));
  else if(action==="again"){focusItems.forEach(x=>setCount(x,0));goTo(0)}
  else if(action==="back")$("#azkar-back")?.click();
- else if(action==="smaller"||action==="larger"){prefs.arabicSize=Math.max(22,Math.min(54,prefs.arabicSize+(action==="larger"?3:-3)));save(STORE.prefs,prefs);applyPrefs();renderFocus()}
 }
 function renderEntries(){
  const panel=$("#azkar-list-panel"),host=$("#azkar-entries");if(!panel||!host)return;panel.classList.remove("hidden");
@@ -82,11 +81,11 @@ function renderEntries(){
  }).join("");
 }
 function shareEntry(id){const e=window.AzkarData.entries.find(x=>x.id===id);if(!e)return;const text=[e.title,e.arabic,e.transliteration,e.translation,e.reference,e.url].filter(Boolean).join("\n\n");QuranShareChoice({arabic:e.arabic,english:e.translation||"",reference:e.reference||e.title,text})}
-function openCategory(id){focusKey=null;activeCategory=id;activeChapter=null;showFavourites=false;save(STORE.last,id);renderCategories();renderEntries();$("#azkar-list-panel").scrollIntoView({behavior:"smooth",block:"start"})}
+function openCategory(id){focusKey=null;activeCategory=id;activeChapter=null;showFavourites=false;save(STORE.last,id);renderCategories();renderEntries();if(document.body.classList.contains("azkar-counting"))window.scrollTo(0,0);else $("#azkar-list-panel").scrollIntoView({behavior:"smooth",block:"start"})}
 function updatePrefs(){prefs={arabicSize:Number($("#azkar-arabic-size").value),transliteration:$("#azkar-show-transliteration").checked,translation:$("#azkar-show-translation").checked,references:$("#azkar-show-references").checked,keepProgress:$("#azkar-keep-progress").checked};save(STORE.prefs,prefs);applyPrefs();if(activeCategory||showFavourites)renderEntries();const s=$("#azkar-settings-status");if(s)s.textContent="Azkar preferences saved on this device."}
 document.addEventListener("click",event=>{
  const cat=event.target.closest("[data-category]");if(cat){openCategory(cat.dataset.category);return}
- const chapter=event.target.closest("[data-chapter]");if(chapter){focusKey=null;activeChapter=Number(chapter.dataset.chapter);renderEntries();$("#azkar-list-panel").scrollIntoView({block:"start"});return}
+ const chapter=event.target.closest("[data-chapter]");if(chapter){focusKey=null;activeChapter=Number(chapter.dataset.chapter);renderEntries();if(document.body.classList.contains("azkar-counting"))window.scrollTo(0,0);else $("#azkar-list-panel").scrollIntoView({block:"start"});return}
  const act=event.target.closest("[data-focus]");if(act){focusAction(act.dataset.focus);return}
  const count=event.target.closest("[data-count]");if(count){const id=count.dataset.count,e=window.AzkarData.entries.find(x=>x.id===id);if(!e)return;const old=progress[id]?.date===today()?progress[id].count:0;progress[id]={date:today(),count:Math.min(e.count,old+1)};if(prefs.keepProgress)save(STORE.progress,progress);updateProgress();renderEntries();return}
  const fav=event.target.closest("[data-fav]");if(fav){const id=fav.dataset.fav;favs=favs.includes(id)?favs.filter(x=>x!==id):[...favs,id];save(STORE.favs,favs);renderEntries();return}

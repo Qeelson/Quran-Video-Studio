@@ -69,7 +69,7 @@
           ? [home, surahs, ['mic', 'Reciter', () => $('#listen-reciter')?.click()], ['download', 'Download', offline], display]
           : [home, surahs, display];
       }
-      case 'azkar': return [home, ['surahs', 'Categories', press('#azkar-back')], ['tasbih', 'Tasbih', send('s1Open', 'tasbih')], display];
+      case 'azkar': return [home, ['surahs', 'Categories', press('#azkar-back')], display];
       case 'hadith': return [home, ['surahs', 'Topics', () => window.QuranHadith?.topics()], ['bookmark', 'Saved', () => window.QuranHadith?.saved()], ['search', 'Search', () => window.QuranHadith?.search()]];
       case 'quranvideo': return [home, ['settings', 'Settings', send('go', 'settings')], ['play', 'Preview', press('#play-preview')], ['create', 'Create', press('#auto-create')]];
       case 'hadithstudio': return [home, ['studio', 'Studio', send('go', 'studio')], ['play', 'Preview', press('#hv-preview')], ['create', 'Create', press('#hv-create')]];
