@@ -27,8 +27,13 @@
   }
   function addQuranTabs(){
     const q=$('#quran-view');if(!q||$('#s1-quran-tabs'))return;
-    const tabs=document.createElement('div');tabs.id='s1-quran-tabs';tabs.className='s1-tabs';tabs.innerHTML='<button type="button" data-s1-tab="surah" aria-pressed="true">Surah</button><button type="button" data-s1-tab="juz" aria-pressed="false">Juz</button><button type="button" data-s1-tab="saved" aria-pressed="false">Saved</button>';
+    const tabs=document.createElement('div');tabs.id='s1-quran-tabs';tabs.className='s1-tabs';tabs.innerHTML='<button type="button" data-s1-tab="surah" aria-pressed="true">Surah</button><button type="button" data-s1-tab="juz" aria-pressed="false">Juz</button>';
     q.insertBefore(tabs,$('#surah-search'));
+    // All the bookmarks, from a button at the top of the screen. Tap it again for the Surahs.
+    const marks=document.createElement('button');marks.type='button';marks.id='saved-top';marks.className='secondary';marks.setAttribute('data-s1-tab','saved');marks.setAttribute('aria-pressed','false');
+    marks.innerHTML='<svg class="ui-icon" aria-hidden="true"><use href="#i-bookmark"/></svg> Bookmarks';
+    $('.topbar').append(marks);
+    marks.addEventListener('click',()=>setQuranTab(marks.getAttribute('aria-pressed')==='true'?'surah':'saved'));
     const panel=document.createElement('div');panel.id='s1-tab-panel';panel.className='s1-tab-panel hidden';q.insertBefore(panel,$('#surah-list'));
     tabs.addEventListener('click',e=>{const b=e.target.closest('[data-s1-tab]');if(!b)return;setQuranTab(b.dataset.s1Tab)});
   }
@@ -37,11 +42,22 @@
     $('#surah-search').classList.toggle('hidden',tab!=='surah');$('#surah-list').classList.toggle('hidden',tab!=='surah');$('#s1-tab-panel').classList.toggle('hidden',tab==='surah');
     const host=$('#s1-tab-panel');if(!host)return;
     if(tab==='juz')host.innerHTML='<div class="s1-juz-grid">'+JUZ.map(([j,s,a])=>'<button type="button" class="s1-juz-card" data-surah="'+s+'" data-ayah="'+a+'"><b>Juz '+j+'</b><small>Starts at '+s+':'+a+'</small></button>').join('')+'</div>';
-    else if(tab==='saved'){
-      const marks=profile().bookmarks||[];
-      host.innerHTML=marks.length?'<div class="s1-saved-list">'+marks.map(m=>'<button type="button" class="continue-card" data-surah="'+Number(m.surah)+'" data-ayah="'+Number(m.ayah)+'" data-text-edition="'+esc(m.textEdition||'hafs')+'" data-reciter-id="'+esc(m.reciterId||'')+'"><span class="verse-number">★</span><span><b>Surah '+Number(m.surah)+'</b><small>Ayah '+Number(m.ayah)+(m.textEdition&&m.textEdition!=='hafs'?' · '+esc(m.textEdition.charAt(0).toUpperCase()+m.textEdition.slice(1)):'')+'</small></span><i>→</i></button>').join('')+'</div>':'<p class="reader-note">Your saved ayahs will appear here. Tap the ☆ beside an ayah while reading to save it.</p>';
-    }
+    else if(tab==='saved')renderSaved(host);
   }
+  async function renderSaved(host){
+    let catalog=[];try{catalog=await QuranData.surahs()}catch(e){}
+    if($('#saved-top')?.getAttribute('aria-pressed')!=='true')return;
+    const marks=profile().bookmarks||[];
+    const name=m=>catalog.find(s=>Number(s.number)===Number(m.surah))?.englishName||'Surah '+Number(m.surah);
+    host.innerHTML=marks.length?'<div class="s1-saved-list">'+marks.map((m,i)=>'<div class="s1-saved-row"><button type="button" class="continue-card" data-surah="'+Number(m.surah)+'" data-ayah="'+Number(m.ayah)+'" data-text-edition="'+esc(m.textEdition||'hafs')+'" data-reciter-id="'+esc(m.reciterId||'')+'"><span class="verse-number">★</span><span><b>'+esc(name(m))+'</b><small>Ayah '+Number(m.ayah)+(m.textEdition&&m.textEdition!=='hafs'?' · '+esc(m.textEdition.charAt(0).toUpperCase()+m.textEdition.slice(1)):'')+'</small></span><i>→</i></button><button type="button" class="secondary" data-remove-mark="'+i+'" aria-label="Delete bookmark '+esc(name(m))+' ayah '+Number(m.ayah)+'">✕</button></div>').join('')+'</div>':'<p class="reader-note">Your saved ayahs will appear here. Tap an ayah while reading to save it.</p>';
+    host.querySelectorAll('[data-remove-mark]').forEach(button=>button.addEventListener('click',async()=>{
+      const mark=marks[Number(button.dataset.removeMark)];
+      if(!await QuranAsk('Delete this bookmark?',name(mark)+' · ayah '+Number(mark.ayah),'Delete'))return;
+      saveProfile({bookmarks:(profile().bookmarks||[]).filter(m=>JSON.stringify(m)!==JSON.stringify(mark))});
+      document.dispatchEvent(new CustomEvent('quran:profile-updated'));
+    }));
+  }
+
   function renderStreak(){
     const data=(()=>{try{return JSON.parse(localStorage.getItem(STREAK_KEY)||'{}')}catch(e){return {}}})();
     const el=$('#s1-streak');if(!el)return;
@@ -163,7 +179,7 @@
   document.addEventListener('viewchange',e=>{
     if(e.detail!=='reader')stopReadingClock();
     if(e.detail==='home'){renderStreak();loadDailyAyah()}
-    if(e.detail==='quran'&&$('#s1-quran-tabs [data-s1-tab="saved"][aria-pressed="true"]'))setQuranTab('saved');
+    if(e.detail==='quran'&&$('#saved-top[aria-pressed="true"]'))setQuranTab('saved');
   });
   document.addEventListener('visibilitychange',()=>{
     if(document.visibilityState==='hidden')stopReadingClock();
@@ -175,10 +191,10 @@
     else if(mode==='read'&&document.body.dataset.view==='reader'){readingElapsed=0;startReadingClock()}
   });
   document.addEventListener('quran:profile-updated',()=>{
-    if(document.body.dataset.view==='quran'&&$('#s1-quran-tabs [data-s1-tab="saved"][aria-pressed="true"]'))setQuranTab('saved');
+    if(document.body.dataset.view==='quran'&&$('#saved-top[aria-pressed="true"]'))setQuranTab('saved');
     if(dailyVerse){const p=profile(),saved=(p.bookmarks||[]).some(m=>Number(m.surah)===dailyVerse.surah&&Number(m.ayah)===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition);$('#s1-daily-bookmark').textContent=saved?'★ Saved':'☆ Save ayah'}
   });
   function init(){addHome();addQuranTabs();addTasbih();addExplore();setupDailyActions();renderStreak();loadDailyAyah();}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-  window.addEventListener('storage',e=>{if(e.key===PROFILE_KEY&&$('#s1-quran-tabs')&&document.body.dataset.view==='quran'&&$('#s1-quran-tabs [data-s1-tab="saved"][aria-pressed="true"]'))setQuranTab('saved')});
+  window.addEventListener('storage',e=>{if(e.key===PROFILE_KEY&&$('#s1-quran-tabs')&&document.body.dataset.view==='quran'&&$('#saved-top[aria-pressed="true"]'))setQuranTab('saved')});
 })();

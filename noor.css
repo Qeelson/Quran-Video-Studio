@@ -360,3 +360,10 @@ body.bar-hidden #toolbar{display:none}
 .notify-dialog .notify-sound button{flex:none;min-height:40px;margin:0}
 .notify-note,#notify-status{font-size:12px;margin:8px 0}
 #notify-status:empty{display:none}
+#saved-top{display:none;align-items:center;gap:7px;min-height:44px;white-space:nowrap}
+body[data-view=quran] #saved-top{display:inline-flex}
+#saved-top[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#saved-top .ui-icon{width:18px;height:18px}
+.s1-saved-row{display:flex;align-items:stretch;gap:8px;margin-bottom:8px}
+.s1-saved-row .continue-card{flex:1;min-width:0;margin:0}
+.s1-saved-row [data-remove-mark]{flex:0 0 48px;padding:0}

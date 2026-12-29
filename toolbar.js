@@ -34,7 +34,6 @@
   };
   const view = name => press('.nav[data-view=' + name + ']');
   const focus = selector => () => { const el = $(selector); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } };
-  const bookmarks = () => { view('profile')(); setTimeout(() => $('#bookmark-list').scrollIntoView({ block: 'center' }), 100); };
   const azkarSize = by => () => {
     const input = $('#azkar-arabic-size');
     input.value = Number(input.value) + by;
@@ -44,7 +43,6 @@
   // [icon (a symbol id or a short text), label, action, is this the current screen]
   const tab = (icon, label, name) => [icon, label, view(name), document.body.dataset.view === name];
   const home = ['home', 'Home', view('home')];
-  const marks = ['bookmark', 'Bookmarks', bookmarks];
   const offline = () => { send('go', 'stage3')(); setTimeout(() => $('[data-s3-tab=offline]')?.click(), 50); };
   const display = ['display', 'Display', () => {
     panel.hidden = !panel.hidden;
@@ -69,7 +67,7 @@
         const surahs = ['surahs', 'Surahs', send('go', 'quran')];
         return listening
           ? [home, surahs, ['mic', 'Reciter', () => $('#listen-reciter')?.click()], ['download', 'Download', offline], display]
-          : [home, surahs, marks, display];
+          : [home, surahs, display];
       }
       case 'azkar': return [home, ['surahs', 'Categories', press('#azkar-back')], ['tasbih', 'Tasbih', send('s1Open', 'tasbih')], display];
       case 'hadith': return [home, ['surahs', 'Topics', () => window.QuranHadith?.topics()], ['bookmark', 'Saved', () => window.QuranHadith?.saved()], ['search', 'Search', () => window.QuranHadith?.search()]];
