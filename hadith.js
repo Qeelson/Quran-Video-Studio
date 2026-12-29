@@ -4,9 +4,7 @@
   const view = $('#hadith-view'), body = $('#hadith-body'), search = $('#hadith-search'), backButton = $('#hadith-back');
   const SAVED = 'quranStudioHadithSaved', PAGE = 30;
   const SOURCES = { both: 'Al-Bukhari and Muslim', bukhari: 'Al-Bukhari', muslim: 'Muslim' };
-  // Short, everyday English for the topic names. The hadith text itself is never changed.
-  const NAMES = {"1": "Quran", "2": "Following the Sunnah", "3": "Faith", "4": "Worship and daily rules", "5": "Good character", "6": "Calling others to good", "7": "The Prophet’s life and history", "8": "How the Quran came down", "9": "Reading the Quran well", "10": "Meaning of verses", "11": "About the Quran", "12": "Rewards of the Quran", "44": "About the Sunnah", "59": "Belief in Allah", "60": "Belief in the angels", "61": "Belief in Allah’s books", "62": "Belief in the messengers", "63": "The Last Day", "64": "Allah’s plan (Qadar)", "65": "Believer and unbeliever", "66": "The Companions", "67": "The Prophet’s family", "68": "Who we support", "69": "Staying with the community", "71": "Different groups", "121": "Acts of worship", "122": "Money and trade", "123": "Duties", "124": "Marriage and family", "125": "Healing", "126": "Food and drink", "127": "Crimes", "128": "Punishments", "129": "Judging", "132": "Basic rules of Islamic law", "265": "Good deeds and their rewards", "266": "Good manners", "267": "Islamic etiquette", "268": "Du’a and dhikr", "269": "Softening the heart", "325": "Inviting to Islam", "326": "Encouraging good, stopping wrong", "327": "Leadership", "367": "Life of the Prophet", "368": "History"};
-  const name = topic => NAMES[topic.id] || topic.title;
+  const name = topic => topic.title;
   // In titles only, the long blessings are written in their short forms.
   const short = title => title.replace(/\s*\((?:may Allah[’']s peace and blessings be upon him|peace and blessings (?:of Allah )?be upon him)\)/gi, ' ﷺ').replace(/\s*\(may Allah be pleased with (?:him|her|them)(?: and (?:his|her) (?:father|mother))?\)/gi, '').trim();
   let easy = null, simple = new Map();
@@ -67,15 +65,15 @@
       first.classList.add('hadith-easy');
       body.append(first, make('h3', 'section-title', 'All topics'));
     }
-    data.topics.forEach(topic => body.append(row(name(topic), inTopic(topic.id).length + ' hadiths', () =>
+    data.topics.filter(topic => inTopic(topic.id).length).forEach(topic => body.append(row(name(topic), inTopic(topic.id).length + ' hadiths', () =>
       push(topic.subs.length > 1 ? { kind: 'topic', topic } : { kind: 'list', id: topic.id, title: name(topic) }))));
-    body.append(make('p', 'hadith-credit', data.items.length + ' hadiths from al-Bukhari and Muslim. Text and explanations: HadeethEnc.com'));
+    body.append(make('p', 'hadith-credit', data.items.length + ' selected hadiths from al-Bukhari and Muslim, not the complete collections. Text and explanations: HadeethEnc.com'));
   }
 
   function topic(screen) {
     body.append(make('h3', 'section-title', name(screen.topic)));
     body.append(row('All in this topic', inTopic(screen.topic.id).length + ' hadiths', () => push({ kind: 'list', id: screen.topic.id, title: name(screen.topic) })));
-    screen.topic.subs.forEach(sub => body.append(row(name(sub), inTopic(sub.id).length + ' hadiths', () => push({ kind: 'list', id: sub.id, title: name(sub) }))));
+    screen.topic.subs.filter(sub => inTopic(sub.id).length).forEach(sub => body.append(row(name(sub), inTopic(sub.id).length + ' hadiths', () => push({ kind: 'list', id: sub.id, title: name(sub) }))));
   }
 
   function seventy() {

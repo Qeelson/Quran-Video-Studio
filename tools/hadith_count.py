@@ -97,3 +97,6 @@ topics = [{'id': str(r['id']), 'title': r['title'],
            'subs': [{'id': s, 'title': cats[s]['title']} for s in sorted(used[str(r['id'])], key=int)]} for r in roots]
 json.dump({'topics': topics, 'items': items}, open('data/hadith/index.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('written', len(items), 'untagged', sum(not i[4] for i in items), 'subtopics', sum(len(t['subs']) for t in topics))
+
+import runpy
+runpy.run_path('tools/hadith_topics.py')
