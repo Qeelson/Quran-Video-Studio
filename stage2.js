@@ -201,24 +201,7 @@
       (work.due.length||work.fresh.length?button('start-today','Start','','primary s2-start'):'')+
       (todayProblem?button('retry-today','Try again'):'')+
       (goal?'<details class="s2-more"'+(open[0]?' open':'')+'><summary>Change my goal</summary>'+goalForm(goal)+'</details>':'')+
-      '<details class="s2-more"'+(open[goal?1:0]?' open':'')+'><summary>Daily reminder'+(data.reminder?.on?' · '+esc(data.reminder.time):'')+'</summary><div class="s2-goal"><label>Remind me at<input id="s2-remind-time" type="time" value="'+esc(data.reminder?.time||'06:00')+'"></label>'+button('remind-on','Turn on','','primary')+(data.reminder?.on?button('remind-off','Turn off'):'')+'</div><p id="s2-remind-status" class="s2-status" role="status">'+(window.Capacitor?.Plugins?.LocalNotifications?'':'Reminders work in the Android app, not on the website.')+'</p></details>';
-  }
-  async function setReminder(on){
-    const time=$('#s2-remind-time')?.value||'06:00',plugin=window.Capacitor?.Plugins?.LocalNotifications;
-    const say=text=>{const el=$('#s2-remind-status');if(el)el.textContent=text};
-    if(!plugin){say('Reminders work in the Android app, not on the website.');return}
-    try{
-      await plugin.cancel({notifications:[{id:7301}]});
-      if(on){
-        let permission=await plugin.checkPermissions();
-        if(permission.display!=='granted')permission=await plugin.requestPermissions();
-        if(permission.display!=='granted')throw new Error('Allow notifications for this app, then try again.');
-        const [hour,minute]=time.split(':').map(Number);
-        await plugin.schedule({notifications:[{id:7301,title:'Time for your Quran',body:'Your memorisation and revision for today are waiting.',schedule:{on:{hour,minute},allowWhileIdle:true}}]});
-      }
-      const data=state();data.reminder={on,time};write(data);renderToday();
-      say(on?'Reminder set. Your phone may deliver it a few minutes late.':'Reminder turned off.');
-    }catch(error){say('Could not set the reminder: '+error.message)}
+      '<button type="button" class="secondary" data-open-notifications>'+(data.reminder?.on?'Daily reminder · '+esc(data.reminder.time):'Set a daily reminder')+'</button>';
   }
   /* ---------- Practice, one step at a time ---------- */
   const STEPS={listen:['Listen','Listen carefully and follow the words.'],repeat:['Repeat','Say it with the reciter until it feels familiar.'],hide:['Hide','Fill in the hidden words. Tap one if you are stuck.'],recite:['Recite','Recite the whole ayah from memory, then check yourself.'],rate:['Rate','Tap any word you got wrong, then choose how it went.']};
@@ -447,7 +430,6 @@
       delete data.today;write(data);control.closest('details')?.removeAttribute('open');renderToday();loadToday();return}
     if(action==='retry-today'){loadToday();renderToday();return}
     if(action==='go-plan'){openTab('plan');return}
-    if(action==='remind-on'||action==='remind-off'){await setReminder(action==='remind-on');return}
     if(action==='start-today'){const work=todayWork(data);startLesson([...work.due,...work.fresh]);return}
     if(action==='practise-selected'&&current){startLesson([current]);return}
     if(action==='lesson-close'){endLesson();return}

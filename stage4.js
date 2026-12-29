@@ -143,25 +143,26 @@
       status('');
     } catch (_) { status('Could not open page '+page+'. Open it from the Quran tab.', true); }
   }
-  // Booked ahead on the phone so they arrive with the app closed.
+  // The next 30 days of Suhoor and Iftar reminders, booked by notify.js.
+  function upcomingRamadan() {
+    const r=read().ramadan, now=new Date(), list=[];
+    if (!r.startDate) return list;
+    for (let i=1;i<=30;i++) {
+      const date=new Date(dateOf(r.startDate,i)+'T12:00:00'), t=timesFor(r,date);
+      const soon=t.suhoor&&new Date(t.suhoor-30*60000);
+      if (soon&&soon>now) list.push({ id:75000+(i-1)*2, title:'Suhoor ends soon', body:'Suhoor ends at '+clock(t.suhoor)+'.', schedule:{ at:soon } });
+      if (t.iftar&&t.iftar>now) list.push({ id:75001+(i-1)*2, title:'Iftar time', body:'It is time to break your fast ('+clock(t.iftar)+').', schedule:{ at:t.iftar } });
+    }
+    return list;
+  }
+  window.QuranRamadan={upcoming:upcomingRamadan};
   async function scheduleRamadan() {
-    const r=read().ramadan, plugin=window.Capacitor?.Plugins?.LocalNotifications;
-    if (!plugin) { if (r.remind) status('Saved. Reminders need the Android app.'); return; }
+    const r=read().ramadan;
+    if (!window.Capacitor?.Plugins?.LocalNotifications) { if (r.remind) status('Saved. Reminders need the Android app.'); return; }
     try {
-      await plugin.cancel({ notifications: Array.from({length:60},(_,i)=>({ id:75000+i })) });
-      if (!r.remind || !r.startDate) return;
-      let permission=await plugin.checkPermissions();
-      if (permission.display!=='granted') permission=await plugin.requestPermissions();
-      if (permission.display!=='granted') throw new Error('Notification permission was not granted.');
-      const now=new Date(), notifications=[];
-      for (let i=1;i<=30;i++) {
-        const date=new Date(dateOf(r.startDate,i)+'T12:00:00'), t=timesFor(r,date);
-        const soon=t.suhoor&&new Date(t.suhoor-30*60000);
-        if (soon&&soon>now) notifications.push({ id:75000+(i-1)*2, title:'Suhoor ends soon', body:'Suhoor ends at '+clock(t.suhoor)+'.', schedule:{ at:soon, allowWhileIdle:true } });
-        if (t.iftar&&t.iftar>now) notifications.push({ id:75001+(i-1)*2, title:'Iftar time', body:'It is time to break your fast ('+clock(t.iftar)+').', schedule:{ at:t.iftar, allowWhileIdle:true } });
-      }
-      if (notifications.length) await plugin.schedule({ notifications });
-      status('Ramadan reminders are set. Your phone may deliver them a few minutes late.');
+      const result=await window.QuranNotify?.sync(true);
+      if (result==='denied') throw new Error('Notification permission was not granted.');
+      if (r.remind) status('Ramadan reminders are set.');
     } catch (error) { status('Could not set reminders: '+error.message, true); }
   }
   function renderCircles() {
@@ -345,7 +346,7 @@
     window.addEventListener('hashchange',openLink);
     // Wait until the rest of the app is ready before following a shared link.
     setTimeout(openLink,300);
-    if(read().ramadan.remind)scheduleRamadan();
+    
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

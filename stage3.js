@@ -85,27 +85,18 @@
     host.innerHTML = today.map(p => '<div class="s3-prayer' + (p.name === next.name ? ' next' : '') + '"><span>' + p.name + '</span><b>' + clock(p.time) + '</b></div>').join('');
     say('#s3-prayer-place', 'For ' + place.lat.toFixed(2) + ', ' + place.lon.toFixed(2) + ' · ' + now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }));
   }
-  // Android delivers reminders with the app closed, so the coming days are booked in advance.
+  // Booking the reminders is done in one place (notify.js).
   async function schedulePrayers() {
-    const settings = prayerSettings(), place = read().place, plugin = nativeNotifications();
-    const status = message => say('#s3-prayer-status', message);
-    if (!plugin) { if (settings.notify) status('Prayer notifications need the Android app.'); return; }
+    const settings = prayerSettings(), status = message => say('#s3-prayer-status', message);
+    if (!nativeNotifications()) { if (settings.notify) status('Prayer notifications need the Android app.'); return; }
     try {
-      await plugin.cancel({ notifications: Array.from({ length: PRAYER_DAYS * 6 }, (_, i) => ({ id: PRAYER_IDS + i })) });
-      if (!settings.notify) { status('Prayer notifications are off.'); return; }
-      if (!place) throw new Error('Set your location first.');
-      let permission = await plugin.checkPermissions();
-      if (permission.display !== 'granted') permission = await plugin.requestPermissions();
-      if (permission.display !== 'granted') throw new Error('Notification permission was not granted.');
-      const notifications = [], now = new Date();
-      for (let day = 0; day < PRAYER_DAYS; day++) {
-        prayerTimes(new Date(now.getFullYear(), now.getMonth(), now.getDate() + day), place, settings.method, settings.asr).forEach((p, i) => {
-          if (p.name !== 'Sunrise' && p.time > now) notifications.push({ id: PRAYER_IDS + day * 6 + i, title: p.name + ' prayer', body: 'It is time for ' + p.name + ' (' + clock(p.time) + ').', schedule: { at: p.time, allowWhileIdle: true } });
-        });
-      }
-      await plugin.schedule({ notifications });
-      status('Notifications are set for the next ' + PRAYER_DAYS + ' days. Open the app now and then to keep them going. Your phone may deliver them a few minutes late.');
+      const result = await window.QuranNotify?.sync(true);
+      status(result === 'denied' ? 'Notification permission was not granted.' : settings.notify ? 'Prayer notifications are on. Open the app now and then to keep them going.' : 'Prayer notifications are off.');
     } catch (error) { status('Could not set prayer notifications: ' + error.message); }
+  }
+  function upcomingPrayers(day) {
+    const place = read().place, settings = prayerSettings(), now = new Date();
+    return place ? prayerTimes(new Date(now.getFullYear(), now.getMonth(), now.getDate() + day), place, settings.method, settings.asr) : [];
   }
   async function getPosition() {
     const nativeGeo = window.Capacitor?.Plugins?.Geolocation;
@@ -178,34 +169,6 @@
     } catch (error) { setStatus('Could not get your location: ' + error.message, true); }
   }
   function nativeNotifications() { return window.Capacitor?.Plugins?.LocalNotifications || null; }
-  async function saveReminders() {
-    const settings = {};
-    REMINDERS.forEach(([, key, fallback]) => {
-      settings[key] = $('#s3-' + key + '-enabled').checked;
-      settings[key + 'Time'] = $('#s3-' + key + '-time').value || fallback;
-    });
-    save({ reminders: settings });
-    const plugin = nativeNotifications();
-    const status = $('#s3-reminder-status');
-    if (!plugin) {
-      if (status) status.textContent = 'Scheduled reminders require the Android app. These preferences are saved on this device.';
-      return;
-    }
-    try {
-      let permission = await plugin.checkPermissions();
-      if (permission.display !== 'granted') permission = await plugin.requestPermissions();
-      if (permission.display !== 'granted') throw new Error('Notification permission was not granted.');
-      await plugin.cancel({ notifications: NOTIFY_IDS.map(id => ({ id })) });
-      const notifications = REMINDERS.filter(([, key]) => settings[key]).map(([id, key, , title, , body, weekday]) => {
-        const [hour, minute] = settings[key + 'Time'].split(':').map(Number);
-        return { id, title, body, schedule: { on: { ...(weekday ? { weekday } : {}), hour, minute }, allowWhileIdle: true } };
-      });
-      if (notifications.length) await plugin.schedule({ notifications });
-      if (status) status.textContent = 'Reminder schedule saved on Android.';
-    } catch (error) {
-      if (status) status.textContent = 'Could not schedule reminders: ' + error.message;
-    }
-  }
   /* ---------- offline Quran: audio and text kept on this device ---------- */
   const PACKS_KEY = 'quranStudioOfflinePacks', RECITERS_KEY = 'quranStudioOfflineReciters', TEXT_CACHE = 'quran-studio-text';
   const audioKey = (reciter, surah, ayah) => 'stage3-audio-' + reciter + '-' + surah + '-' + ayah;
@@ -515,8 +478,8 @@
       '<section class="s3-panel" id="s3-prayer-panel"><div class="s3-section-head"><div><span class="eyebrow">NEXT PRAYER</span><h3 id="s3-next-prayer">Set your location</h3><p id="s3-prayer-place">Times are worked out on your phone.</p></div></div><div id="s3-prayer-list"></div><button type="button" class="primary" id="s3-locate">Use my location</button><label class="s3-setting"><span><b>Notify me at prayer times</b><small>Android app only.</small></span><input type="checkbox" id="s3-prayer-notify" ' + (prayer.notify ? 'checked' : '') + '></label><div class="s3-download-controls"><label>Calculation method<select id="s3-method">' + Object.entries(METHODS).map(([id, m]) => '<option value="' + id + '">' + esc(m.name) + '</option>').join('') + '</select></label><label>Asr time<select id="s3-asr"><option value="1">Shafiʿi, Maliki, Hanbali</option><option value="2">Hanafi</option></select></label></div><p class="s3-status" id="s3-prayer-status" aria-live="polite">Please compare with your local mosque’s timetable.</p></section>' +
       '<section class="s3-panel hidden" id="s3-qibla-panel"><div class="s3-section-head"><div><span class="eyebrow">DIRECTION OF THE KAABA</span><h3>Qibla compass</h3><p>Allow location and compass access, then hold your phone flat.</p></div></div><div class="s3-compass-wrap"><div class="s3-compass"><span class="s3-north">N</span><span class="s3-east">E</span><span class="s3-south">S</span><span class="s3-west">W</span><div class="s3-needle" id="s3-compass-needle"><span>▲</span></div></div><div><b id="s3-bearing">Not calculated</b><small id="s3-heading">Compass not active</small><small id="s3-location">Your location stays on this phone.</small></div></div><button type="button" class="primary" id="s3-find-qibla">Find Qibla direction</button><p class="s3-status" id="s3-qibla-status" aria-live="polite">Tap the button to start the compass.</p></section>' +
       '<section class="s3-panel hidden" id="s3-reminders-panel"><div class="s3-section-head"><div><span class="eyebrow">BUILD A CONSISTENT HABIT</span><h3>Reminders</h3><p>Choose when Quran Studio should remind you.</p></div></div>' +
-      REMINDERS.map(([, key, fallback, title, hint]) => '<label class="s3-setting"><span><b>' + title + '</b><small>' + hint + '</small></span><input type="checkbox" id="s3-' + key + '-enabled" ' + (reminder[key] ? 'checked' : '') + '></label><label class="s3-time">Time<input type="time" id="s3-' + key + '-time" value="' + esc(reminder[key + 'Time'] || fallback) + '"></label>').join('') +
-      '<button type="button" class="primary" id="s3-save-reminders">Save reminders</button><p class="s3-status" id="s3-reminder-status" aria-live="polite">On Android, reminders can be delivered when the app is closed.</p></section>' +
+      '<p class="s3-status">All reminders and their sound are in one place now: ' + REMINDERS.map(row => row[3]).join(', ') + ' and more.</p>' +
+      '<button type="button" class="primary" data-open-notifications>Open notification settings</button></section>' +
       '<section class="s3-panel hidden" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download whole Quran</button><button type="button" class="secondary" id="s3-download-mushaf">Download Mushaf only</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
     $('#s3-method').value = prayer.method;
     $('#s3-asr').value = String(prayer.asr);
@@ -537,7 +500,6 @@
       return;
     }
     if (event.target.closest('#s3-find-qibla')) return startCompass();
-    if (event.target.closest('#s3-save-reminders')) return saveReminders();
     if (event.target.closest('#s3-locate')) return locatePrayers();
     if (event.target.closest('#s3-download')) return download(false);
     if (event.target.closest('#s3-download-all')) return download(true);
@@ -566,8 +528,7 @@
       else stopCompass();
     });
     setInterval(() => { if (document.body.dataset.view === 'stage3') renderPrayers(); }, 30000);
-    if (prayerSettings().notify) schedulePrayers();
   }
-  window.QuranPrayer = { times: prayerTimes };
+  window.QuranPrayer = { times: prayerTimes, upcoming: upcomingPrayers };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

@@ -41,6 +41,7 @@ on:
       - 'share-about.js'
       - 'hijri.js'
       - 'backup.js'
+      - 'notify.js'
       - 'welcome.js'
       - 'mode.js'
       - 'noor.css'
@@ -87,7 +88,7 @@ jobs:
       - name: Prepare app web assets
         run: |
           mkdir -p www
-          cp index.html extras.js media-picker.js ayah-player.js recorded-audio.js library.js studio-settings.js app.js preview-engine.js split.js timing-editor.js reciters.js local-renderer.js local-store.js quran-data.js styles.css theme.css dua.css stage1.css stage1.js stage2.css stage2.js stage3.css stage3.js stage4.css stage4.js mushaf.js ui-select.js studio-access.js mushaf.css mushaf-layout.json reader.js azkar.js azkar-data.js hisnul-muslim-data.js azkar-studio.js dua-data.js toolbar.js back.js share-about.js hijri.js hadith.js hadith.css hadith-studio.js backup.js welcome.js mode.js noor.css khalaf-ayah-extractor.html khalaf-ayah-extractor.js icon.svg manifest.webmanifest sw.js www/
+          cp index.html extras.js media-picker.js ayah-player.js recorded-audio.js library.js studio-settings.js app.js preview-engine.js split.js timing-editor.js reciters.js local-renderer.js local-store.js quran-data.js styles.css theme.css dua.css stage1.css stage1.js stage2.css stage2.js stage3.css stage3.js stage4.css stage4.js mushaf.js ui-select.js studio-access.js mushaf.css mushaf-layout.json reader.js azkar.js azkar-data.js hisnul-muslim-data.js azkar-studio.js dua-data.js toolbar.js back.js share-about.js hijri.js hadith.js hadith.css hadith-studio.js backup.js notify.js welcome.js mode.js noor.css khalaf-ayah-extractor.html khalaf-ayah-extractor.js icon.svg manifest.webmanifest sw.js www/
           cp -r fonts assets mushaf timings data www/
           # The app compares this with the newest release to offer an update.
           echo '{"build":${{ github.run_number }}}' > www/build.json
@@ -275,6 +276,11 @@ jobs:
           cat > android/app/src/main/java/com/qeelson/quranvideostudio/MainActivity.java <<'JAVA'
           package com.qeelson.quranvideostudio;
 
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.media.AudioAttributes;
+          import android.net.Uri;
+          import android.os.Build;
           import android.os.Bundle;
           import androidx.core.view.WindowCompat;
           import com.getcapacitor.BridgeActivity;
@@ -295,6 +301,30 @@ jobs:
               // Keep the WebView below Android system bars on every supported API level.
               WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
               QuranSystemBars.restore(this, (android.view.View) getBridge().getWebView().getParent());
+              createReminderChannels();
+            }
+
+            // Android fixes a channel's sound when it is made, so there is one channel for each choice.
+            private void createReminderChannels() {
+              if (Build.VERSION.SDK_INT < 26) return;
+              channel("qs_both", "Reminders: tone and vibration", true, true, NotificationManager.IMPORTANCE_HIGH);
+              channel("qs_tone", "Reminders: tone only", true, false, NotificationManager.IMPORTANCE_HIGH);
+              channel("qs_vibrate", "Reminders: vibration only", false, true, NotificationManager.IMPORTANCE_HIGH);
+              channel("qs_silent", "Reminders: silent", false, false, NotificationManager.IMPORTANCE_LOW);
+            }
+
+            private void channel(String id, String name, boolean tone, boolean vibrate, int importance) {
+              NotificationChannel channel = new NotificationChannel(id, name, importance);
+              if (tone) {
+                AudioAttributes use = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                  .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+                channel.setSound(Uri.parse("android.resource://" + getPackageName() + "/raw/soft_tone"), use);
+              } else {
+                channel.setSound(null, null);
+              }
+              channel.enableVibration(vibrate);
+              if (vibrate) channel.setVibrationPattern(new long[] { 0, 180, 90, 180 });
+              getSystemService(NotificationManager.class).createNotificationChannel(channel);
             }
           }
           JAVA
@@ -471,6 +501,8 @@ jobs:
             '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
             '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'
           ]
+          permissions.append('    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />')
+          permissions.append('    <uses-permission android:name="android.permission.VIBRATE" />')
           s=s.replace('<application', '\n'.join(permissions) + '\n    <application', 1)
           service = '    <service android:name=".QuranPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>'
           s=s.replace('</application>', service, 1)
@@ -480,6 +512,10 @@ jobs:
           s += '\ndependencies { implementation "androidx.media:media:1.7.0" }\n'
           p.write_text(s)
           PY
+      - name: Add the reminder tone
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          cp assets/soft_tone.wav android/app/src/main/res/raw/soft_tone.wav
       - name: Sync Android app
         run: npx cap sync android
       - name: Set monotonically increasing Android version

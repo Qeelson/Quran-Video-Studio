@@ -5,7 +5,7 @@
   const TYPE='quran-studio-backup';
   // Downloaded Quran text and audio are tied to this device, so their lists are not backed up.
   const KEYS=['quranStudioProfile','quranStudioTheme','quranStudioPageColour','quranStudioPageColour2','quranStudioPreferences','quranStudioSession',
-    'quranStudioStage2','quranStudioStage3','quranStudioStage4','quranStudioReadingStreak','quranStudioTasbih',
+    'quranStudioStage2','quranStudioNotify','quranStudioStage3','quranStudioStage4','quranStudioReadingStreak','quranStudioTasbih',
     'quranStudioAzkarPreferences','quranStudioAzkarProgress','quranStudioAzkarFavourites','quranStudioAzkarLast',
     'quranStudioDuaFavourites','qsAccess.people','quranStudioReciterFavourites','quranStudioReciterRecent','quranStudioDuaRecent','quranStudioDuaArabicSize',
     'quran-studio-azkar-studio-settings','quran-studio-dua-studio-settings'];

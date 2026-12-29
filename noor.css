@@ -330,3 +330,12 @@ body.bar-hidden #toolbar{display:none}
 .rc-download.rc-busy{border:0;font-size:11px;font-weight:700;background:radial-gradient(closest-side,var(--card) 76%,transparent 78% 100%),conic-gradient(var(--green) calc(var(--p)*1%),var(--line) 0)}
 /* Download loading bar */
 .dl-bar::after{content:'';display:block;width:100%;height:10px;margin-top:8px;border-radius:20px;background:linear-gradient(90deg,var(--green) calc(var(--p)*1%),var(--line) 0)}
+/* Notifications popup */
+.notify-dialog .sleep-timer-panel{max-height:85vh;overflow-y:auto}
+.notify-row{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.notify-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}
+.notify-switch span{display:grid}
+.notify-switch small{opacity:.75}
+.notify-switch input{width:24px;height:24px;flex:none}
+.notify-field{display:grid;gap:6px;margin:0 0 8px}
+.notify-note,#notify-status{font-size:13px}
