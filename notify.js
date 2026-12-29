@@ -110,24 +110,29 @@
   box.setAttribute('aria-labelledby', 'notify-title');
   const status = message => { const node = box.querySelector('#notify-status'); if (node) node.textContent = message || ''; };
 
+  // One short line each: name, time (only while on) and a switch.
   const row = (key, title, hint, extra) => {
     const s = get(key);
-    return '<div class="notify-row"><label class="notify-switch"><span><b>' + title + '</b><small>' + hint + '</small></span><input type="checkbox" data-notify="' + key + '"' + (s.on ? ' checked' : '') + '></label>' +
-      (s.time ? '<input type="time" data-notify-time="' + key + '" value="' + s.time + '" aria-label="' + title + ' time">' : '') + (extra || '') + '</div>';
+    return '<div class="notify-row' + (s.on ? ' on' : '') + '"><div class="notify-line"><label class="notify-name" for="notify-' + key + '"><b>' + title + '</b><small>' + hint + '</small></label>' +
+      (s.time ? '<input type="time" class="notify-time" data-notify-time="' + key + '" value="' + s.time + '" aria-label="' + title + ' time">' : '') +
+      '<input type="checkbox" role="switch" class="notify-toggle" id="notify-' + key + '" data-notify="' + key + '"' + (s.on ? ' checked' : '') + '></div>' + (extra || '') + '</div>';
   };
+  const group = (title, rows) => '<section class="notify-group"><h4>' + title + '</h4><div class="notify-card">' + rows + '</div></section>';
   function render() {
     const s = own(), place = read('quranStudioStage3').place;
+    const early = '<div class="notify-extra"><label class="notify-inline">Early alert<select id="notify-before">' + [0, 5, 10, 15].map(m => '<option value="' + m + '"' + (Number(s.before) === m ? ' selected' : '') + '>' + (m ? m + ' min before' : 'None') + '</option>').join('') + '</select></label></div>';
+    const locate = '<div class="notify-extra notify-always"><button type="button" class="secondary" data-go="stage3">Set my location</button></div>';
+    const timed = key => { const r = TIMED.find(t => t[1] === key); return row(r[1], r[3], r[4]); };
     box.innerHTML = '<div class="sleep-timer-panel"><div class="sleep-timer-heading"><div><span class="eyebrow">REMINDERS</span><h3 id="notify-title">Notifications</h3></div><button type="button" class="tile-close" aria-label="Close">✕</button></div>' +
+      '<div class="notify-body">' +
       (plugin() ? '' : '<p class="notify-note">Reminders arrive in the Android app only. Your choices are saved.</p>') +
-      '<label class="notify-field">Sound<select id="notify-style">' + STYLES.map(([v, t]) => '<option value="' + v + '"' + (s.style === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' +
-      '<button type="button" class="secondary" id="notify-test">Test</button><p id="notify-status" role="status"></p>' +
+      '<div class="notify-sound"><label class="notify-inline">Sound<select id="notify-style">' + STYLES.map(([v, t]) => '<option value="' + v + '"' + (s.style === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label><button type="button" class="secondary" id="notify-test">Test</button></div>' +
+      '<p id="notify-status" role="status"></p>' +
       '<div id="notify-exact" hidden><p class="notify-note">Your phone may deliver reminders late.</p><button type="button" class="secondary" id="notify-exact-button">Allow on-time reminders</button></div>' +
-      row('prayer', 'Prayer times', place ? 'All five prayers' : 'Set your location first', '<label class="notify-field">Also remind me before<select id="notify-before">' + [0, 5, 10, 15].map(m => '<option value="' + m + '"' + (Number(s.before) === m ? ' selected' : '') + '>' + (m ? m + ' minutes' : 'No early reminder') + '</option>').join('') + '</select></label>' + (place ? '' : '<button type="button" class="secondary" data-go="stage3">Set my location</button>')) +
-      TIMED.map(r => row(r[1], r[3], r[4])).join('') +
-      row('ayah', 'Daily Ayah', 'Shows the verse') +
-      row('hifz', 'Hifz &amp; Plans', 'Memorise, revise and read') +
-      row('ramadan', 'Ramadan', 'Before Suhoor ends, and at Iftar') +
-      '</div>';
+      group('Prayer', row('prayer', 'Prayer times', place ? 'All five prayers' : 'Set your location first', early + (place ? '' : locate)) + row('ramadan', 'Ramadan', 'Suhoor and Iftar')) +
+      group('Quran', row('ayah', 'Daily Ayah', 'Shows the verse') + timed('daily') + row('hifz', 'Hifz &amp; Plans', 'Memorise and revise') + row('friday', 'Surah Al-Kahf', 'Every Friday')) +
+      group('Azkar', timed('morning') + timed('evening')) +
+      '</div></div>';
     checkExact();
   }
   async function checkExact() {
@@ -171,6 +176,7 @@
     const key = el.dataset.notify || el.dataset.notifyTime; if (!key) return;
     const toggle = box.querySelector('[data-notify="' + key + '"]'), time = box.querySelector('[data-notify-time="' + key + '"]');
     set(key, toggle.checked, time?.value || get(key).time);
+    toggle.closest('.notify-row').classList.toggle('on', toggle.checked);
     apply(toggle.checked ? 'Reminder on.' : 'Reminder off.');
   });
   document.addEventListener('click', event => { if (event.target.closest('[data-open-notifications]')) open(); });
