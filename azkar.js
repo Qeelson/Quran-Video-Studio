@@ -1,7 +1,7 @@
 (function(){
 const $=s=>document.querySelector(s);
 const STORE={prefs:"quranStudioAzkarPreferences",progress:"quranStudioAzkarProgress",favs:"quranStudioAzkarFavourites",last:"quranStudioAzkarLast"};
-const defaults={arabicSize:30,transliteration:true,translation:true,references:true,keepProgress:true,oneByOne:true};
+const defaults={arabicSize:30,transliteration:true,translation:true,references:true,keepProgress:true};
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch(e){return fallback}};
 let prefs={...defaults,...read(STORE.prefs,{})},progress=read(STORE.progress,{}),favs=read(STORE.favs,[]),activeCategory=null,activeChapter=null,showFavourites=false;
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
@@ -21,21 +21,20 @@ const done=e=>countOf(e)>=(e.count||1);
 const countOf=e=>progress[e.id]?.date===today()?progress[e.id].count||0:0;
 function setCount(e,n){progress[e.id]={date:today(),count:Math.max(0,Math.min(e.count||1,n))};if(prefs.keepProgress)save(STORE.progress,progress);updateProgress()}
 async function keepAwake(on){try{if(on&&!wake){wake=await navigator.wakeLock?.request("screen");wake?.addEventListener("release",()=>{wake=null})}else if(!on&&wake){const lock=wake;wake=null;await lock.release()}}catch(e){}}
-function focusMode(on){$("#azkar-view")?.classList.toggle("azkar-focus",on);if(!on){clearTimeout(advance);keepAwake(false)}}
+function focusMode(on){$("#azkar-view")?.classList.toggle("azkar-focus",on);document.body.classList.toggle("azkar-counting",on);if(!on){clearTimeout(advance);keepAwake(false)}}
 function goTo(pos){clearTimeout(advance);focusPos=Math.max(0,Math.min(focusItems.length,pos));renderFocus();window.scrollTo(0,0)}
 function renderFocus(){
  const host=$("#azkar-entries"),total=focusItems.length;if(!host)return;
  const finished=focusItems.filter(done).length,bar='<div class="focus-bar"><span style="width:'+Math.round(finished/total*100)+'%"></span></div>';
- const listButton='<button type="button" class="secondary" data-focus="list">View as list</button>';
  if(focusPos>=total){
   const left=total-finished;keepAwake(false);
-  host.innerHTML='<div class="focus-card focus-end">'+bar+'<h3>'+(left?'Almost done':'Completed ✓')+'</h3><p>'+(left?left+' still to say.':'May Allah accept it from you.')+'</p><div class="focus-buttons">'+(left?'<button type="button" class="primary" data-focus="left">Go to the ones left</button>':'')+'<button type="button" class="secondary" data-focus="again">Start again</button><button type="button" class="secondary" data-focus="back">Back</button>'+listButton+'</div></div>';return
+  host.innerHTML='<div class="focus-card focus-end">'+bar+'<h3>'+(left?'Almost done':'Completed ✓')+'</h3><p>'+(left?left+' still to say.':'May Allah accept it from you.')+'</p><div class="focus-buttons">'+(left?'<button type="button" class="primary" data-focus="left">Go to the ones left</button>':'')+'<button type="button" class="secondary" data-focus="again">Start again</button><button type="button" class="secondary" data-focus="back">Back</button></div></div>';return
  }
  const e=focusItems[focusPos],n=countOf(e),goal=e.count||1,complete=done(e);keepAwake(true);
  host.innerHTML='<div class="focus-card"><div class="focus-top"><b>'+(focusPos+1)+' of '+total+'</b><div class="azkar-actions"><button type="button" data-focus="smaller" aria-label="Smaller text">A−</button><button type="button" data-focus="larger" aria-label="Larger text">A+</button><button type="button" data-speak="'+e.id+'" aria-label="Play recording"><svg class="ui-icon" aria-hidden="true"><use href="#i-speaker"/></svg></button><button type="button" data-fav="'+e.id+'" aria-label="Toggle favourite">'+(favs.includes(e.id)?"♥":"♡")+'</button><button type="button" data-share="'+e.id+'" aria-label="Share">↗</button></div></div>'+bar+
  '<div class="focus-text"><h4>'+esc(e.title)+'</h4><div class="azkar-arabic" dir="rtl" lang="ar">'+esc(e.arabic)+'</div>'+(prefs.transliteration&&e.transliteration?'<p class="azkar-transliteration">'+esc(e.transliteration)+'</p>':'')+(prefs.translation&&e.translation?'<p class="azkar-translation">'+esc(e.translation)+'</p>':'')+(prefs.references?'<p class="azkar-reference">Source: '+esc(e.reference)+' <a href="'+esc(e.url)+'" target="_blank" rel="noopener">Read ↗</a></p>':'')+'</div>'+
  '<div class="focus-dock"><button type="button" class="focus-count'+(complete?' complete':'')+'" data-focus="count" style="--p:'+Math.round(n/goal*100)+'" aria-label="Count"><span aria-live="polite">'+(complete?'<b>✓</b><small>'+(goal>1?goal+' / '+goal:'Done')+'</small>':goal>1?'<b>'+n+'</b><small>of '+goal+'</small>':'<b>Done</b><small>tap</small>')+'</span></button>'+
- '<div class="focus-buttons"><button type="button" class="secondary" data-focus="previous"'+(focusPos?'':' disabled')+'>‹ Previous</button><button type="button" class="secondary" data-focus="undo"'+(n?'':' disabled')+'>Undo</button><button type="button" class="secondary" data-focus="reset"'+(n?'':' disabled')+'>Reset</button><button type="button" class="secondary" data-focus="next">'+(complete?'Next ›':'Skip ›')+'</button></div></div>'+listButton+'</div>';
+ '<div class="focus-buttons"><button type="button" class="secondary" data-focus="previous"'+(focusPos?'':' disabled')+'>‹ Previous</button><button type="button" class="secondary" data-focus="undo"'+(n?'':' disabled')+'>Undo</button><button type="button" class="secondary" data-focus="reset"'+(n?'':' disabled')+'>Reset</button><button type="button" class="secondary" data-focus="next">'+(complete?'Next ›':'Skip ›')+'</button></div></div></div>';
 }
 function focusAction(action){
  const e=focusItems[focusPos];
@@ -51,7 +50,6 @@ function focusAction(action){
  else if(action==="left")goTo(focusItems.findIndex(x=>!done(x)));
  else if(action==="again"){focusItems.forEach(x=>setCount(x,0));goTo(0)}
  else if(action==="back")$("#azkar-back")?.click();
- else if(action==="list"||action==="one"){prefs.oneByOne=action==="one";save(STORE.prefs,prefs);focusKey=null;renderEntries()}
  else if(action==="smaller"||action==="larger"){prefs.arabicSize=Math.max(22,Math.min(54,prefs.arabicSize+(action==="larger"?3:-3)));save(STORE.prefs,prefs);applyPrefs();renderFocus()}
 }
 function renderEntries(){
@@ -72,13 +70,13 @@ function renderEntries(){
  }
  if(!items.length){host.innerHTML='<div class="azkar-empty">'+(showFavourites?"You have not saved any favourites yet. Tap the heart to save one.":q?"Nothing matched your search. Try another word.":"Verified entries for this category are being added. Only entries with a traceable source will be published.")+'</div>';return}
  const single=activeCategory&&!showFavourites&&!q;
- if(single&&prefs.oneByOne){
+ if(single){
   const key=activeCategory+":"+(activeChapter||"");
   focusItems=items;
   if(key!==focusKey){focusKey=key;const first=items.findIndex(x=>!done(x));focusPos=first<0?items.length:first}
   focusPos=Math.min(focusPos,items.length);focusMode(true);renderFocus();return
  }
- host.innerHTML=(single?'<button type="button" class="secondary focus-switch" data-focus="one">View one by one</button>':'')+items.map((e,i)=>{
+ host.innerHTML=items.map((e,i)=>{
  const p=progress[e.id],n=p?.date===today()?p.count||0:0,done=n>=e.count;
  return (activeCategory==="hisnul-muslim"&&!activeChapter&&e.chapter&&items[i-1]?.chapter!==e.chapter?'<h3 class="azkar-chapter-heading">'+esc(e.chapter)+'</h3>':'')+'<article class="azkar-entry"><div class="azkar-entry-top"><h4>'+esc(e.title)+'</h4><div class="azkar-actions"><button type="button" data-speak="'+e.id+'" aria-label="Play recording"><svg class="ui-icon" aria-hidden="true"><use href="#i-speaker"/></svg></button><button type="button" data-record="'+e.id+'" aria-label="Add or replace recording"><svg class="ui-icon" aria-hidden="true"><use href="#i-mic"/></svg></button><button type="button" data-fav="'+e.id+'" aria-label="Toggle favourite">'+(favs.includes(e.id)?"♥":"♡")+'</button><button type="button" data-share="'+e.id+'" aria-label="Share">↗</button></div></div><div class="azkar-arabic" dir="rtl" lang="ar">'+esc(e.arabic)+'</div>'+(prefs.transliteration&&e.transliteration?'<p class="azkar-transliteration"><b>Transliteration</b><br>'+esc(e.transliteration)+'</p>':'')+(prefs.translation?'<div class="azkar-translation"><b>Translation</b><br>'+esc(e.translation)+'</div>':'')+(prefs.references?'<div class="azkar-reference">Source: '+esc(e.reference)+' <a href="'+esc(e.url)+'" target="_blank" rel="noopener">Read source ↗</a></div>':'')+'<div class="azkar-counter"><strong>Repeated: '+n+' / '+e.count+'</strong><button type="button" data-count="'+e.id+'" '+(done?'disabled':'')+'>'+(done?'✓ Completed':'+ Add count')+'</button></div></article>'
  }).join("");
@@ -100,6 +98,6 @@ $("#azkar-back")?.addEventListener("click",()=>{focusKey=null;if(activeChapter){
 $("#azkar-favourites")?.addEventListener("click",()=>{activeCategory=null;activeChapter=null;showFavourites=true;focusMode(false);$("#azkar-categories").classList.add("hidden");renderEntries()});
 $("#azkar-search")?.addEventListener("input",()=>{const q=$("#azkar-search").value.trim();if(q){activeCategory=null;showFavourites=false;$("#azkar-categories").classList.add("hidden");renderEntries()}else if(!activeCategory&&!showFavourites){$("#azkar-list-panel").classList.add("hidden");renderCategories()}else renderEntries()});
 ["azkar-arabic-size","azkar-show-transliteration","azkar-show-translation","azkar-show-references","azkar-keep-progress"].forEach(id=>$("#"+id)?.addEventListener("input",updatePrefs));
-document.addEventListener("viewchange",event=>{if(event.detail!=="azkar"){RecordedAudio.stop();clearTimeout(advance);keepAwake(false)}if(event.detail==="azkar"){updateProgress();if(activeCategory||showFavourites){renderEntries()}else{const last=read(STORE.last,null);renderCategories();if(last&&window.AzkarData.categories.some(c=>c.id===last))openCategory(last)}}});
+document.addEventListener("viewchange",event=>{if(event.detail!=="azkar"){document.body.classList.remove("azkar-counting");RecordedAudio.stop();clearTimeout(advance);keepAwake(false)}if(event.detail==="azkar"){updateProgress();if(activeCategory||showFavourites){renderEntries()}else{const last=read(STORE.last,null);renderCategories();if(last&&window.AzkarData.categories.some(c=>c.id===last))openCategory(last)}}});
 applyPrefs();renderCategories();updateProgress();
 })();
