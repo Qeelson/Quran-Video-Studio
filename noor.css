@@ -367,3 +367,29 @@ body[data-view=quran] #saved-top{display:inline-flex}
 .s1-saved-row{display:flex;align-items:stretch;gap:8px;margin-bottom:8px}
 .s1-saved-row .continue-card{flex:1;min-width:0;margin:0}
 .s1-saved-row [data-remove-mark]{flex:0 0 48px;padding:0}
+/* Azkar and Du'a, one at a time */
+#azkar-view.azkar-focus .azkar-hero,#azkar-view.azkar-focus .names-link,#azkar-view.azkar-focus .azkar-toolbar,#azkar-view.azkar-focus #azkar-status{display:none}
+#azkar-view.azkar-focus .azkar-list-heading p{display:none}
+.focus-card{display:flex;flex-direction:column;gap:12px}
+.focus-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.focus-bar{height:8px;border-radius:20px;background:var(--line);overflow:hidden}
+.focus-bar span{display:block;height:100%;background:var(--green);transition:width .3s}
+.focus-text{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;text-align:center}
+.focus-text h4{margin:0 0 8px;font-size:13px;opacity:.75}
+.focus-text .azkar-arabic{line-height:2;text-align:center}
+/* The counter stays in reach above the bottom bar, however long the words are. */
+.focus-dock{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));z-index:5;display:grid;justify-items:center;gap:8px;padding:10px 0;background:var(--bg)}
+.focus-card>[data-focus="list"]{align-self:center}
+@media(min-width:900px){.focus-dock{bottom:0}}
+.focus-card .focus-count{width:120px;height:120px;border-radius:50%;border:0;padding:10px;cursor:pointer;background:conic-gradient(var(--green) calc(var(--p)*1%),var(--line) 0);color:var(--text);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.focus-count span{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:var(--card)}
+.focus-count b{font-size:34px}
+.focus-count small{font-size:13px;opacity:.75}
+.focus-count:active{transform:scale(.97)}
+.focus-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.focus-buttons button{margin:0}
+.focus-dock .focus-buttons{flex-wrap:nowrap;width:100%;gap:6px}
+.focus-dock .focus-buttons button{flex:1;min-width:0;padding-inline:4px;font-size:12px}
+.focus-end{align-items:center;text-align:center;padding:24px 0}
+.focus-end .focus-bar{width:100%}
+.focus-switch{margin-bottom:10px}
