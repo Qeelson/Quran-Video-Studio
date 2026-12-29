@@ -472,15 +472,12 @@
     const reminder = read().reminders || {}, prayer = prayerSettings();
     const reciters = QuranData.availableReciters || [];
     const selected = reciters.some(r => r.id === profileReciter()) ? profileReciter() : 'abu-bakr-shatri';
-    const tabs = [['prayer', 'Prayer times'], ['qibla', 'Qibla'], ['reminders', 'Reminders'], ['offline', 'Offline Quran']];
-    host.innerHTML = '<div class="s3-hero"><span class="eyebrow">PHONE FEATURES</span><h2>Make Quran Studio part of your daily routine</h2><p>Prayer times, Qibla, reminders and the Quran without internet.</p></div>' +
+    const tabs = [['prayer', 'Prayer times'], ['qibla', 'Qibla']];
+    host.innerHTML = '<div class="s3-hero"><span class="eyebrow">PRAYER &amp; QIBLA</span><h2>Prayer times and Qibla</h2><p>Worked out on your phone from your location.</p></div>' +
       '<div class="s3-tabs" role="tablist">' + tabs.map(([id, name], i) => '<button type="button" data-s3-tab="' + id + '" aria-pressed="' + (i === 0) + '">' + name + '</button>').join('') + '</div>' +
       '<section class="s3-panel" id="s3-prayer-panel"><div class="s3-section-head"><div><span class="eyebrow">NEXT PRAYER</span><h3 id="s3-next-prayer">Set your location</h3><p id="s3-prayer-place">Times are worked out on your phone.</p></div></div><div id="s3-prayer-list"></div><button type="button" class="primary" id="s3-locate">Use my location</button><label class="s3-setting"><span><b>Notify me at prayer times</b><small>Android app only.</small></span><input type="checkbox" id="s3-prayer-notify" ' + (prayer.notify ? 'checked' : '') + '></label><div class="s3-download-controls"><label>Calculation method<select id="s3-method">' + Object.entries(METHODS).map(([id, m]) => '<option value="' + id + '">' + esc(m.name) + '</option>').join('') + '</select></label><label>Asr time<select id="s3-asr"><option value="1">Shafiʿi, Maliki, Hanbali</option><option value="2">Hanafi</option></select></label></div><p class="s3-status" id="s3-prayer-status" aria-live="polite">Please compare with your local mosque’s timetable.</p></section>' +
-      '<section class="s3-panel hidden" id="s3-qibla-panel"><div class="s3-section-head"><div><span class="eyebrow">DIRECTION OF THE KAABA</span><h3>Qibla compass</h3><p>Allow location and compass access, then hold your phone flat.</p></div></div><div class="s3-compass-wrap"><div class="s3-compass"><span class="s3-north">N</span><span class="s3-east">E</span><span class="s3-south">S</span><span class="s3-west">W</span><div class="s3-needle" id="s3-compass-needle"><span>▲</span></div></div><div><b id="s3-bearing">Not calculated</b><small id="s3-heading">Compass not active</small><small id="s3-location">Your location stays on this phone.</small></div></div><button type="button" class="primary" id="s3-find-qibla">Find Qibla direction</button><p class="s3-status" id="s3-qibla-status" aria-live="polite">Tap the button to start the compass.</p></section>' +
-      '<section class="s3-panel hidden" id="s3-reminders-panel"><div class="s3-section-head"><div><span class="eyebrow">BUILD A CONSISTENT HABIT</span><h3>Reminders</h3><p>Choose when Quran Studio should remind you.</p></div></div>' +
-      '<p class="s3-status">All reminders and their sound are in one place now: ' + REMINDERS.map(row => row[3]).join(', ') + ' and more.</p>' +
-      '<button type="button" class="primary" data-open-notifications>Open notification settings</button></section>' +
-      '<section class="s3-panel hidden" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download whole Quran</button><button type="button" class="secondary" id="s3-download-mushaf">Download Mushaf only</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
+      '<section class="s3-panel hidden" id="s3-qibla-panel"><div class="s3-section-head"><div><span class="eyebrow">DIRECTION OF THE KAABA</span><h3>Qibla compass</h3><p>Allow location and compass access, then hold your phone flat.</p></div></div><div class="s3-compass-wrap"><div class="s3-compass"><span class="s3-north">N</span><span class="s3-east">E</span><span class="s3-south">S</span><span class="s3-west">W</span><div class="s3-needle" id="s3-compass-needle"><span>▲</span></div></div><div><b id="s3-bearing">Not calculated</b><small id="s3-heading">Compass not active</small><small id="s3-location">Your location stays on this phone.</small></div></div><button type="button" class="primary" id="s3-find-qibla">Find Qibla direction</button><p class="s3-status" id="s3-qibla-status" aria-live="polite">Tap the button to start the compass.</p></section>';
+    $('#downloads-view').innerHTML = '<section class="s3-panel" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download whole Quran</button><button type="button" class="secondary" id="s3-download-mushaf">Download Mushaf only</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
     $('#s3-method').value = prayer.method;
     $('#s3-asr').value = String(prayer.asr);
     ['#s3-method', '#s3-asr', '#s3-prayer-notify'].forEach(id => $(id).addEventListener('change', changePrayerSettings));
@@ -489,6 +486,7 @@
     $('#s3-reciter').innerHTML = reciters.map(item => '<option value="' + esc(item.id) + '">' + esc(item.name) + '</option>').join('');
     $('#s3-reciter').value = reciters.some(r => r.id === selected) ? selected : (reciters[0]?.id || '');
     host.addEventListener('click', onClick);
+    $('#downloads-view').addEventListener('click', onClick);
     renderPrayers();
     adoptOldDownloads().then(renderDownloads).catch(() => {});
   }
@@ -511,7 +509,7 @@
     if (remove) return deleteDownload(remove.dataset.s3Delete);
   }
   function hostTab(tab) {
-    ['prayer','qibla','reminders','offline'].forEach(name => {
+    ['prayer','qibla'].forEach(name => {
       $('#s3-' + name + '-panel')?.classList.toggle('hidden', name !== tab);
       $('[data-s3-tab="' + name + '"]')?.setAttribute('aria-pressed', String(name === tab));
     });
@@ -521,11 +519,14 @@
     const section = document.createElement('section');
     section.id = 'stage3-view'; section.className = 'hidden s3-view';
     const main = document.querySelector('.main'), footer = main.querySelector(':scope > footer');
-    if (footer) footer.before(section); else main.append(section);
+    const downloads = document.createElement('section');
+    downloads.id = 'downloads-view'; downloads.className = 'hidden s3-view';
+    if (footer) footer.before(section, downloads); else main.append(section, downloads);
     render();
     document.addEventListener('viewchange', event => {
-      if (event.detail === 'stage3') { renderPrayers(); renderDownloads().catch(() => {}); }
+      if (event.detail === 'stage3') renderPrayers();
       else stopCompass();
+      if (event.detail === 'downloads') renderDownloads().catch(() => {});
     });
     setInterval(() => { if (document.body.dataset.view === 'stage3') renderPrayers(); }, 30000);
   }

@@ -43,7 +43,7 @@
   // [icon (a symbol id or a short text), label, action, is this the current screen]
   const tab = (icon, label, name) => [icon, label, view(name), document.body.dataset.view === name];
   const home = ['home', 'Home', view('home')];
-  const offline = () => { send('go', 'stage3')(); setTimeout(() => $('[data-s3-tab=offline]')?.click(), 50); };
+  const offline = send('go', 'downloads');
   const display = ['display', 'Display', () => {
     panel.hidden = !panel.hidden;
     const reader = document.body.dataset.view === 'reader';

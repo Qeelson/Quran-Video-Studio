@@ -408,3 +408,4 @@ body.azkar-counting .main>footer{display:none}
 #app-grid #notify-toggle{order:-1}
 #app-grid #about-toggle{order:1}
 #profile-view .quick-grid button:last-child:nth-child(odd){grid-column:1/-1}
+.listen-downloads{display:flex;align-items:center;gap:8px;margin:0 0 12px auto}.listen-downloads svg{width:18px;height:18px}
