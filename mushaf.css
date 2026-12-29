@@ -91,3 +91,5 @@ body[data-view=reader] .reader-bar{padding-top:calc(6px + env(safe-area-inset-to
 /* A slimmer top bar in the same colour as the notification bar. */
 body[data-view=reader] #reader-view .reader-bar{padding-top:calc(4px + env(safe-area-inset-top,0px));padding-bottom:4px;border-bottom:0}
 body[data-view=reader] #reader-view .reader-row>button,body[data-view=reader] #reader-view .reader-row>select,body[data-view=reader] #reader-view #surah-jump,body[data-view=reader] #reader-view .segmented button{min-height:40px;padding-block:6px}
+#qm-save{position:fixed;z-index:60;transform:translateX(-50%);min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #b58b45;background:var(--page-bg,#fdf8e8);color:var(--page-ink,#16120b);font-weight:700;white-space:nowrap;box-shadow:0 6px 18px #0005}
+#qm-save[hidden]{display:none}

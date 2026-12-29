@@ -71,7 +71,7 @@
           ? [home, surahs, ['mic', 'Reciter', () => $('#listen-reciter')?.click()], ['download', 'Download', offline], display]
           : [home, surahs, marks, display];
       }
-      case 'azkar': return [home, ['surahs', 'Categories', press('#azkar-back')], ['tasbih', 'Tasbih', send('go', 'tasbih')], display];
+      case 'azkar': return [home, ['surahs', 'Categories', press('#azkar-back')], ['tasbih', 'Tasbih', send('s1Open', 'tasbih')], display];
       case 'hadith': return [home, ['surahs', 'Topics', () => window.QuranHadith?.topics()], ['bookmark', 'Saved', () => window.QuranHadith?.saved()], ['search', 'Search', () => window.QuranHadith?.search()]];
       case 'quranvideo': return [home, ['settings', 'Settings', send('go', 'settings')], ['play', 'Preview', press('#play-preview')], ['create', 'Create', press('#auto-create')]];
       case 'hadithstudio': return [home, ['studio', 'Studio', send('go', 'studio')], ['play', 'Preview', press('#hv-preview')], ['create', 'Create', press('#hv-create')]];
@@ -90,7 +90,7 @@
       (document.getElementById('i-' + icon) ? '<svg aria-hidden="true"><use href="#i-' + icon + '"/></svg>' : '<b aria-hidden="true">' + icon + '</b>') +
       '<span>' + label + '</span></button>').join('');
     if (html !== drawn) bar.innerHTML = drawn = html;
-    if (document.body.dataset.view !== 'reader') panel.hidden = true;
+    if (!['reader', 'azkar'].includes(document.body.dataset.view)) panel.hidden = true;
   }
 
   bar.addEventListener('click', event => {
@@ -135,10 +135,19 @@
   });
   new MutationObserver(drawMini).observe(document.body, { attributes: true, attributeFilter: ['data-view', 'class'] });
 
+  // A tap anywhere else closes Display, and does only that. (pointerdown, so the panel's own
+  // buttons, which press other controls in code, do not close it.)
+  let closing = false;
+  document.addEventListener('pointerdown', event => {
+    closing = !panel.hidden && !panel.contains(event.target) && !bar.contains(event.target);
+    if (closing) panel.hidden = true;
+  }, true);
+
   // Tap the page while reading to hide the bar, and tap again to bring it back.
   $('#reader-view').addEventListener('click', event => {
     if (document.body.dataset.readerMode === 'listen' || event.target.closest('button, a, input, select, label, .player, .reader-bar')) return;
     if (String(window.getSelection?.() || '')) return;
+    if (closing) { closing = false; return; }
     panel.hidden = true;
     document.body.classList.toggle('bar-hidden');
   });
@@ -147,7 +156,7 @@
   watch.observe(document.body, { attributes: true, attributeFilter: ['data-view', 'data-reader-mode'] });
   watch.observe($('#reader-view'), { attributes: true, attributeFilter: ['data-reading-layout'] });
   watch.observe($('#listen-surah-panel'), { attributes: true, attributeFilter: ['class'] });
-  document.addEventListener('viewchange', () => setTimeout(draw, 0));
+  document.addEventListener('viewchange', () => { panel.hidden = true; setTimeout(draw, 0); });
   let saved = 'auto';
   try {
     const earlier = localStorage.getItem('quranStudioPageColour');
