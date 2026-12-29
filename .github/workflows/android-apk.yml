@@ -62,6 +62,7 @@ on:
       - 'sw.js'
       - 'check.js'
       - 'assets/**'
+      - 'native/**'
       - 'fonts/**'
       - 'icon.svg'
       - 'manifest.webmanifest'
@@ -522,6 +523,10 @@ jobs:
         run: |
           mkdir -p android/app/src/main/res/raw
           for file in assets/tones/*.wav; do cp "$file" "android/app/src/main/res/raw/tone_$(basename "$file")"; done
+      - name: Add repeating reminders
+        run: |
+          python3 -I native/patch-alerts.py
+          cp native/loops/*.ogg android/app/src/main/res/raw/
       - name: Sync Android app
         run: npx cap sync android
       - name: Set monotonically increasing Android version
