@@ -1,4 +1,4 @@
-#hadith-view{padding-bottom:12px}
+#hadith-view{padding:14px 0 12px}
 #hadith-search{width:100%;margin:0 0 10px;padding:13px;font-size:14px;background:var(--inset);color:var(--text);border:1px solid var(--line);border-radius:12px}
 #hadith-back,.hadith-saved{margin:0 0 10px}
 #hadith-back[hidden]{display:none}

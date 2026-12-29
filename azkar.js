@@ -32,6 +32,9 @@ function fitFocus(){
  const others=[...card.children].filter(el=>el!==text).reduce((sum,el)=>sum+el.offsetHeight,0)+12*(card.children.length-1);
  const free=card.clientHeight-others-words;
  card.style.setProperty("--count",Math.round(Math.max(120,Math.min(free,card.clientWidth-20,340)))+"px");
+ // Fade the bottom of the words while there is more to scroll to.
+ const more=()=>text.classList.toggle("more",text.scrollHeight-text.clientHeight-text.scrollTop>20);
+ text.onscroll=more;more();
 }
 window.addEventListener("resize",()=>requestAnimationFrame(fitFocus));
 document.fonts?.ready.then(fitFocus);
