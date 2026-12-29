@@ -314,8 +314,33 @@
       open(next, QuranMushaf.firstAyah(page, next), mode);
     }
   }
+  // The printed page has no room for a star on each ayah, so a tapped ayah offers one.
+  const qmSave = document.createElement('button');
+  qmSave.type = 'button'; qmSave.id = 'qm-save'; qmSave.hidden = true;
+  document.body.append(qmSave);
+  function offerSave(word, number, ayah) {
+    const textEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported';
+    const same = m => m.surah === number && m.ayah === ayah && (m.textEdition || 'hafs') === textEdition;
+    const draw = () => { qmSave.textContent = (profile().bookmarks.some(same) ? '★ Saved ' : '☆ Save ') + number + ':' + ayah; };
+    qmSave.onclick = () => {
+      const marks = profile().bookmarks, without = marks.filter(m => !same(m));
+      save({ bookmarks: without.length === marks.length ? [{ surah: number, ayah, textEdition, reciterId: reciterId() }, ...without] : without });
+      draw();
+    };
+    draw();
+    const box = word.getBoundingClientRect();
+    qmSave.hidden = false;
+    const half = qmSave.offsetWidth / 2;
+    qmSave.style.left = Math.min(innerWidth - half - 8, Math.max(half + 8, box.left + box.width / 2)) + 'px';
+    qmSave.style.top = (box.top > 90 ? box.top - qmSave.offsetHeight - 6 : box.bottom + 6) + 'px';
+  }
+  const hideSave = () => { qmSave.hidden = true; };
+  document.addEventListener('pointerdown', event => { if (event.target !== qmSave) hideSave(); }, true);
+  document.addEventListener('viewchange', hideSave);
+  addEventListener('scroll', hideSave, true);
   function qmTap(word) {
     const number = Number(word.dataset.s), ayah = Number(word.dataset.a);
+    if (ayah) offerSave(word, number, ayah);
     if (number !== surah) return open(number, ayah || 1, mode);
     const index = verses.findIndex(v => v.numberInSurah === ayah);
     if (index < 0) return;
