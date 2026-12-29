@@ -268,7 +268,7 @@
   decorate();
 
   /* ---------- About ---------- */
-  const grid = $('#profile-view .quick-grid');
+  const grid = $('#app-grid');
   if (grid) {
     const tile = button('', { id: 'about-toggle' });
     tile.innerHTML = '<svg aria-hidden="true"><use href="#i-info"/></svg><span><b>About</b><small>Contact and credits</small></span>';

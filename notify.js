@@ -208,7 +208,7 @@
     document.body.append(b); b.click(); b.remove();
   }
   function init() {
-    const grid = $('#profile-view .quick-grid');
+    const grid = $('#app-grid');
     if (grid && !$('#notify-toggle')) {
       const tile = document.createElement('button');
       tile.type = 'button'; tile.id = 'notify-toggle'; tile.setAttribute('data-open-notifications', '');

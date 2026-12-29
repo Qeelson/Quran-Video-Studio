@@ -11,7 +11,7 @@
     'quran-studio-azkar-studio-settings','quran-studio-dua-studio-settings'];
   const allowed=key=>KEYS.includes(key)||key.startsWith('quran-studio-timings-v2-')||key.startsWith('quran-studio-lines-v1-');
 
-  const grid=view.querySelector('.quick-grid');
+  const grid=view.querySelector('#app-grid');
   grid.insertAdjacentHTML('beforeend','<button type="button" id="backup-toggle" aria-expanded="false" aria-controls="backup-panel"><svg aria-hidden="true"><use href="#i-download"/></svg><span><b>Backup</b><small>Save or restore</small></span></button>');
   view.insertAdjacentHTML('beforeend',`<dialog class="sleep-timer-dialog tile-dialog" id="backup-panel" aria-labelledby="backup-title"><div class="sleep-timer-panel">
       <div class="sleep-timer-heading"><div><span class="eyebrow">YOUR DATA</span><h3 id="backup-title">Backup and restore</h3></div><button type="button" class="tile-close" aria-label="Close">✕</button></div>

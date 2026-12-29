@@ -405,3 +405,6 @@ body.azkar-counting .main{padding-top:calc(8px + env(safe-area-inset-top));paddi
 body.azkar-counting #azkar-list-panel{margin:0}
 body.azkar-counting .azkar-list-heading{margin:0 0 4px}
 body.azkar-counting .main>footer{display:none}
+#app-grid #notify-toggle{order:-1}
+#app-grid #about-toggle{order:1}
+#profile-view .quick-grid button:last-child:nth-child(odd){grid-column:1/-1}
