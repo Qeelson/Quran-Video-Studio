@@ -17,7 +17,7 @@
     const home=$('#home-view'); if(!home||$('#stage1-home'))return;
     const node=document.createElement('section');node.id='stage1-home';
     node.innerHTML='<article class="s1-daily panel" id="s1-daily"><div class="s1-card-head"><span class="eyebrow">DAILY AYAH</span><span id="s1-daily-reference">Preparing…</span></div><p class="s1-daily-ar" id="s1-daily-ar" dir="rtl" lang="ar"></p><p class="s1-daily-en" id="s1-daily-en"></p><div class="s1-actions"><button class="primary" id="s1-daily-read">Read this ayah</button><button class="secondary" id="s1-daily-listen">▶ Listen</button><button class="secondary" id="s1-daily-bookmark">☆ Save ayah</button></div></article>';
-    const quick=home.querySelector('.quick-grid');quick?.insertAdjacentElement('beforebegin',node);
+    const quick=home.querySelector('.quick-grid');(home.querySelector('.section-title')||quick)?.insertAdjacentElement('beforebegin',node);
     // The streak sits on the top card instead of taking a card of its own.
     const resume=$('#home-continue');
     if(resume){const top=document.createElement('div');top.id='home-top';resume.before(top);top.innerHTML='<div class="s1-streak" id="s1-streak"><b>0</b><span>day streak</span></div>';top.prepend(resume)}
