@@ -100,6 +100,7 @@ body[data-view=quran] .topbar,body[data-view=profile] .topbar,body[data-view=app
 .player-buttons button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--inset);color:var(--text);cursor:pointer}
 #player-play{width:52px;height:52px;background:var(--primary);color:var(--on-primary);border:0;font-weight:700}
 #player-repeat[aria-pressed=true]{border-color:var(--gold);background:var(--inset);box-shadow:0 0 0 2px var(--gold)}
+.repeat-menu button[hidden]{display:none}.repeat-times{flex-basis:100%;display:flex;justify-content:center;flex-wrap:wrap;gap:8px}.repeat-times[hidden]{display:none}
 .repeat-menu{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}.repeat-menu[hidden]{display:none}
 .repeat-menu button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
 .repeat-menu button[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}

@@ -48,6 +48,23 @@ window.QuranMushaf = (() => {
     }
     return 0;
   }
+  // The Hafs page holding a verse, as the stretch of each Surah on it, for page repeat.
+  async function pageParts(surah, ayah) {
+    await load('hafs');
+    const pages = layouts.get('hafs');
+    const verses = page => (pages[page] || []).map(line => line.g || (Array.isArray(line[0]) ? line : null)).filter(Boolean).flat();
+    for (let p = 0; p < pages.length; p++) {
+      const found = verses(p);
+      if (!found.some(g => g[0] === surah && g[1] === Math.max(1, ayah))) continue;
+      const parts = [];
+      for (const [s, a] of found) {
+        const part = parts.find(x => x.surah === s);
+        if (part) { part.from = Math.min(part.from, a); part.to = Math.max(part.to, a); } else parts.push({ surah: s, from: a, to: a });
+      }
+      return { page: p + 1, parts };
+    }
+    return null;
+  }
   const has = (page, surah) => textLines(page).some(line => line.some(g => g[0] === surah));
   const firstAyah = (page, surah) => textLines(page).flat().find(g => g[0] === surah)?.[1] || 1;
   const surahsOn = page => [...new Set(textLines(page).flat().map(g => g[0]))];
@@ -130,5 +147,5 @@ window.QuranMushaf = (() => {
     await Promise.all([worker(), worker(), worker(), worker()]);
     return done;
   }
-  return { use, supports: name => EDITIONS.includes(name), load, font, html, fit, pageOf, has, surahsOn, firstAyah, downloadAll, get ready() { return !!layout; } };
+  return { use, supports: name => EDITIONS.includes(name), load, font, html, fit, pageOf, pageParts, has, surahsOn, firstAyah, downloadAll, get ready() { return !!layout; } };
 })();
