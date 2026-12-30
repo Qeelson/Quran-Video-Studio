@@ -109,6 +109,7 @@
     if (newMode === 'read' && mode === 'listen' && wantPlay) pause();
     mode = newMode || mode;
     number = Number(number) || 1;
+    if (number !== surah) { mark = null; markStart = null; setTimeout(renderPartBar); }
     if (!stay) show('reader');
     applyReaderSettings();
     const token = ++loading;
@@ -385,6 +386,7 @@
     const v = verses[current];
     if (!v) return;
     khalafFollow?.(surah, Number(v.numberInSurah));
+    renderPartBar();
     $('#now-arabic').textContent = info(surah)?.name || '';
     $('#now-title').textContent = nameOf(surah);
     const textEdition = QuranData.textEditionForReciter(reciterId());
@@ -584,7 +586,16 @@
     }
     whole.onplaying = () => status('Playing the whole Surah. This recording has no verse highlighting.');
     whole.ontimeupdate = () => { if (wantPlay && Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(whole.currentTime); } };
-    whole.onended = () => { if (repeatMode === 'off') finishSurah(); else { whole.currentTime = 0; whole.play(); } };
+    whole.onended = () => {
+      if (activeMark()) return markDone();
+      if (repeatMode === 'page') { wantPlay = false; updatePlayButton(); return; }
+      if (repeatMode === 'off') finishSurah(); else { whole.currentTime = 0; whole.play(); }
+    };
+    clearInterval(monitor);
+    monitor = setInterval(() => {
+      const part = activeMark();
+      if (part && wantPlay && !whole.paused && !whole.seeking && whole.currentTime >= part.end - EARLY_MS / 1000) markDone();
+    }, 30);
     whole.onerror = () => { if (!wantPlay) return; wantPlay = false; updatePlayButton(); status('This Surah could not be loaded from this reciter. Check your connection or choose another.'); };
     wantPlay = true; runSleepTimer(); updatePlayButton(); status('Preparing recitation…');
     remember(time);
@@ -728,7 +739,55 @@
     status(ctx.currentTime > last.over ? 'Loading the next verses…' : '');
     fill();
   }
-  const canRepeatPage = () => !wholeReciter() && QuranData.textEditionForReciter(reciterId()) === 'hafs' && !!window.QuranMushaf?.pageParts;
+  // Each riwayah has its own page layout. Khalaf is numbered and paged like Hafs.
+  const pageEdition = () => {
+    const edition = QuranData.textEditionForReciter(reciterId());
+    if (edition) return window.QuranMushaf?.supports(edition) ? edition : null;
+    return QuranData.availableReciters.find(r => r.id === reciterId())?.riwayahCodes?.includes('khalaf_an_hamzah') ? 'hafs' : null;
+  };
+  // Whole-Surah recordings have no verse timing, so the reader marks the page by ear.
+  const canRepeatPage = () => !!wholeReciter() || !!(window.QuranMushaf?.pageParts && pageEdition());
+
+  const MARKS_KEY = 'quranStudioPageMarks';
+  let mark = null, markStart = null, markLeft = Infinity;
+  const markKey = () => reciterId() + '|' + surah;
+  const marksStore = () => { try { return JSON.parse(localStorage.getItem(MARKS_KEY)) || {}; } catch (e) { return {}; } };
+  function saveMarks(list) {
+    const all = marksStore(); all[markKey()] = list;
+    try { localStorage.setItem(MARKS_KEY, JSON.stringify(all)); } catch (e) {}
+  }
+  const clockOf = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const activeMark = () => repeatMode === 'page' && mark?.key === markKey() ? mark : null;
+  function renderPartBar() {
+    const bar = $('#part-bar');
+    if (!bar) return;
+    const shown = repeatMode === 'page' && !!wholeReciter();
+    bar.hidden = !shown;
+    if (!shown) return;
+    const list = marksStore()[markKey()] || [], active = activeMark();
+    const page = bar.querySelector('input')?.value;
+    bar.innerHTML = '<p>' + (active ? 'Repeating page ' + active.page + (pageTimes ? ' \u00b7 ' + (pageTimes - markLeft + 1) + ' of ' + pageTimes : ' until you stop')
+      : markStart === null || markStart.key !== markKey() ? 'Play, then tap Start where your page begins.' : 'Started at ' + clockOf(markStart.at) + '. Tap End where it finishes.') + '</p>' +
+      '<div class="part-mark"><label>Page<input type="number" min="1" max="604" value="' + (Number(page) || SURAH_PAGES[surah - 1] || 1) + '"></label>' +
+      '<button type="button" class="secondary" data-part="start">Start</button><button type="button" class="secondary" data-part="end">End</button></div>' +
+      list.map((m, i) => '<span class="part-saved"><button type="button" class="secondary" data-part-play="' + i + '" aria-pressed="' + (!!active && active.start === m.start) + '">Page ' + m.page + ' \u00b7 ' + clockOf(m.start) + '\u2013' + clockOf(m.end) + '</button><button type="button" class="secondary" data-part-delete="' + i + '" aria-label="Delete page ' + m.page + '">\u2715</button></span>').join('');
+  }
+  async function playMark(saved) {
+    mark = { ...saved, key: markKey() }; markLeft = pageTimes || Infinity; markStart = null;
+    if (!wantPlay) await play(0, saved.start);
+    if (whole) whole.currentTime = saved.start;
+    renderPartBar();
+  }
+  // Sends a marked page back to its start, or finishes after the chosen number of times.
+  function markDone() {
+    if (--markLeft <= 0) {
+      pause(); setRepeat('off'); status('Page repeat finished.');
+      return;
+    }
+    whole.currentTime = mark.start;
+    if (whole.paused) whole.play();
+    renderPartBar();
+  }
   const part = () => pageRun?.parts[pageRun.at];
   const indexOfAyah = ayah => verses.findIndex(v => Number(v.numberInSurah) === ayah);
   const pageEnd = () => { const i = part()?.surah === surah ? indexOfAyah(part().to) : -1; return i < 0 ? verses.length - 1 : i; };
@@ -741,7 +800,7 @@
     const ayah = Math.max(1, Number(verses[index]?.numberInSurah) || 1);
     let at = pageRun ? pageRun.parts.findIndex(x => x.surah === surah && ayah >= x.from && ayah <= x.to) : -1;
     if (at < 0) {
-      const found = await QuranMushaf.pageParts(surah, ayah).catch(() => null);
+      const found = await QuranMushaf.pageParts(surah, ayah, pageEdition()).catch(() => null);
       if (!found) { status('Page repeat is not ready. Check your connection and try again.'); return false; }
       pageRun = { ...found, left: pageTimes || Infinity };
       at = found.parts.findIndex(x => x.surah === surah);
@@ -1203,7 +1262,6 @@
     const menu = $('#repeat-menu');
     if (open && !menu.open) menu.showModal();
     if (!open && menu.open) menu.close();
-    // Page repeat needs verse timing and the Hafs page layout.
     $('[data-repeat="page"]').hidden = !canRepeatPage();
     $('#repeat-times').hidden = !open || repeatMode !== 'page';
     $('#player-repeat').setAttribute('aria-expanded', String(open));
@@ -1216,7 +1274,8 @@
     $('#repeat-state').textContent = note;
     document.querySelectorAll('[data-repeat]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.repeat === choice)));
     $('#repeat-times').hidden = true;
-    if (choice !== 'page') pageRun = null;
+    if (choice !== 'page') { pageRun = null; mark = null; markStart = null; }
+    renderPartBar();
     if (!changed) return;
     // Repeating a Surah starts again from its first ayah.
     if (choice === 'surah') { if (wantPlay) play(firstIndex()); else { silence(); pendingSeek = 0; select(firstIndex(), true); remember(0); } return; }
@@ -1228,10 +1287,29 @@
     const playing = wantPlay;
     setRepeat('page');
     showRepeatMenu(false);
+    if (wholeReciter()) { mark = null; markStart = null; renderPartBar(); return; }
     if (await findPage(current)) { pageRun.at = 0; pageNote(); await startPart(playing); }
     else setRepeat('off');
   }
   $('#player-repeat').onclick = () => showRepeatMenu(true);
+  $('#part-bar').addEventListener('click', event => {
+    const list = marksStore()[markKey()] || [];
+    const saved = event.target.closest('[data-part-play]'), removed = event.target.closest('[data-part-delete]');
+    if (saved) return playMark(list[Number(saved.dataset.partPlay)]);
+    if (removed) {
+      const [gone] = list.splice(Number(removed.dataset.partDelete), 1);
+      if (mark?.start === gone.start) mark = null;
+      saveMarks(list); return renderPartBar();
+    }
+    const which = event.target.closest('[data-part]')?.dataset.part;
+    if (!which) return;
+    if (!whole || !Number.isFinite(whole.currentTime) || !wantPlay) return status('Press play first.');
+    if (which === 'start') { mark = null; markStart = { key: markKey(), at: whole.currentTime }; return renderPartBar(); }
+    if (markStart?.key !== markKey() || whole.currentTime - markStart.at < 2) return status('Tap Start at the beginning of the page first.');
+    const made = { page: Math.min(604, Math.max(1, Number($('#part-bar input').value) || 1)), start: markStart.at, end: whole.currentTime };
+    list.push(made); saveMarks(list);
+    playMark(made);
+  });
   $('#repeat-menu').addEventListener('close', () => $('#player-repeat').setAttribute('aria-expanded', 'false'));
   $('#repeat-menu').addEventListener('click', event => {
     if (event.target === $('#repeat-menu')) return showRepeatMenu(false);
@@ -1248,6 +1326,7 @@
     const selected = e.target.value, playing = wantPlay;
     save({ reciter: selected });
     if (repeatMode === 'page' && !canRepeatPage()) setRepeat('off');
+    mark = null; markStart = null; renderPartBar();
     silence(); buffers.clear(); tracksKey = ''; pendingSeek = 0;
     try {
       const available = await QuranData.surahsForReciter(selected);

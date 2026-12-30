@@ -48,10 +48,10 @@ window.QuranMushaf = (() => {
     }
     return 0;
   }
-  // The Hafs page holding a verse, as the stretch of each Surah on it, for page repeat.
-  async function pageParts(surah, ayah) {
-    await load('hafs');
-    const pages = layouts.get('hafs');
+  // The page holding a verse, as the stretch of each Surah on it, for page repeat.
+  async function pageParts(surah, ayah, name = 'hafs') {
+    await load(name);
+    const pages = layouts.get(name);
     const verses = page => (pages[page] || []).map(line => line.g || (Array.isArray(line[0]) ? line : null)).filter(Boolean).flat();
     for (let p = 0; p < pages.length; p++) {
       const found = verses(p);

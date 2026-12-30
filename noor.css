@@ -488,3 +488,12 @@ body:not(.is-owner) .style-choice.owner-only{display:none}
 .rc-choose .sleep-timer-heading{margin-bottom:12px}
 .rc-recitation{margin:4px 0 0;font-weight:600;color:var(--muted)}
 #listen-reciter-grid .rc-card .rc-open{padding:6px 4px}
+/* Marking a page on a whole-Surah recording */
+.part-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;justify-content:center;margin:6px 0;max-height:30vh;overflow:auto;font-size:13px}
+.part-bar[hidden]{display:none}
+.part-bar p{width:100%;margin:0;text-align:center}
+.part-mark{display:flex;gap:6px;align-items:flex-end;justify-content:center;width:100%}
+.part-mark label{font-size:11px}.part-mark input{display:block;width:70px;padding:7px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--text);font:inherit}
+.part-bar button{padding:8px 12px;min-height:38px}
+.part-saved{display:inline-flex;gap:2px}
+.part-bar [aria-pressed=true]{background:var(--primary);color:var(--on-primary)}
