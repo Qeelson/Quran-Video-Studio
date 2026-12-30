@@ -27,14 +27,22 @@
     stop();const mine=ticket;sampling=id;marks();
     if($('#player-play')?.textContent==='❚❚')$('#player-play').click();
     try{
+      const item=byId(id);
       const numbers=(await QuranData.surahsForReciter(id)).map(s=>Number(s.number));
       const surah=numbers.includes(1)?1:numbers[0];
-      const pack=await QuranData.recitation(surah,id);
-      const track=pack.ayahs.find(t=>Number(t.numberInSurah)===2)||pack.ayahs[0];
+      if(item?.source==='mp3quran-surah'){
+        if(!surah)throw new Error('No Surahs are available for this reciter.');
+        audio.src=item.server+String(surah).padStart(3,'0')+'.mp3';
+        stopAt=20;
+      }else{
+        const pack=await QuranData.recitation(surah,id);
+        const track=pack.ayahs.find(t=>Number(t.numberInSurah)===2)||pack.ayahs[0];
+        if(mine!==ticket)return;
+        const from=(track.segmentStartMs||0)/1000;
+        stopAt=Number.isFinite(track.segmentEndMs)?track.segmentEndMs/1000:20;
+        audio.src=track.audioUrl+(from?'#t='+from:'');
+      }
       if(mine!==ticket)return;
-      const from=(track.segmentStartMs||0)/1000;
-      stopAt=Number.isFinite(track.segmentEndMs)?track.segmentEndMs/1000:0;
-      audio.src=track.audioUrl+(from?'#t='+from:'');
       await audio.play();
     }catch(error){if(mine===ticket){stop();say('Could not play a sample. Check your connection.')}}
   }
