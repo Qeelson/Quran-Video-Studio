@@ -452,7 +452,7 @@ body:not(.is-owner) .style-choice.owner-only{display:none}
 .time-columns button[aria-selected=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:700}
 .ui-sheet .time-set{width:100%;min-height:48px;margin:0;border-radius:999px;background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
 #s3-download-what{margin:10px 0;font-size:13px;line-height:1.5}#s3-download-what ul{margin:6px 0 0;padding-left:18px}
-#s3-download-mushaf.hidden,#s3-download-khalaf.hidden{display:none}
+#s3-download-mushaf.hidden{display:none}
 .download-bar p,#s3-download-progress{overflow-wrap:anywhere}
 /* Qibla compass */
 .qb-wrap{display:flex;flex-direction:column;align-items:center;margin:6px 0 12px}

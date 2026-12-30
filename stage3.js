@@ -216,7 +216,7 @@
     for (const request of await store.keys()) if (request.url.includes('/khalaf/')) await store.delete(request);
     await renderDownloads();
   }
-  const downloadButtons = () => ['#s3-download', '#s3-download-all', '#s3-download-mushaf', '#s3-download-khalaf'].map(id => $(id)).filter(Boolean);
+  const downloadButtons = () => ['#s3-download', '#s3-download-all', '#s3-download-mushaf'].map(id => $(id)).filter(Boolean);
 
   async function fetchAudio(track, part = () => {}) {
     let failure;
@@ -455,6 +455,15 @@
     if (isKhalaf(id)) return 'Khalaf';
     return { hafs: 'Hafs', warsh: 'Warsh', qalun: 'Qalun', shubah: 'Shu\u2019bah', duri: 'Al-Duri', susi: 'Al-Susi', bazzi: 'Al-Bazzi' }[edition] || item?.name?.match(/\[(.*?)\]/)?.[1] || 'this riwayah';
   };
+  // A Mushaf belongs to a riwayah, not to a reciter.
+  const MUSHAFS = [['hafs', 'Hafs'], ['warsh', 'Warsh'], ['qalun', 'Qalun'], ['shubah', 'Shu\u2019bah'], ['duri', 'Al-Duri'], ['susi', 'Al-Susi'], ['bazzi', 'Al-Bazzi'], ['khalaf', 'Khalaf']];
+  const reciterFor = riwayah => QuranData.availableReciters.find(r => riwayah === 'khalaf' ? isKhalaf(r.id) : QuranData.textEditionForReciter(r.id) === riwayah)?.id;
+  function downloadChosenMushaf() {
+    const riwayah = $('#s3-riwayah').value;
+    if (riwayah === 'khalaf') return downloadKhalaf();
+    const reciter = reciterFor(riwayah);
+    return reciter ? downloadMushaf(reciter) : say('#s3-download-progress', 'This Mushaf is not available right now. Connect to the internet and try again.');
+  }
   // What each button will save for the reciter and Surah chosen.
   function describeDownloads() {
     const reciter = $('#s3-reciter')?.value, host = $('#s3-download-what');
@@ -463,11 +472,7 @@
     const surah = $('#s3-surah').selectedOptions[0]?.textContent || 'the chosen Surah';
     const lines = [['Download Surah', 'Audio' + (edition ? ' and text' : ' only') + ' of ' + surah + '.'],
       ['Download all Surahs', 'Audio' + (edition ? ', text and ' + name + ' Mushaf pages' : ' only') + ' for every Surah this reciter has.']];
-    if (edition) lines.push(['Mushaf pages only', name + ' pages for reading. No audio.']);
-    if (khalaf) lines.push(['Khalaf Mushaf pages', '604 page pictures for reading. No audio.']);
     host.innerHTML = '<p><b>' + esc(reciterTitle(reciter)) + '</b> \u00b7 ' + esc(name) + '</p><ul>' + lines.map(([a, b]) => '<li><b>' + a + ':</b> ' + esc(b) + '</li>').join('') + '</ul>';
-    $('#s3-download-mushaf').classList.toggle('hidden', !edition);
-    $('#s3-download-khalaf').classList.toggle('hidden', !khalaf);
   }
   async function renderDownloads() {
     const host = $('#s3-download-list');
@@ -535,7 +540,7 @@
       '<div class="s3-tabs" role="tablist">' + tabs.map(([id, name], i) => '<button type="button" data-s3-tab="' + id + '" aria-pressed="' + (i === 0) + '">' + name + '</button>').join('') + '</div>' +
       '<section class="s3-panel" id="s3-prayer-panel"><div class="s3-section-head"><div><span class="eyebrow">NEXT PRAYER</span><h3 id="s3-next-prayer">Set your location</h3><p id="s3-prayer-place">Times are worked out on your phone.</p></div></div><div id="s3-prayer-list"></div><button type="button" class="primary" id="s3-locate">Use my location</button><button type="button" class="secondary" data-open-notifications>Prayer reminders</button><div class="s3-download-controls"><label>Calculation method<select id="s3-method">' + Object.entries(METHODS).map(([id, m]) => '<option value="' + id + '">' + esc(m.name) + '</option>').join('') + '</select></label><label>Asr time<select id="s3-asr"><option value="1">Shafiʿi, Maliki, Hanbali</option><option value="2">Hanafi</option></select></label></div><p class="s3-status" id="s3-prayer-status" aria-live="polite">Please compare with your local mosque’s timetable.</p></section>' +
       '<section class="s3-panel hidden" id="s3-qibla-panel"><div class="s3-section-head"><div><span class="eyebrow">DIRECTION OF THE KAABA</span><h3>Qibla compass</h3><p>Allow location, then hold your phone flat.</p></div></div>' + window.QuranQibla.markup() + '</section>';
-    $('#downloads-view').innerHTML = '<section class="s3-panel" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div id="s3-download-what"></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download all Surahs</button><button type="button" class="secondary" id="s3-download-mushaf">Mushaf pages only</button><button type="button" class="secondary hidden" id="s3-download-khalaf">Khalaf Mushaf pages</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
+    $('#downloads-view').innerHTML = '<section class="s3-panel" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div id="s3-download-what"></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download all Surahs</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><div class="s3-download-controls"><label>Mushaf to read (no reciter needed)<select id="s3-riwayah">' + MUSHAFS.map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join('') + '</select></label></div><div class="s3-actions"><button type="button" class="secondary" id="s3-download-mushaf">Download this Mushaf</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
     $('#s3-method').value = prayer.method;
     $('#s3-asr').value = String(prayer.asr);
     ['#s3-method', '#s3-asr'].forEach(id => $(id).addEventListener('change', changePrayerSettings));
@@ -562,8 +567,7 @@
     if (event.target.closest('#s3-locate')) return locatePrayers();
     if (event.target.closest('#s3-download')) return download(false);
     if (event.target.closest('#s3-download-all')) return download(true);
-    if (event.target.closest('#s3-download-mushaf')) return downloadMushaf();
-    if (event.target.closest('#s3-download-khalaf')) return downloadKhalaf();
+    if (event.target.closest('#s3-download-mushaf')) return downloadChosenMushaf();
     if (event.target.closest('[data-s3-khalaf-delete]')) return deleteKhalaf();
     if (event.target.closest('#s3-cancel-download')) { downloadCancelled = true; return; }
     const play = event.target.closest('[data-s3-play]');
