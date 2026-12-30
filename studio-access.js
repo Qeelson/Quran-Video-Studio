@@ -239,9 +239,9 @@
       toggle.setAttribute('aria-expanded', 'false');
       toggle.onclick = () => openMaker(true);
       box.addEventListener('close', () => toggle.setAttribute('aria-expanded', 'false'));
-      const reciters = $('#profile-view .quick-grid [data-go="listen"]');
-      reciters.after(toggle);
-      reciters.parentElement.after(box);
+      const projects = $('#profile-view .quick-grid [data-go="projects"]');
+      projects.after(toggle);
+      projects.parentElement.after(box);
     }
     const file = ownerKeyFile();
     card.innerHTML = '<h3>Code maker</h3>' + (file

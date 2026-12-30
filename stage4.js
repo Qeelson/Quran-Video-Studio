@@ -8,7 +8,7 @@
   const defaults = () => ({ ramadan: { startDate:'', suhoor:'04:30', iftar:'18:30', logs:{}, auto:true, khatmah:1, madeUp:0, remind:false }, circles:[], selectedCircle:null });
   const read = () => { try { const raw=JSON.parse(localStorage.getItem(KEY)||'{}'), base=defaults(); return { ...base, ...raw, ramadan:{...base.ramadan,...(raw.ramadan||{}),logs:{...(raw.ramadan?.logs||{})}}, circles:Array.isArray(raw.circles)?raw.circles:[] }; } catch (_) { return defaults(); } };
   const save = data => { try { localStorage.setItem(KEY, JSON.stringify(data)); document.dispatchEvent(new CustomEvent('quran:stage4-updated')); } catch (_) { status('Could not save Stage 4 data on this device.', true); } };
-  const status = (message, error=false) => { const node=$('#s4-status'); if(node){node.textContent=message;node.dataset.error=String(error);} };
+  const status = (message, error=false) => { const node=$(document.body.dataset.view==='circles'?'#s4-circles-status':'#s4-status'); if(node){node.textContent=message;node.dataset.error=String(error);} };
   const logFor = (data, day=today()) => data.ramadan.logs[day] || {};
   const currentCircle = data => data.circles.find(c=>c.id===data.selectedCircle) || data.circles[0] || null;
   const weekStart = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'); };
@@ -209,29 +209,24 @@
     const k=cleanKhatmah(circle.khatmah), done=Object.values(k.juz).filter(x=>x.done).length, goal=Number(circle.goal||20);
     return circle.name+' · this week\n'+circle.members.map(m=>(weekPages(m)>=goal?'✅ ':'▫️ ')+m.name+': '+weekPages(m)+'/'+goal+' pages').join('\n')+'\nKhatmah '+k.round+': '+done+'/30 Juz done';
   }
+  function openCircles() {
+    const b=document.createElement('button'); b.type='button'; b.hidden=true; b.dataset.go='circles';
+    document.body.append(b); b.click(); b.remove();
+  }
   // A link sent by the group opens the app with the circle in the address.
   async function openLink() {
     if (!location.hash.startsWith('#circle=')) return;
     const link=location.href;
     history.replaceState(null,'',location.pathname+location.search);
-    document.querySelector('[data-go="stage4"]')?.click();
-    setTab('circles');
-    try { const circle=decode(link); if (await QuranAsk('Add or update the study circle “'+circle.name+'” on this device?','','Add')) { importCircle(link); setTab('circles'); } }
+    openCircles();
+    try { const circle=decode(link); if (await QuranAsk('Add or update the study circle “'+circle.name+'” on this device?','','Add')) { importCircle(link); renderCircles(); } }
     catch (error) { status(error.message||'That circle link could not be read.', true); }
   }
   function render() {
     const data=read();
-    const tab=document.querySelector('[data-s4-tab][aria-pressed="true"]')?.dataset.s4Tab||'ramadan';
-    $('#stage4-view').innerHTML='<div class="s4-hero"><span class="eyebrow">RAMADAN & COMMUNITY</span><h2>Build a steady routine, together</h2><p>Keep track of Ramadan worship and organise Quran study with a small circle.</p></div>'+
-      '<div class="s4-tabs" role="tablist"><button type="button" data-s4-tab="ramadan" aria-pressed="'+(tab==='ramadan')+'">Ramadan Companion</button><button type="button" data-s4-tab="circles" aria-pressed="'+(tab==='circles')+'">Study Circles</button></div>'+
-      '<section id="s4-ramadan-panel" class="s4-panel '+(tab==='ramadan'?'':'hidden')+'"></section><section id="s4-circles-panel" class="s4-panel '+(tab==='circles'?'':'hidden')+'"></section><p id="s4-status" class="s4-status" role="status" aria-live="polite"></p>';
+    $('#stage4-view').innerHTML='<div class="s4-hero"><span class="eyebrow">RAMADAN</span><h2>Build a steady routine</h2><p>Keep track of your Ramadan worship with a small circle.</p></div>'+
+      '<section id="s4-ramadan-panel" class="s4-panel"></section><p id="s4-status" class="s4-status" role="status" aria-live="polite"></p>';
     renderRamadan(); renderCircles();
-    document.querySelectorAll('[data-s4-tab]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.s4Tab===tab)));
-  }
-  function setTab(tab) {
-    document.querySelectorAll('[data-s4-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s4Tab===tab)));
-    $('#s4-ramadan-panel')?.classList.toggle('hidden',tab!=='ramadan');
-    $('#s4-circles-panel')?.classList.toggle('hidden',tab!=='circles');
   }
   function exportCircle(circle) {
     const payload={type:'quran-studio-study-circle',version:1,circle:{...circle,updatedAt:Date.now()}};
@@ -255,23 +250,23 @@
       event.preventDefault();const form=new FormData(event.target),name=String(form.get('name')||'').trim(),member=String(form.get('member')||'').trim(),goal=Number(form.get('goal')||20);
       if(!name||!member||!Number.isInteger(goal)||goal<1||goal>604)return status('Enter a circle name, member name and valid weekly page goal.',true);
       const data=read(),circle={id:'circle-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name,goal,members:[{name:member,pages:0,ayahs:0}],createdAt:Date.now()};
-      data.circles.push(circle);data.selectedCircle=circle.id;save(data);render();setTab('circles');status('Study circle created.');
+      data.circles.push(circle);data.selectedCircle=circle.id;save(data);renderCircles();status('Study circle created.');
     }
     if(event.target.id==='s4-edit-circle') {
       event.preventDefault();const form=new FormData(event.target),name=String(form.get('name')||'').trim(),goal=Number(form.get('goal'));
       if(!name||!Number.isInteger(goal)||goal<1||goal>604)return status('Enter a circle name and a target from 1 to 604.',true);
-      const data=read(),circle=currentCircle(data);if(!circle)return;Object.assign(circle,{name,goal,settingsAt:Date.now()});save(data);render();setTab('circles');status('Circle updated.');return;
+      const data=read(),circle=currentCircle(data);if(!circle)return;Object.assign(circle,{name,goal,settingsAt:Date.now()});save(data);renderCircles();status('Circle updated.');return;
     }
     if(event.target.id==='s4-add-member') {
       event.preventDefault();const name=String(new FormData(event.target).get('member')||'').trim();if(!name)return;
       const data=read(),circle=currentCircle(data);if(!circle)return;
       if(circle.members.some(m=>lower(m.name)===lower(name)))return status('That name is already in the circle.',true);
-      circle.members.push({name,pages:0,ayahs:0,added:Date.now()});save(data);render();setTab('circles');status('Member added.');
+      circle.members.push({name,pages:0,ayahs:0,added:Date.now()});save(data);renderCircles();status('Member added.');
     }
   }
   function onChange(event) {
     const el=event.target;
-    if(el.id==='s4-circle-select'){const data=read();data.selectedCircle=el.value;save(data);render();setTab('circles');return;}
+    if(el.id==='s4-circle-select'){const data=read();data.selectedCircle=el.value;save(data);renderCircles();return;}
     if(el.matches('[data-s4-juz],[data-s4-juz-done]')){
       const data=read(),circle=currentCircle(data);if(!circle)return;
       if(el.dataset.s4Juz)setJuz(circle,el.dataset.s4Juz,{by:el.value,done:false});else setJuz(circle,el.dataset.s4JuzDone,{done:el.checked});
@@ -293,7 +288,6 @@
     data.ramadan.logs[day]=log;save(data);return true;
   }
   async function onClick(event) {
-    const tab=event.target.closest('[data-s4-tab]');if(tab){setTab(tab.dataset.s4Tab);return;}
     const dayButton=event.target.closest('[data-s4-day]');if(dayButton){chosenDay=dayButton.dataset.s4Day;renderRamadan();return;}
     const button=event.target.closest('[data-s4-action]');if(!button)return;
     const action=button.dataset.s4Action,data=read(),circle=currentCircle(data);
@@ -312,7 +306,7 @@
     } else if(action==='export-circle'){
       const code=exportCircle(circle),field=$('#s4-import-data');field.value=code;field.focus();field.select();if(navigator.clipboard?.writeText)navigator.clipboard.writeText(code).then(()=>status('Circle share code copied.')).catch(()=>status('Share code is ready in the text box; copy it manually.'));else status('Share code is ready in the text box; copy it manually.');
     } else if(action==='import-circle'){
-      try{importCircle($('#s4-import-data').value);setTab('circles');}catch(error){status(error.message||'Could not import that circle.',true);}
+      try{importCircle($('#s4-import-data').value);renderCircles();}catch(error){status(error.message||'Could not import that circle.',true);}
     } else if(action==='share-juz'){
       const k=cleanKhatmah(circle.khatmah);if(!circle.members.length)return status('Add members first.',true);
       let turn=0;for(let n=1;n<=30;n++)if(!k.juz[n]?.by){setJuz(circle,n,{by:circle.members[turn++%circle.members.length].name,done:false});}
@@ -339,9 +333,12 @@
     const section=document.createElement('section');section.id='stage4-view';section.className='hidden s4-view';
     const main = document.querySelector('.main'), footer = main.querySelector(':scope > footer');
     if (footer) footer.before(section); else main.append(section);
-    section.addEventListener('click',onClick);section.addEventListener('change',onChange);section.addEventListener('submit',onSubmit);
+    const circles=document.createElement('section');circles.id='circles-view';circles.className='hidden s4-view';
+    circles.innerHTML='<section id="s4-circles-panel" class="s4-panel"></section><p id="s4-circles-status" class="s4-status" role="status" aria-live="polite"></p>';
+    section.after(circles);
+    [section,circles].forEach(node=>{node.addEventListener('click',onClick);node.addEventListener('change',onChange);node.addEventListener('submit',onSubmit);});
     render();
-    document.addEventListener('viewchange',event=>{if(event.detail==='stage4')render();});
+    document.addEventListener('viewchange',event=>{if(event.detail==='stage4')render();if(event.detail==='circles')renderCircles();});
     setInterval(()=>{if(document.body.dataset.view==='stage4')countdown();},30000);
     window.addEventListener('hashchange',openLink);
     // Wait until the rest of the app is ready before following a shared link.

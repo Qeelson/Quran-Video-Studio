@@ -16,7 +16,7 @@
   function addHome(){
     const home=$('#home-view'); if(!home||$('#stage1-home'))return;
     const node=document.createElement('section');node.id='stage1-home';
-    node.innerHTML='<article class="s1-daily panel" id="s1-daily"><div class="s1-card-head"><span class="eyebrow">DAILY AYAH</span><span id="s1-daily-reference">Preparing…</span></div><p class="s1-daily-ar" id="s1-daily-ar" dir="rtl" lang="ar"></p><p class="s1-daily-en" id="s1-daily-en"></p><div class="s1-actions"><button class="primary" id="s1-daily-read">Read this ayah</button><button class="secondary" id="s1-daily-listen">▶ Listen</button><button class="secondary" id="s1-daily-bookmark">☆ Save ayah</button></div></article><div class="s1-tools"><button type="button" data-s1-open="explore"><svg aria-hidden="true"><use href="#i-explore"/></svg><b>Explore</b><small>Discover Quran tools</small></button></div>';
+    node.innerHTML='<article class="s1-daily panel" id="s1-daily"><div class="s1-card-head"><span class="eyebrow">DAILY AYAH</span><span id="s1-daily-reference">Preparing…</span></div><p class="s1-daily-ar" id="s1-daily-ar" dir="rtl" lang="ar"></p><p class="s1-daily-en" id="s1-daily-en"></p><div class="s1-actions"><button class="primary" id="s1-daily-read">Read this ayah</button><button class="secondary" id="s1-daily-listen">▶ Listen</button><button class="secondary" id="s1-daily-bookmark">☆ Save ayah</button></div></article>';
     const quick=home.querySelector('.quick-grid');quick?.insertAdjacentElement('beforebegin',node);
     // The streak sits on the top card instead of taking a card of its own.
     const resume=$('#home-continue');
@@ -140,22 +140,6 @@
     $('#s1-daily-listen')?.addEventListener('click',event=>{if(!dailyVerse)return;const button=event.currentTarget;if(AyahPlayer.playing){AyahPlayer.stop();return}button.textContent='■ Stop';AyahPlayer.play([{surah:dailyVerse.surah,ayah:dailyVerse.ayah}],{textEdition:dailyVerse.textEdition,onStatus:message=>{button.title=message;if(/^(Could not|This|Choose|Unknown)/.test(message))$('#s1-daily-reference').textContent=message},onStop:()=>{button.textContent='▶ Listen'}})});
     $('#s1-daily-bookmark')?.addEventListener('click',()=>{if(!dailyVerse)return;const p=profile(),marks=p.bookmarks||[],exists=marks.some(m=>m.surah===dailyVerse.surah&&m.ayah===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition);const next=exists?marks.filter(m=>!(m.surah===dailyVerse.surah&&m.ayah===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition)):[{surah:dailyVerse.surah,ayah:dailyVerse.ayah,textEdition:dailyVerse.textEdition,reciterId:dailyVerse.reciterId},...marks];saveProfile({bookmarks:next});$('#s1-daily-bookmark').textContent=exists?'☆ Save ayah':'★ Saved';});
   }
-  function addExplore(){
-    if($('#explore-view'))return;
-    const section=document.createElement('section');section.id='explore-view';section.className='hidden';section.innerHTML='<div class="intro"><div><span class="eyebrow">NOOR QURAN</span><p>Your Quran tools, listening and creative space.</p></div></div><div class="s1-explore-grid"><button data-go="quran"><svg aria-hidden="true"><use href="#i-quran"/></svg><b>Read Quran</b><small>Surahs, Juz and saved ayahs</small></button><button data-go="listen"><svg aria-hidden="true"><use href="#i-listen"/></svg><b>Listen</b><small>Choose a reciter and Surah</small></button><button data-go="reciters"><svg aria-hidden="true"><use href="#i-reciters"/></svg><b>Reciter library</b><small>Explore available recitations</small></button><button data-go="azkar"><svg aria-hidden="true"><use href="#i-azkar"/></svg><b>Azkar</b><small>Daily remembrance</small></button><button data-go="dua"><svg aria-hidden="true"><use href="#i-dua"/></svg><b>Dua</b><small>Browse supplications</small></button><button data-go="studio"><svg aria-hidden="true"><use href="#i-studio"/></svg><b>Video Studio</b><small>Create Quran, Dua and Azkar videos</small></button><button data-go="projects"><svg aria-hidden="true"><use href="#i-projects"/></svg><b>My Projects</b><small>Open your saved videos</small></button><button data-go="stage2"><svg aria-hidden="true"><use href="#i-hifz"/></svg><b>Hifz & Reading Plans</b><small>Memorise, revise and follow a Khatmah</small></button></div>';
-    const footer=$('.main footer');if(footer)footer.before(section);else $('.main').append(section);
-  }
-  function openCustom(view){
-    document.querySelectorAll('.main > section[id$="-view"]').forEach(s=>s.classList.add('hidden'));
-    $('#editor-view')?.classList.add('hidden');$('#settings-view')?.classList.add('hidden');
-    const target=view==='home'?$('#home-view'):$('#explore-view');if(target)target.classList.remove('hidden');
-    document.body.dataset.view=view;$('#page-title').textContent='Explore';
-    document.dispatchEvent(new CustomEvent('viewchange',{detail:view}));
-  }
-  document.addEventListener('click',e=>{
-    const open=e.target.closest('[data-s1-open]');if(open){openCustom(open.dataset.s1Open);return}
-    if(e.target.closest('[data-s1-back]')){openCustom('home');return}
-  });
   document.addEventListener('quran:opened',e=>{
     if(e.detail?.mode==='read')startReadingClock();
     if(!playDailyAfterOpen)return;
@@ -179,7 +163,7 @@
     if(document.body.dataset.view==='quran'&&$('#saved-top[aria-pressed="true"]'))setQuranTab('saved');
     if(dailyVerse){const p=profile(),saved=(p.bookmarks||[]).some(m=>Number(m.surah)===dailyVerse.surah&&Number(m.ayah)===dailyVerse.ayah&&(m.textEdition||'hafs')===dailyVerse.textEdition);$('#s1-daily-bookmark').textContent=saved?'★ Saved':'☆ Save ayah'}
   });
-  function init(){addHome();addQuranTabs();addExplore();setupDailyActions();renderStreak();loadDailyAyah();}
+  function init(){addHome();addQuranTabs();setupDailyActions();renderStreak();loadDailyAyah();}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
   window.addEventListener('storage',e=>{if(e.key===PROFILE_KEY&&$('#s1-quran-tabs')&&document.body.dataset.view==='quran'&&$('#saved-top[aria-pressed="true"]'))setQuranTab('saved')});
 })();

@@ -8,7 +8,8 @@
   const KEY = 'qsHijriAdjust', ONLINE = 'https://qeelson.github.io/Quran-Video-Studio/hijri.json';
   const format = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' });
   // A phone without this calendar would show an ordinary date, so show nothing instead.
-  if (format.resolvedOptions().calendar !== 'islamic-umalqura') return;
+  // Without the calendar we cannot tell the month, so the Ramadan tile stays available.
+  if (format.resolvedOptions().calendar !== 'islamic-umalqura') { document.body.classList.add('is-ramadan'); return; }
 
   const card = document.createElement('div');
   card.id = 'hijri-date';
@@ -23,6 +24,7 @@
     date.setHours(12, 0, 0, 0);
     date.setDate(date.getDate() + adjust);
     const part = type => format.formatToParts(date).find(p => p.type === type)?.value || '';
+    document.body.classList.toggle('is-ramadan', part('month') === '9');
     card.querySelector('b').textContent = part('day') + ' ' + MONTHS[Number(part('month')) - 1];
     card.querySelector('span').textContent = part('year').replace(/\D/g, '') + ' AH';
   }

@@ -424,3 +424,9 @@ body.azkar-counting .main>footer{display:none}
 .zakat-actions button{flex:1;margin:0}
 .zakat-record{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
 .zakat-record p{margin:0}
+body:not(.is-ramadan) #home-view [data-go="stage4"]{display:none}
+.s2-circles{display:block;width:100%;margin:14px 0}
+.s1-tabs button{flex:1;min-height:44px;padding:10px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font:inherit;font-weight:600;cursor:pointer}
+.s1-tabs button[aria-pressed=true]{color:var(--primary);border-bottom-color:var(--primary)}
+a#render-download.render-download{display:flex;width:100%;box-sizing:border-box;background:var(--primary);color:var(--on-primary)}
+.settings-panel .field-group[hidden]{display:none}
