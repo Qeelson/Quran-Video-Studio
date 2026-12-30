@@ -772,8 +772,10 @@
       '<button type="button" class="secondary" data-part="start">Start</button><button type="button" class="secondary" data-part="end">End</button></div>' +
       list.map((m, i) => '<span class="part-saved"><button type="button" class="secondary" data-part-play="' + i + '" aria-pressed="' + (!!active && active.start === m.start) + '">Page ' + m.page + ' \u00b7 ' + clockOf(m.start) + '\u2013' + clockOf(m.end) + '</button><button type="button" class="secondary" data-part-delete="' + i + '" aria-label="Delete page ' + m.page + '">\u2715</button></span>').join('');
   }
+  const partNote = text => { $('#part-bar p').textContent = text; };
   async function playMark(saved) {
     mark = { ...saved, key: markKey() }; markLeft = pageTimes || Infinity; markStart = null;
+    showRepeatMenu(false);
     if (!wantPlay) await play(0, saved.start);
     if (whole) whole.currentTime = saved.start;
     renderPartBar();
@@ -1264,6 +1266,7 @@
     if (!open && menu.open) menu.close();
     $('[data-repeat="page"]').hidden = !canRepeatPage();
     $('#repeat-times').hidden = !open || repeatMode !== 'page';
+    renderPartBar();
     $('#player-repeat').setAttribute('aria-expanded', String(open));
   }
   function setRepeat(choice) {
@@ -1287,7 +1290,7 @@
     const playing = wantPlay;
     setRepeat('page');
     showRepeatMenu(false);
-    if (wholeReciter()) { mark = null; markStart = null; renderPartBar(); return; }
+    if (wholeReciter()) { mark = null; markStart = null; renderPartBar(); showRepeatMenu(true); return; }
     if (await findPage(current)) { pageRun.at = 0; pageNote(); await startPart(playing); }
     else setRepeat('off');
   }
@@ -1303,9 +1306,9 @@
     }
     const which = event.target.closest('[data-part]')?.dataset.part;
     if (!which) return;
-    if (!whole || !Number.isFinite(whole.currentTime) || !wantPlay) return status('Press play first.');
+    if (!whole || !Number.isFinite(whole.currentTime) || !wantPlay) return partNote('Press play first, then tap Start.');
     if (which === 'start') { mark = null; markStart = { key: markKey(), at: whole.currentTime }; return renderPartBar(); }
-    if (markStart?.key !== markKey() || whole.currentTime - markStart.at < 2) return status('Tap Start at the beginning of the page first.');
+    if (markStart?.key !== markKey() || whole.currentTime - markStart.at < 2) return partNote('Tap Start at the beginning of the page first.');
     const made = { page: Math.min(604, Math.max(1, Number($('#part-bar input').value) || 1)), start: markStart.at, end: whole.currentTime };
     list.push(made); saveMarks(list);
     playMark(made);
