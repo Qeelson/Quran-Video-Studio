@@ -42,7 +42,12 @@
     server:'https://media.way2quran.com/abdul-hadi-al-kurdi/hafs-an-asim/',
     total:114,riwayahCodes:['hafs_an_asim'],textEdition:'hafs',coverageSurahs:null
   });
-  // Mishary Alafasy's Khalaf recordings (18 Surahs), from archive.org.
+  // Yusuf Othman Al-Kurdi: only full-Surah files confirmed on the first Way2Quran catalogue page.
+  // The other catalogue entries include selected passages, so they are deliberately excluded.
+  bundledReciters.push({id:'surah:yusuf-othman-al-kurdi-hafs',baseName:'Yusuf Othman Al-Kurdi',name:'Yusuf Othman Al-Kurdi [Hafs an Asim] · 9 Surahs',
+    arabicName:'يوسف عثمان الكردي',source:'mp3quran-surah',server:'https://media.way2quran.com/yusuf-othman-al-kurdi/hafs-an-asim/',
+    total:9,surahList:[1,2,8,12,13,14,18,19,20],riwayahCodes:['hafs_an_asim'],textEdition:'hafs',coverageSurahs:null});
+    // Mishary Alafasy's Khalaf recordings (18 Surahs), from archive.org.
   bundledReciters.push({id:'surah:alafasy-khalaf',baseName:'Mishary Alafasy',name:'Mishary Alafasy [Khalaf an Hamzah] · 18 Surahs',arabicName:'مشاري العفاسي',
     source:'mp3quran-surah',server:'https://archive.org/download/rabieaa32475347347347347/',total:18,surahList:[19,20,36,37,51,52,53,77,79,85,86,89,91,92,93,95,100,103],
     riwayahCodes:['khalaf_an_hamzah'],textEdition:null,mushafUrl:KHALAF_MUSHAF_URL,coverageSurahs:null});
