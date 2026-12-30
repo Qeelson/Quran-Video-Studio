@@ -40,14 +40,6 @@
   }
 
   /* ---------- the list ---------- */
-  // The list shows names only. Samples, favourites and the recitation are on the reciter's own screen.
-  function card(who){
-    const only=who.items.length===1?who.items[0]:null;
-    const arabic=who.items.find(item=>item.arabicName)?.arabicName.replace(/\s*\(.*?\)/g,'');
-    return '<div class="rc-card"><button type="button" class="rc-open" '+(only?'data-listen-reciter="'+esc(only.id)+'"':'data-rc-person="'+esc(who.key)+'" aria-haspopup="dialog"')+'><b>'+esc(who.name)+'</b>'+
-      (arabic?'<small dir="rtl">'+esc(arabic)+'</small>':'')+'</button></div>';
-  }
-
   /* ---------- one card for each reciter ---------- */
   // Different spellings and styles of the same reciter are brought together. Names that may be two people stay apart.
   const SAME=[[/abdulbasit/,'Abdul Basit Abdul Samad'],[/hussary/,'Mahmoud Khalil Al-Hussary'],[/minshaw/,'Mohamed Siddiq Al-Minshawi'],
@@ -63,6 +55,19 @@
     for(const item of items){const who=person(item);if(!people.has(who.key))people.set(who.key,{...who,items:[]});people.get(who.key).items.push(item)}
     return [...people.values()];
   }
+  // The list shows names only, without recitation labels. A reciter with one recitation keeps the sample and star;
+  // one with several opens the choice, where each has its own.
+  function card(who){
+    const only=who.items.length===1?who.items[0]:null;
+    const arabic=who.items.find(item=>item.arabicName)?.arabicName.replace(/\s*\(.*?\)/g,'');
+    const name='<b>'+esc(who.name)+'</b>'+(arabic?'<small dir="rtl">'+esc(arabic)+'</small>':'');
+    if(!only)return '<div class="rc-card"><button type="button" class="rc-open" data-rc-person="'+esc(who.key)+'" aria-haspopup="dialog">'+name+'</button><span aria-hidden="true">›</span></div>';
+    const star=favourites().includes(only.id);
+    return '<div class="rc-card"><button type="button" class="rc-sample" data-rc-sample="'+esc(only.id)+'" aria-label="Play sample">▶</button>'+
+      '<button type="button" class="rc-open" data-listen-reciter="'+esc(only.id)+'">'+name+'</button>'+
+      '<button type="button" class="rc-star" data-rc-star="'+esc(only.id)+'" aria-pressed="'+star+'" aria-label="Favourite">'+(star?'★':'☆')+'</button></div>';
+  }
+
   /* ---------- choosing a recitation ---------- */
   let choosing=null; // {key, ids}
   const recitation=item=>[/\[([^\]]+)\]/.exec(item.name)?.[1]||riwayah(item),style(item)].filter(Boolean).join(', ');
