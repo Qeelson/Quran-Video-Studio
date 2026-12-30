@@ -1007,7 +1007,11 @@
     if ($('#rc-tools')) $('#rc-tools').hidden = true;
     window.QuranReciters.page(item.id);
     $('#listen-surah-panel').classList.remove('hidden');
-    $('#listen-selected-name').textContent = item.name;
+    const about = window.QuranReciters.describe(item);
+    $('#listen-selected-name').textContent = about.name;
+    let kind = $('#listen-selected-recitation');
+    if (!kind) { kind = Object.assign(document.createElement('p'), { id: 'listen-selected-recitation', className: 'rc-recitation' }); $('#listen-selected-name').after(kind); }
+    kind.textContent = about.recitation;
     const host = $('#listen-surah-list');
     host.innerHTML = '<p class="reader-note">Checking available Surahs…</p>';
     try {

@@ -474,3 +474,17 @@ body:not(.is-owner) .style-choice.owner-only{display:none}
 .qb-facts p{margin:0;display:flex;flex-direction:column;gap:2px}.qb-facts small{font-size:11px;opacity:.7}.qb-facts b{font-size:15px}
 .qb-sun{margin-top:12px;padding:12px;border:1px solid #c9a24b;border-radius:14px;font-size:14px;line-height:1.5}
 .qb-sun h4{margin:0 0 6px}.qb-sun p{margin:6px 0}.qb-sun.hidden{display:none}
+
+/* Choosing one of a reciter's recitations */
+.rc-choose .sleep-timer-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.rc-choose .sleep-timer-panel{max-height:80vh;overflow-y:auto}
+#rc-choose-list{display:grid;gap:8px}
+.rc-choice{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.rc-choose .sleep-timer-panel .rc-choice button{min-height:42px;margin:0}
+.rc-choose .sleep-timer-panel .rc-choice .rc-open{display:grid;justify-items:start;text-align:left;border:0;background:none;color:var(--text);padding:0;border-radius:0}
+.rc-choose .sleep-timer-panel .rc-choice :is(.rc-sample,.rc-star){flex:none;width:42px;padding:0;border-radius:50%}
+.rc-choose .sleep-timer-panel .rc-choice .rc-sample{background:var(--primary);color:var(--on-primary);border:0}
+.rc-choose .sleep-timer-panel .rc-close{width:42px;min-width:42px;height:42px;min-height:42px;padding:0;border-radius:50%}
+.rc-choose .sleep-timer-heading{margin-bottom:12px}
+.rc-recitation{margin:4px 0 0;font-weight:600;color:var(--muted)}
+#listen-reciter-grid .rc-card .rc-open{padding:6px 4px}
