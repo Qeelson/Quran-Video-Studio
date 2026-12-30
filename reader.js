@@ -579,6 +579,7 @@
   // Plain streaming, for audio the gapless player cannot use: whole-Surah files with verse
   // timing (too long to decode on a phone) and servers that only allow direct playback.
   let plainKey = '';
+  const EARLY_MS = 120;
   async function playPlain(index, time = 0) {
     silence();
     const mine = run, track = tracks.find(t => t.numberInSurah === verses[index]?.numberInSurah);
@@ -612,6 +613,20 @@
       if (repeatMode === 'surah') return playPlain(0);
       finishSurah();
     };
+    // Repeating turns back just before the mark, so the next verse is never heard.
+    const turnBack = (playing, now) => {
+      if (!playing || whole.seeking) return false;
+      const due = now >= playing.segmentEndMs - Math.min(EARLY_MS, (playing.segmentEndMs - playing.segmentStartMs) / 4);
+      if (!due) return false;
+      if (repeatMode === 'ayah') { whole.currentTime = playing.segmentStartMs / 1000; return true; }
+      if (repeatMode === 'page' && current >= pageEnd()) { pagePartDone(); return true; }
+      return false;
+    };
+    // The audio element reports its position only a few times a second, which is too late here.
+    if (timed) monitor = setInterval(() => {
+      if (mine === run && wantPlay && !whole.paused && (repeatMode === 'ayah' || repeatMode === 'page'))
+        turnBack(tracks.find(t => t.numberInSurah === verses[current]?.numberInSurah), whole.currentTime * 1000);
+    }, 30);
     whole.onplaying = () => status('');
     whole.onerror = failed;
     whole.onended = ended;
@@ -620,8 +635,7 @@
       if (timed) {
         const now = whole.currentTime * 1000;
         const playing = tracks.find(t => t.numberInSurah === verses[current]?.numberInSurah);
-        if (repeatMode === 'ayah' && playing && now >= playing.segmentEndMs) { whole.currentTime = playing.segmentStartMs / 1000; return; }
-        if (repeatMode === 'page' && current >= pageEnd() && playing && now >= playing.segmentEndMs) return pagePartDone();
+        if (turnBack(playing, now)) return;
         const found = tracks.find(t => now >= t.segmentStartMs && now < t.segmentEndMs);
         const i = found ? verses.findIndex(v => v.numberInSurah === found.numberInSurah) : -1;
         if (i >= 0 && i !== current) { select(i, true); setMediaSession(); heard(i); }
