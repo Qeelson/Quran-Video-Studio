@@ -74,7 +74,7 @@
       if (n === page) return;
       page = n; note.textContent = 'Loading page ' + n + '…';
       image.alt = 'Khalaf an Hamzah Mushaf, page ' + n;
-      image.src = KHALAF_PAGE(n);
+      Promise.resolve(window.QuranOffline?.khalafPage(n) || KHALAF_PAGE(n)).then(src => { if (n === page) image.src = src; });
     };
     image.onload = () => { note.textContent = ''; };
     image.onerror = () => { note.textContent = 'This page could not be loaded. Check your connection and try another page.'; };
@@ -560,7 +560,11 @@
     mode = 'listen'; applyReaderSettings();
     silence();
     whole = whole || new Audio();
-    if (whole.dataset.src !== url || whole.ended) { whole.src = url; whole.dataset.src = url; if (time) whole.currentTime = time; }
+    if (whole.dataset.src !== url || whole.ended) {
+      const mine = run, saved = await window.QuranOffline?.wholeUrl(surah, reciterId()).catch(() => null);
+      if (mine !== run) return;
+      whole.src = saved || url; whole.dataset.src = url; if (time) whole.currentTime = time;
+    }
     whole.onplaying = () => status('Playing the whole Surah. This recording has no verse highlighting.');
     whole.ontimeupdate = () => { if (wantPlay && Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(whole.currentTime); } };
     whole.onended = () => { if (repeatMode === 'off') finishSurah(); else { whole.currentTime = 0; whole.play(); } };

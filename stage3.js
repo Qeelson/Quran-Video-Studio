@@ -3,7 +3,6 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const STORE_KEY = 'quranStudioStage3';
-  const KAABA = { lat: 21.4225, lon: 39.8262 };
   const NOTIFY_IDS = [73101, 73102, 73103, 73104];
   // id, setting, default time, title, label, message, weekday (6 = Friday)
   const REMINDERS = [
@@ -12,18 +11,13 @@
     [73104, 'evening', '17:30', 'Evening Azkar', 'Remember Allah as the day ends.', 'It is a good time for your evening Azkar.'],
     [73102, 'friday', '09:00', 'Friday · Surah Al-Kahf', 'A weekly reminder every Friday.', 'Make time to read Surah Al-Kahf today.', 6]
   ];
-  let location = null, bearing = null, heading = null, orientationHandler = null;
+  
   let downloadCancelled = false;
   const read = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (_) { return {}; } };
   const save = value => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...read(), ...value })); } catch (_) {} };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const radians = degrees => degrees * Math.PI / 180;
   const degrees = radiansValue => radiansValue * 180 / Math.PI;
-  function qiblaBearing(lat, lon) {
-    const p1 = radians(lat), p2 = radians(KAABA.lat), dl = radians(KAABA.lon - lon);
-    const y = Math.sin(dl), x = Math.cos(p1) * Math.tan(p2) - Math.sin(p1) * Math.cos(dl);
-    return (degrees(Math.atan2(y, x)) + 360) % 360;
-  }
   /* ---------- prayer times, worked out on the phone ---------- */
   const PRAYERS = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
   const METHODS = {
@@ -125,49 +119,6 @@
     schedulePrayers();
   }
 
-  function setStatus(message, error = false) {
-    const host = $('#s3-qibla-status');
-    if (host) { host.textContent = message; host.dataset.error = String(error); }
-  }
-  function stopCompass() {
-    if (orientationHandler) window.removeEventListener('deviceorientationabsolute', orientationHandler, true);
-    if (orientationHandler) window.removeEventListener('deviceorientation', orientationHandler, true);
-    orientationHandler = null;
-  }
-  function renderCompass() {
-    const dial = $('#s3-compass-needle');
-    const readout = $('#s3-heading');
-    if (dial && bearing !== null) dial.style.transform = 'rotate(' + (bearing - (heading ?? 0)) + 'deg)';
-    if (readout) readout.textContent = heading === null ? 'Compass not available' : 'Phone heading ' + Math.round(heading) + '°';
-  }
-  async function startCompass() {
-    setStatus('Requesting your location…');
-    try {
-      const position = await getPosition();
-      location = { lat: position.coords.latitude, lon: position.coords.longitude };
-      bearing = qiblaBearing(location.lat, location.lon);
-      $('#s3-bearing').textContent = Math.round(bearing) + '° from true north';
-      $('#s3-location').textContent = 'Location accuracy: about ' + Math.round(position.coords.accuracy) + ' metres';
-      renderCompass();
-      try {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          const permission = await DeviceOrientationEvent.requestPermission();
-          if (permission !== 'granted') throw new Error('Compass permission was not granted.');
-        }
-        stopCompass();
-        orientationHandler = event => {
-          const value = Number.isFinite(event.webkitCompassHeading) ? event.webkitCompassHeading :
-            (event.absolute && Number.isFinite(event.alpha) ? (360 - event.alpha + (screen.orientation?.angle || 0)) % 360 : null);
-          if (value !== null) { heading = (value + 360) % 360; renderCompass(); }
-        };
-        window.addEventListener('deviceorientationabsolute', orientationHandler, true);
-        window.addEventListener('deviceorientation', orientationHandler, true);
-        setStatus('Qibla direction calculated. Hold your phone flat and calibrate the compass if needed.');
-      } catch (error) {
-        setStatus('Qibla bearing is ready, but compass access is unavailable: ' + error.message, true);
-      }
-    } catch (error) { setStatus('Could not get your location: ' + error.message, true); }
-  }
   function nativeNotifications() { return window.Capacitor?.Plugins?.LocalNotifications || null; }
   /* ---------- offline Quran: audio and text kept on this device ---------- */
   const PACKS_KEY = 'quranStudioOfflinePacks', RECITERS_KEY = 'quranStudioOfflineReciters', TEXT_CACHE = 'quran-studio-text';
@@ -193,6 +144,80 @@
     // Some riwayat have no verified digital text; their audio still downloads.
     if (edition) await cachedJson('surah-pages-' + edition + '-' + surah, () => QuranData.verses(surah, reciter));
   }
+  const isWhole = id => QuranData.availableReciters.find(r => r.id === id)?.source === 'mp3quran-surah';
+  // Some servers refuse the web request but not the phone's own downloader.
+  async function nativeBlob(url) {
+    const fs = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Filesystem;
+    if (!fs?.downloadFile) return null;
+    const path = 'download-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
+    const saved = await fs.downloadFile({ url, path, directory: 'CACHE' });
+    try {
+      const response = await fetch(window.Capacitor.convertFileSrc(saved.path || (await fs.getUri({ path, directory: 'CACHE' })).uri));
+      return response.ok ? await response.blob() : null;
+    } finally { fs.deleteFile({ path, directory: 'CACHE' }).catch(() => {}); }
+  }
+  // The scanned Khalaf Mushaf: 604 pictures, kept in the same store as the other Mushaf pages.
+  const KHALAF_PAGE = n => 'https://archive.org/download/ALAJRE_KHOLFHAMZA/KHOLF_HAMZA-' + n + '.jpg';
+  const khalafKey = n => './khalaf/' + n + '.jpg';
+  const isKhalaf = id => !!QuranData.availableReciters.find(r => r.id === id)?.riwayahCodes?.includes('khalaf_an_hamzah');
+  async function khalafSaved() {
+    try {
+      const store = await caches.open(TEXT_CACHE);
+      return (await store.keys()).filter(request => request.url.includes('/khalaf/')).length;
+    } catch (_) { return 0; }
+  }
+  async function khalafPage(n) {
+    try { const hit = await (await caches.open(TEXT_CACHE)).match(khalafKey(n)); if (hit) return URL.createObjectURL(await hit.blob()); } catch (_) {}
+    return KHALAF_PAGE(n);
+  }
+  async function downloadKhalaf() {
+    if (downloading) return;
+    if (!await QuranAsk('Download the Khalaf Mushaf pages?', '604 pictures, for reading without internet. The size may be large, so use Wi-Fi. No audio is included.', 'Download')) return;
+    if (downloading) return;
+    downloading = true; downloadCancelled = false;
+    const buttons = downloadButtons(); buttons.forEach(button => button.disabled = true);
+    const report = message => say('#s3-download-progress', message);
+    let lock = null, saved = 0, bytes = 0;
+    try {
+      try { await navigator.storage?.persist?.(); } catch (_) {}
+      try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+      const store = await caches.open(TEXT_CACHE);
+      let next = 1;
+      const worker = async () => {
+        while (next <= 604 && !downloadCancelled) {
+          const n = next++;
+          let hit = await store.match(khalafKey(n));
+          if (!hit) {
+            let blob = null;
+            try { const response = await fetch(KHALAF_PAGE(n), { signal: AbortSignal.timeout?.(60000) }); if (response.ok) blob = await response.blob(); } catch (_) {}
+            blob ||= await nativeBlob(KHALAF_PAGE(n));
+            if (!blob?.size) throw new Error('Page ' + n + ' could not be downloaded.');
+            await store.put(khalafKey(n), new Response(blob, { headers: { 'Content-Type': 'image/jpeg', 'X-Size': String(blob.size) } }));
+            hit = await store.match(khalafKey(n));
+          }
+          bytes += Number(hit.headers.get('X-Size')) || 0; saved++;
+          report('Downloading ' + Math.floor(saved / 604 * 100) + '% · Khalaf Mushaf page ' + saved + ' of 604 · ' + (bytes / 1048576).toFixed(0) + ' MB so far');
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
+      report(downloadCancelled ? 'Stopped at ' + saved + ' of 604 Khalaf pages. Tap download again to continue.' : 'All 604 Khalaf Mushaf pages are ready to read without internet.');
+    } catch (error) {
+      report('Download paused at ' + saved + ' of 604 Khalaf pages: ' + error.message + ' Check your connection and free space, then tap download again to continue.');
+    } finally {
+      downloading = false;
+      try { await lock?.release(); } catch (_) {}
+      buttons.forEach(button => button.disabled = false);
+      await renderDownloads();
+    }
+  }
+  async function deleteKhalaf() {
+    if (!await QuranAsk('Delete the saved Khalaf Mushaf pages?', '', 'Delete')) return;
+    const store = await caches.open(TEXT_CACHE);
+    for (const request of await store.keys()) if (request.url.includes('/khalaf/')) await store.delete(request);
+    await renderDownloads();
+  }
+  const downloadButtons = () => ['#s3-download', '#s3-download-all', '#s3-download-mushaf', '#s3-download-khalaf'].map(id => $(id)).filter(Boolean);
+
   async function fetchAudio(track, part = () => {}) {
     let failure;
     for (const url of [track.audioUrl, ...(track.audioSecondary || []), track.audioUrl]) {
@@ -204,6 +229,7 @@
         if (blob.size) return blob;
         failure = new Error('The file was empty.');
       } catch (error) { failure = error; }
+      try { const blob = !downloadCancelled && await nativeBlob(url); if (blob?.size) return blob; } catch (_) {}
     }
     throw failure;
   }
@@ -223,7 +249,9 @@
   async function saveSurah(surah, reciter, progress) {
     await saveText(surah, reciter);
     if (packs()[reciter]?.[surah]) return;
-    const pack = await QuranData.recitation(surah, reciter);
+    // A whole-Surah recording is one file, with no verse timing.
+    const pack = isWhole(reciter) ? { ayahs: [{ numberInSurah: 1, audioUrl: QuranData.availableReciters.find(r => r.id === reciter).server + String(surah).padStart(3, '0') + '.mp3' }] }
+      : await QuranData.recitation(surah, reciter);
     const tracks = [...(pack.bismillah ? [pack.bismillah] : []), ...(pack.ayahs || [])];
     if (!tracks.length) throw new Error('No audio is available for this Surah.');
     // Verses that share one long recording are saved against a single copy of it.
@@ -267,6 +295,12 @@
 
   // What the listening screen uses: the same shape as an online recitation.
   window.QuranOffline = {
+    khalafPage,
+    async wholeUrl(surah, reciter) {
+      const key = packs()[reciter]?.[surah]?.tracks?.[0]?.key;
+      const item = key && await QuranLocalStore.get(key);
+      return item?.blob ? URL.createObjectURL(item.blob) : null;
+    },
     async recitation(surah, reciter) {
       const saved = packs()[reciter]?.[surah];
       if (!saved) return null;
@@ -299,11 +333,13 @@
     if (wholeQuran && !agreed && !await QuranAsk('Download the whole Quran by ' + reciterTitle(reciter) + '?', 'This can use about 0.5–1.5 GB of storage and data. Wi-Fi is best.', 'Download')) return;
     if (downloading) return;
     downloading = true; downloadCancelled = false;
-    $('#s3-download').disabled = $('#s3-download-all').disabled = $('#s3-download-mushaf').disabled = true;
+    downloadButtons().forEach(button => button.disabled = true);
     let lock = null, finished = 0, list = [], ok = false;
     try {
       try { await navigator.storage?.persist?.(); } catch (_) {}
       try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+      const named = await cachedJson('surahs', () => QuranData.surahs()).catch(() => []);
+      const surahName = n => n + (named.find(s => Number(s.number) === n) ? ' ' + named.find(s => Number(s.number) === n).englishName : '');
       list = wholeQuran ? (await QuranData.surahsForReciter(reciter)).map(s => Number(s.number)) : [Number(number || $('#s3-surah').value || 1)];
       if (!list.length) throw new Error('This reciter has no Surahs to download.');
       // The whole Quran counts longer Surahs for more, and keeps the last 5% for the Mushaf pages.
@@ -313,7 +349,7 @@
       let before = 0;
       for (const surah of list) {
         if (downloadCancelled) break;
-        const title = wholeQuran ? 'Surah ' + surah + ' (' + (finished + 1) + ' of ' + list.length + ')' : 'Surah ' + surah;
+        const title = 'audio of Surah ' + surahName(surah) + (wholeQuran ? ' (' + (finished + 1) + ' of ' + list.length + ')' : '') + ' · ' + reciterTitle(reciter);
         const show = percent => report('Downloading ' + (wholeQuran ? Math.floor((before + weight(surah) * percent / 100) / total * 95) : percent) + '% · ' + title);
         show(0);
         await saveSurah(surah, reciter, show);
@@ -322,9 +358,9 @@
         finished++;
         if (wholeQuran) await renderDownloads();
       }
-      if (wholeQuran && !downloadCancelled) await window.QuranMushaf?.downloadAll((done, total) => report('Downloading ' + (95 + Math.floor(done / total * 5)) + '% · Mushaf pages'), () => downloadCancelled, QuranData.textEditionForReciter(reciter) || 'hafs');
+      if (wholeQuran && !downloadCancelled) await window.QuranMushaf?.downloadAll((done, total) => report('Downloading ' + (95 + Math.floor(done / total * 5)) + '% · ' + riwayahName(reciter) + ' Mushaf pages'), () => downloadCancelled, QuranData.textEditionForReciter(reciter) || 'hafs');
       report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
-        : finished + ' Surah(s) ready to play without internet.');
+        : (wholeQuran ? finished + ' Surah(s)' : 'Surah ' + surahName(list[0])) + ' by ' + reciterTitle(reciter) + ' ready to play without internet.');
       ok = !downloadCancelled;
     } catch (error) {
       report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
@@ -333,7 +369,7 @@
       downloading = false;
       document.dispatchEvent(new CustomEvent('quran:download-progress', { detail: null }));
       try { await lock?.release(); } catch (_) {}
-      $('#s3-download').disabled = $('#s3-download-all').disabled = $('#s3-download-mushaf').disabled = false;
+      downloadButtons().forEach(button => button.disabled = false);
       await renderDownloads();
     }
     return ok;
@@ -343,23 +379,24 @@
     if (downloading) return;
     const reciter = chosen || $('#s3-reciter').value || profileReciter();
     const report = message => say('#s3-download-progress', message);
+    const riwayah = riwayahName(reciter);
     const edition = QuranData.textEditionForReciter(reciter);
     if (!edition) return report('There is no Mushaf to download for this reciter\'s riwayah yet.');
     if (!agreed && !await QuranAsk('Download the Mushaf for reading without internet?', (edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.', 'Download')) return;
     if (downloading) return;
     downloading = true; downloadCancelled = false;
-    const buttons = ['#s3-download', '#s3-download-all', '#s3-download-mushaf'].map(id => $(id));
+    const buttons = downloadButtons();
     buttons.forEach(button => button.disabled = true);
     let lock = null, ok = false;
     try {
       try { await navigator.storage?.persist?.(); } catch (_) {}
       try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
       for (let surah = 1; surah <= 114 && !downloadCancelled; surah++) {
-        report('Downloading ' + Math.floor((surah - 1) / 114 * 20) + '% · Mushaf text');
+        report('Downloading ' + Math.floor((surah - 1) / 114 * 20) + '% · ' + riwayah + ' Mushaf text, Surah ' + surah + ' of 114');
         await saveText(surah, reciter);
       }
-      if (!downloadCancelled) await window.QuranMushaf.downloadAll((done, total) => report('Downloading ' + (20 + Math.floor(done / total * 80)) + '% · Mushaf pages'), () => downloadCancelled, edition);
-      report(downloadCancelled ? 'Stopped. Tap Download Mushaf only again to continue.' : 'The Mushaf is ready to read without internet.');
+      if (!downloadCancelled) await window.QuranMushaf.downloadAll((done, total) => report('Downloading ' + (20 + Math.floor(done / total * 80)) + '% · ' + riwayah + ' Mushaf pages'), () => downloadCancelled, edition);
+      report(downloadCancelled ? 'Stopped. Tap Download Mushaf only again to continue.' : 'The ' + riwayah + ' Mushaf is ready to read without internet. No audio was downloaded.');
       if (!downloadCancelled) { ok = true; try { localStorage.setItem('quranStudioMushafReady', '1'); } catch (_) {} }
     } catch (error) {
       report('Download paused: ' + error.message + ' Check your connection and free space, then tap again to continue.');
@@ -413,19 +450,40 @@
     stop: () => { downloadCancelled = true; }
   };
 
+  const riwayahName = id => {
+    const item = QuranData.availableReciters.find(r => r.id === id), edition = QuranData.textEditionForReciter(id);
+    if (isKhalaf(id)) return 'Khalaf';
+    return { hafs: 'Hafs', warsh: 'Warsh', qalun: 'Qalun', shubah: 'Shu\u2019bah', duri: 'Al-Duri', susi: 'Al-Susi', bazzi: 'Al-Bazzi' }[edition] || item?.name?.match(/\[(.*?)\]/)?.[1] || 'this riwayah';
+  };
+  // What each button will save for the reciter and Surah chosen.
+  function describeDownloads() {
+    const reciter = $('#s3-reciter')?.value, host = $('#s3-download-what');
+    if (!host || !reciter) return;
+    const khalaf = isKhalaf(reciter), edition = QuranData.textEditionForReciter(reciter), name = riwayahName(reciter);
+    const surah = $('#s3-surah').selectedOptions[0]?.textContent || 'the chosen Surah';
+    const lines = [['Download Surah', 'Audio' + (edition ? ' and text' : ' only') + ' of ' + surah + '.'],
+      ['Download all Surahs', 'Audio' + (edition ? ', text and ' + name + ' Mushaf pages' : ' only') + ' for every Surah this reciter has.']];
+    if (edition) lines.push(['Mushaf pages only', name + ' pages for reading. No audio.']);
+    if (khalaf) lines.push(['Khalaf Mushaf pages', '604 page pictures for reading. No audio.']);
+    host.innerHTML = '<p><b>' + esc(reciterTitle(reciter)) + '</b> \u00b7 ' + esc(name) + '</p><ul>' + lines.map(([a, b]) => '<li><b>' + a + ':</b> ' + esc(b) + '</li>').join('') + '</ul>';
+    $('#s3-download-mushaf').classList.toggle('hidden', !edition);
+    $('#s3-download-khalaf').classList.toggle('hidden', !khalaf);
+  }
   async function renderDownloads() {
     const host = $('#s3-download-list');
     if (!host) return;
     const open = new Set([...host.querySelectorAll('details[open]')].map(d => d.dataset.reciter));
     const groups = Object.entries(packs()).filter(([, surahs]) => Object.keys(surahs).length);
-    if (!groups.length) { host.innerHTML = '<p class="s3-empty">Nothing downloaded yet.</p>'; return; }
+    const pages = await khalafSaved();
+    const khalaf = pages ? '<div class="s3-download-row"><div><b>Khalaf Mushaf pages</b><small>' + pages + ' of 604 \u00b7 reading only</small></div><div class="s3-actions"><button type="button" class="secondary" data-s3-khalaf-delete>Delete</button></div></div>' : '';
+    if (!groups.length) { host.innerHTML = khalaf || '<p class="s3-empty">Nothing downloaded yet.</p>'; return; }
     let names = [];
     try { names = await cachedJson('surahs', () => QuranData.surahs()); } catch (_) {}
     const title = n => names.find(s => Number(s.number) === Number(n))?.englishName || 'Surah ' + n;
-    host.innerHTML = groups.map(([reciter, surahs]) => {
+    host.innerHTML = khalaf + groups.map(([reciter, surahs]) => {
       const numbers = Object.keys(surahs).map(Number).sort((a, b) => a - b);
       const size = numbers.reduce((sum, n) => sum + (surahs[n].size || 0), 0);
-      return '<details class="s3-reciter-group" data-reciter="' + esc(reciter) + '"' + (open.has(reciter) || groups.length === 1 ? ' open' : '') + '><summary><b>' + esc(reciterTitle(reciter)) + '</b><small>' + numbers.length + ' of 114 Surahs · ' + (size / 1048576).toFixed(1) + ' MB</small></summary>' +
+      return '<details class="s3-reciter-group" data-reciter="' + esc(reciter) + '"' + (open.has(reciter) || groups.length === 1 ? ' open' : '') + '><summary><b>' + esc(reciterTitle(reciter)) + '</b><small>' + 'Audio · ' + numbers.length + ' of 114 Surahs · ' + (size / 1048576).toFixed(1) + ' MB</small></summary>' +
         numbers.map(n => '<div class="s3-download-row"><div><b>' + n + '. ' + esc(title(n)) + '</b></div><div class="s3-actions"><button type="button" class="secondary" data-s3-play="' + esc(reciter + '|' + n) + '">▶ Play</button><button type="button" class="secondary" data-s3-delete="' + esc(reciter + '|' + n) + '">Delete</button></div></div>').join('') +
         '<button type="button" class="secondary" data-s3-delete="' + esc(reciter + '|all') + '">Delete all by this reciter</button></details>';
     }).join('');
@@ -476,8 +534,8 @@
     host.innerHTML = '<div class="s3-hero"><span class="eyebrow">PRAYER &amp; QIBLA</span><h2>Prayer times and Qibla</h2><p>Worked out on your phone from your location.</p></div>' +
       '<div class="s3-tabs" role="tablist">' + tabs.map(([id, name], i) => '<button type="button" data-s3-tab="' + id + '" aria-pressed="' + (i === 0) + '">' + name + '</button>').join('') + '</div>' +
       '<section class="s3-panel" id="s3-prayer-panel"><div class="s3-section-head"><div><span class="eyebrow">NEXT PRAYER</span><h3 id="s3-next-prayer">Set your location</h3><p id="s3-prayer-place">Times are worked out on your phone.</p></div></div><div id="s3-prayer-list"></div><button type="button" class="primary" id="s3-locate">Use my location</button><button type="button" class="secondary" data-open-notifications>Prayer reminders</button><div class="s3-download-controls"><label>Calculation method<select id="s3-method">' + Object.entries(METHODS).map(([id, m]) => '<option value="' + id + '">' + esc(m.name) + '</option>').join('') + '</select></label><label>Asr time<select id="s3-asr"><option value="1">Shafiʿi, Maliki, Hanbali</option><option value="2">Hanafi</option></select></label></div><p class="s3-status" id="s3-prayer-status" aria-live="polite">Please compare with your local mosque’s timetable.</p></section>' +
-      '<section class="s3-panel hidden" id="s3-qibla-panel"><div class="s3-section-head"><div><span class="eyebrow">DIRECTION OF THE KAABA</span><h3>Qibla compass</h3><p>Allow location and compass access, then hold your phone flat.</p></div></div><div class="s3-compass-wrap"><div class="s3-compass"><span class="s3-north">N</span><span class="s3-east">E</span><span class="s3-south">S</span><span class="s3-west">W</span><div class="s3-needle" id="s3-compass-needle"><span>▲</span></div></div><div><b id="s3-bearing">Not calculated</b><small id="s3-heading">Compass not active</small><small id="s3-location">Your location stays on this phone.</small></div></div><button type="button" class="primary" id="s3-find-qibla">Find Qibla direction</button><p class="s3-status" id="s3-qibla-status" aria-live="polite">Tap the button to start the compass.</p></section>';
-    $('#downloads-view').innerHTML = '<section class="s3-panel" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download whole Quran</button><button type="button" class="secondary" id="s3-download-mushaf">Download Mushaf only</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
+      '<section class="s3-panel hidden" id="s3-qibla-panel"><div class="s3-section-head"><div><span class="eyebrow">DIRECTION OF THE KAABA</span><h3>Qibla compass</h3><p>Allow location, then hold your phone flat.</p></div></div>' + window.QuranQibla.markup() + '</section>';
+    $('#downloads-view').innerHTML = '<section class="s3-panel" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div id="s3-download-what"></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download all Surahs</button><button type="button" class="secondary" id="s3-download-mushaf">Mushaf pages only</button><button type="button" class="secondary hidden" id="s3-download-khalaf">Khalaf Mushaf pages</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
     $('#s3-method').value = prayer.method;
     $('#s3-asr').value = String(prayer.asr);
     ['#s3-method', '#s3-asr'].forEach(id => $(id).addEventListener('change', changePrayerSettings));
@@ -485,6 +543,9 @@
     cachedJson('surahs', () => QuranData.surahs()).then(list => { if (surahSelect) surahSelect.innerHTML = list.map(item => '<option value="' + item.number + '">' + item.number + '. ' + esc(item.englishName) + '</option>').join(''); }).catch(() => {});
     $('#s3-reciter').innerHTML = reciters.map(item => '<option value="' + esc(item.id) + '">' + esc(item.name) + '</option>').join('');
     $('#s3-reciter').value = reciters.some(r => r.id === selected) ? selected : (reciters[0]?.id || '');
+    ['#s3-reciter', '#s3-surah'].forEach(id => $(id).addEventListener('change', describeDownloads));
+    cachedJson('surahs', () => QuranData.surahs()).then(() => setTimeout(describeDownloads, 0)).catch(() => {});
+    describeDownloads();
     host.addEventListener('click', onClick);
     $('#downloads-view').addEventListener('click', onClick);
     renderPrayers();
@@ -497,11 +558,13 @@
       hostTab(selected);
       return;
     }
-    if (event.target.closest('#s3-find-qibla')) return startCompass();
+    if (event.target.closest('#s3-find-qibla')) return window.QuranQibla.start(getPosition);
     if (event.target.closest('#s3-locate')) return locatePrayers();
     if (event.target.closest('#s3-download')) return download(false);
     if (event.target.closest('#s3-download-all')) return download(true);
     if (event.target.closest('#s3-download-mushaf')) return downloadMushaf();
+    if (event.target.closest('#s3-download-khalaf')) return downloadKhalaf();
+    if (event.target.closest('[data-s3-khalaf-delete]')) return deleteKhalaf();
     if (event.target.closest('#s3-cancel-download')) { downloadCancelled = true; return; }
     const play = event.target.closest('[data-s3-play]');
     if (play) return playOffline(play.dataset.s3Play);
@@ -525,7 +588,7 @@
     render();
     document.addEventListener('viewchange', event => {
       if (event.detail === 'stage3') renderPrayers();
-      else stopCompass();
+      else window.QuranQibla.stop();
       if (event.detail === 'downloads') renderDownloads().catch(() => {});
     });
     setInterval(() => { if (document.body.dataset.view === 'stage3') renderPrayers(); }, 30000);

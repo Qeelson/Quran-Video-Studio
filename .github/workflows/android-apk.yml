@@ -27,6 +27,7 @@ on:
       - 'stage2.js'
       - 'stage2.css'
       - 'stage3.js'
+      - 'qibla.js'
       - 'stage3.css'
       - 'stage4.js'
       - 'mushaf.js'
@@ -89,7 +90,7 @@ jobs:
       - name: Prepare app web assets
         run: |
           mkdir -p www
-          cp index.html extras.js zakat.js media-picker.js ayah-player.js recorded-audio.js library.js studio-settings.js app.js preview-engine.js split.js timing-editor.js reciters.js local-renderer.js local-store.js quran-data.js styles.css theme.css dua.css stage1.css stage1.js stage2.css stage2.js stage3.css stage3.js stage4.css stage4.js mushaf.js ui-select.js studio-access.js mushaf.css mushaf-layout.json reader.js azkar.js azkar-data.js hisnul-muslim-data.js azkar-studio.js dua-data.js toolbar.js back.js share-about.js hijri.js hadith.js hadith.css hadith-studio.js backup.js notify.js welcome.js mode.js noor.css khalaf-ayah-extractor.html khalaf-ayah-extractor.js icon.svg manifest.webmanifest sw.js www/
+          cp index.html extras.js zakat.js qibla.js media-picker.js ayah-player.js recorded-audio.js library.js studio-settings.js app.js preview-engine.js split.js timing-editor.js reciters.js local-renderer.js local-store.js quran-data.js styles.css theme.css dua.css stage1.css stage1.js stage2.css stage2.js stage3.css stage3.js stage4.css stage4.js mushaf.js ui-select.js studio-access.js mushaf.css mushaf-layout.json reader.js azkar.js azkar-data.js hisnul-muslim-data.js azkar-studio.js dua-data.js toolbar.js back.js share-about.js hijri.js hadith.js hadith.css hadith-studio.js backup.js notify.js welcome.js mode.js noor.css khalaf-ayah-extractor.html khalaf-ayah-extractor.js icon.svg manifest.webmanifest sw.js www/
           cp -r fonts assets mushaf timings data www/
           # The app compares this with the newest release to offer an update.
           echo '{"build":${{ github.run_number }}}' > www/build.json
@@ -292,6 +293,7 @@ jobs:
               registerPlugin(DownloadsPlugin.class);
               registerPlugin(QuranSystemBars.class);
               registerPlugin(QuranPlaybackPlugin.class);
+              registerPlugin(QiblaSensor.class);
               super.onCreate(savedInstanceState);
 
               // A very large phone font setting breaks the layout, so follow it only up to 110%.
@@ -526,6 +528,7 @@ jobs:
       - name: Add repeating reminders
         run: |
           python3 -I native/patch-alerts.py
+          cp native/QiblaSensor.java android/app/src/main/java/com/qeelson/quranvideostudio/
           cp native/loops/*.ogg android/app/src/main/res/raw/
       - name: Sync Android app
         run: npx cap sync android
