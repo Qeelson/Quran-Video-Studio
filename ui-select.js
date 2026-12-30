@@ -24,7 +24,7 @@
       const row = document.createElement('button');
       row.type = 'button'; row.setAttribute('role', 'option'); row.disabled = option.disabled;
       row.setAttribute('aria-selected', String(option.selected));
-      row.textContent = option.textContent;
+      row.textContent = option.dataset.full || option.textContent;
       row.onclick = () => {
         const changed = select.value !== option.value;
         select.value = option.value;

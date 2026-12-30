@@ -56,7 +56,7 @@
 
   function fillReciters() {
     const select = $('#listen-reciter');
-    select.innerHTML = QuranData.availableReciters.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('');
+    select.innerHTML = QuranData.availableReciters.map(r => '<option value="' + esc(r.id) + '" data-full="' + esc(r.name) + '">' + esc(r.name.replace(/\s*\[[^\]]*\]/, '')) + '</option>').join('');
     select.value = reciterId();
   }
 

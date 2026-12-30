@@ -66,7 +66,7 @@
         const listening = document.body.dataset.readerMode === 'listen';
         const surahs = ['surahs', 'Surahs', send('go', 'quran')];
         return listening
-          ? [home, surahs, ['mic', 'Reciter', () => $('#listen-reciter')?.click()], ['download', 'Download', offline], display]
+          ? [home, surahs, ['download', 'Download', offline], display]
           : [home, surahs, display];
       }
       case 'azkar': return [home, ['surahs', 'Categories', press('#azkar-back')], display];
