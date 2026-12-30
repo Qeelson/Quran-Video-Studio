@@ -27,6 +27,13 @@
     return {id:'surah:'+id,baseName:name,name:name+' ['+label+']'+(total<114?' · '+total+' Surahs':''),arabicName:'',source:'mp3quran-surah',
       server:'https://'+server,total,riwayahCodes,textEdition,mushafUrl:riwayahCodes.includes('khalaf_an_hamzah')?KHALAF_MUSHAF_URL:null,coverageSurahs:null};
   }));
+  // Verified complete Hafs recordings from MP3Quran. These are whole-Surah files,
+  // not verse-timed audio, so they are available in Listen but not video generation.
+  bundledReciters.push(
+    {id:'surah:raad-al-kurdi-hafs',baseName:'Raad Mohammad Al-Kurdi',name:'Raad Mohammad Al-Kurdi [Hafs an Asim]',arabicName:'رعد محمد الكردي',source:'mp3quran-surah',server:'https://cdn.mp3quran.net/audio/raad-kurdi/r1/',total:114,riwayahCodes:['hafs_an_asim'],textEdition:'hafs',coverageSurahs:null},
+    {id:'surah:peshawa-qadir-al-kurdi-hafs',baseName:'Peshawa Qadir Al-Kurdi',name:'Peshawa Qadir Al-Kurdi [Hafs an Asim]',arabicName:'پێشەوا قادر کوردی',source:'mp3quran-surah',server:'https://cdn.mp3quran.net/audio/peshawa-kurdi/r1/',total:114,riwayahCodes:['hafs_an_asim'],textEdition:'hafs',coverageSurahs:null},
+    {id:'surah:shirazad-taher-hafs',baseName:'Shirazad Abdulrahman Taher',name:'Shirazad Abdulrahman Taher [Hafs an Asim]',arabicName:'شيرزاد عبدالرحمن طاهر',source:'mp3quran-surah',server:'https://cdn.mp3quran.net/audio/shirzad-taher/r1/',total:114,riwayahCodes:['hafs_an_asim'],textEdition:'hafs',coverageSurahs:null}
+  );
   // Mishary Alafasy's Khalaf recordings (18 Surahs), from archive.org.
   bundledReciters.push({id:'surah:alafasy-khalaf',baseName:'Mishary Alafasy',name:'Mishary Alafasy [Khalaf an Hamzah] · 18 Surahs',arabicName:'مشاري العفاسي',
     source:'mp3quran-surah',server:'https://archive.org/download/rabieaa32475347347347347/',total:18,surahList:[19,20,36,37,51,52,53,77,79,85,86,89,91,92,93,95,100,103],
