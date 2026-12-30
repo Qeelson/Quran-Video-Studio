@@ -185,7 +185,7 @@ async function toggleContinuous(mode){
   const hasVideo=activeBackgroundFiles.length>0||!!activeBackgroundFile,hasImages=activeBackgroundImages.length>0;if(!hasVideo&&!hasImages)return setStatus('Choose or reuse background media before previewing.',true);
   if(!reciterSelect.value)return setStatus('Choose a reciter before previewing.',true);
  }else if(!reciterSelect.value)return audioStatus('Choose a reciter first.',true);
- const result=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);assertRecitationMatchesText(result);const range=getVerseSelection();
+ const result=await QuranData.studioRecitation(Number(surahSelect.value),reciterSelect.value);assertRecitationMatchesText(result);const range=getVerseSelection();
  inlineBasmalahForPreview=range.start===1&&!result.bismillah&&(QuranData.hasBismillah(Number(surahSelect.value))||currentVerses.some(v=>Number(v.numberInSurah)===0));
  const tracks=result.ayahs.filter(x=>x.numberInSurah>=range.start&&x.numberInSurah<=range.end);if(range.start===1&&result.bismillah)tracks.unshift(result.bismillah);
  if(!tracks.length)throw new Error('No recitation tracks found for this selection.');
@@ -312,7 +312,9 @@ function showProblem(message,actions=[]){
   if(!box.open)box.showModal();
 }
 function setStatus(message,error=false){let el=$('#data-status');if(!el){el=document.createElement('p');el.id='data-status';el.className='hint';$('#auto-create').before(el)}el.textContent=message;el.style.color=error?'#e3a18f':'#a9c5a7';if(error&&document.body.dataset.view==='quranvideo')showProblem(message)}
-function fillReciters(){const preferred=$('#pref-reciter');preferred.innerHTML='<option value="">Ask me each time</option>'+QuranData.availableReciters.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join('');preferred.value=readPreferences().reciter;reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.availableReciters.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+(r.arabicName?' · '+r.arabicName:'')+'</option>').join('')}
+function fillReciters(){const preferred=$('#pref-reciter');preferred.innerHTML='<option value="">Ask me each time</option>'+QuranData.availableReciters.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join('');preferred.value=readPreferences().reciter;reciterSelect.innerHTML='<option value="">Choose a reciter</option>'+QuranData.availableReciters.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+(r.arabicName?' · '+r.arabicName:'')+(QuranData.studioNote(r)?' · '+QuranData.studioNote(r):'')+'</option>').join('');
+ // Once the published timings are known, say which whole-Surah recordings are ready.
+ QuranData.readyReads().then(()=>{const by=new Map(QuranData.availableReciters.map(r=>[r.id,r]));for(const option of reciterSelect.options){const r=by.get(option.value);if(r?.source==='mp3quran-surah')option.textContent=option.textContent.replace(/ · (ready|tap to mark|listen only)$/,'')+' · '+QuranData.studioNote(r)}})}
 let surahLoadGeneration=0;
 async function loadSurahs(){
  const generation=++surahLoadGeneration;
@@ -362,6 +364,12 @@ function assertRecitationMatchesText(recitation){
  }
  const expected=currentVerses.filter(v=>Number(v.numberInSurah)>0).map(v=>Number(v.numberInSurah));
  const actual=(recitation.ayahs||[]).map(v=>Number(v.numberInSurah));
+ if(recitation.partial){
+  // Marked by hand: only the chosen ayahs need to be there.
+  const range=getVerseSelection(),missing=expected.find(number=>number>=range.start&&number<=range.end&&!actual.includes(number));
+  if(missing)throw new Error('Ayah '+missing+' is not marked yet. Tap “Mark ayahs” under the reciter.');
+  return;
+ }
  if(expected.length!==actual.length||expected.some((number,index)=>number!==actual[index])){
   throw new Error('This recitation audio timing uses a different ayah numbering or incomplete coverage than the selected riwayah text. To avoid pairing the wrong words with the audio, preview and video generation are stopped for this Surah.');
  }
@@ -510,7 +518,7 @@ async function startAutomaticRender(){
  if(!reciterSelect.value)throw new Error('Choose a reciter first.');
  if(!currentVerses.length)throw new Error(QuranData.textEditionForReciter(reciterSelect.value)?'Wait for the selected Surah text to finish loading.':'This riwayah has no verified digital Arabic text in the app. Quran Studio will not substitute Hafs or generate a mismatched video; use its matching printed Mushaf until a text source is verified.');
  ensureExportPanel();stopContinuousPlayback();stopVisualPreview('Preparing render…');renderProgress(2,'Loading recitation','Loading the selected ayah audio.');
- const recitation=await QuranData.recitation(Number(surahSelect.value),reciterSelect.value);
+ const recitation=await QuranData.studioRecitation(Number(surahSelect.value),reciterSelect.value);
  assertRecitationMatchesText(recitation);
  const range=getVerseSelection();const selectedVerses=currentVerses.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);const selectedAudio=recitation.ayahs.filter(v=>v.numberInSurah>=range.start&&v.numberInSurah<=range.end);
  if(!selectedAudio.length)throw new Error('No recitation audio found for this selection.');

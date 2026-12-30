@@ -412,5 +412,64 @@
     const bismillah=hasBismillah(surahNumber)?{number:1,numberInSurah:0,audioUrl:'https://the-quran-project.github.io/Quran-Audio/Data/'+edition.id+'/1_1.mp3',audioSecondary:[]}:null;
     return {edition,surahNumber,ayahs,bismillah};
   }
-  window.QuranData={rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
+  /* ---------- whole-Surah recordings in the video studio ---------- */
+  // They need the start and end of each ayah: the reader's own taps first, then
+  // MP3Quran's published timings for exactly the same audio folder.
+  const AYAH_MARKS='quranStudioAyahMarks',READY_API='https://mp3quran.net/api/v3/ayat_timing';
+  const allMarks=()=>{try{return JSON.parse(localStorage.getItem(AYAH_MARKS))||{}}catch(error){return {}}};
+  const ayahMarks=(id,surah)=>allMarks()[id+'|'+surah]||{};
+  function saveAyahMarks(id,surah,marks){
+    const all=allMarks(),key=id+'|'+surah;
+    if(Object.keys(marks).length)all[key]=marks;else delete all[key];
+    try{localStorage.setItem(AYAH_MARKS,JSON.stringify(all));return true}catch(error){return false}
+  }
+  const folderKey=url=>String(url||'').toLowerCase().replace(/^https?:\/\/(www\.)?/,'').replace(/\/+$/,'');
+  const wholeEdition=id=>availableReciters.find(item=>item.id===String(id)&&item.source==='mp3quran-surah');
+  const wholeUrl=(edition,surah)=>edition.server+String(surah).padStart(3,'0')+'.mp3';
+  let reads=null,readList=[];
+  function readyReads(){
+    reads=reads||fetch(READY_API+'/reads',{signal:AbortSignal.timeout?.(12000)})
+      .then(response=>{if(!response.ok)throw new Error('timings');return response.json()})
+      .then(data=>readList=Array.isArray(data)?data:(data.reads||data.data||[]))
+      .catch(()=>{reads=null;return []});
+    return reads;
+  }
+  const readFor=(edition,list)=>list.find(read=>folderKey(read.folder_url)===folderKey(edition.server));
+  async function readyTiming(edition,surah){
+    const read=readFor(edition,await readyReads());
+    if(!read)return null;
+    try{
+      const response=await fetch(READY_API+'?surah='+Number(surah)+'&read='+read.id,{cache:'force-cache',signal:AbortSignal.timeout?.(15000)});
+      if(!response.ok)return null;
+      const data=await response.json();
+      const rows=(Array.isArray(data)?data:(data.ayat_timing||data.data||[]))
+        .map(row=>({ayah:Number(row.ayah),start:Number(row.start_time),end:Number(row.end_time)}))
+        .filter(row=>Number.isFinite(row.ayah)&&row.end>row.start);
+      return rows.some(row=>row.ayah>0)?rows:null;
+    }catch(error){return null}
+  }
+  // What the reciter list in the studio says about each recording.
+  function studioNote(item){
+    if(item.source!=='mp3quran-surah')return '';
+    if(!item.textEdition)return 'listen only';
+    return readFor(item,readList)?'ready':'tap to mark';
+  }
+  async function studioRecitation(surahNumber,editionId){
+    const edition=wholeEdition(editionId);
+    if(!edition)return recitation(surahNumber,editionId);
+    const audioUrl=wholeUrl(edition,surahNumber);
+    const track=(number,start,end)=>({numberInSurah:number,audioUrl,audioSecondary:[],segmentStartMs:start,segmentEndMs:end});
+    const marked=Object.entries(ayahMarks(edition.id,surahNumber))
+      .filter(([,span])=>Number.isFinite(span[1])&&span[1]>span[0])
+      .map(([number,span])=>track(Number(number),span[0],span[1])).sort((a,b)=>a.numberInSurah-b.numberInSurah);
+    const ready=await readyTiming(edition,surahNumber);
+    const rows=new Map((ready||[]).filter(row=>row.ayah>0).map(row=>[row.ayah,track(row.ayah,row.start,row.end)]));
+    marked.forEach(item=>rows.set(item.numberInSurah,item));
+    if(!rows.size){const error=new Error('This recording needs ayah marks first. Tap “Mark ayahs” under the reciter.');error.needsMarks=true;throw error}
+    const ayahs=[...rows.values()].sort((a,b)=>a.numberInSurah-b.numberInSurah);
+    const first=ready&&rows.get(1)&&!marked.some(item=>item.numberInSurah===1)?rows.get(1).segmentStartMs:0;
+    const bismillah=first>700&&hasBismillah(surahNumber)?track(0,0,first):null;
+    return {edition,surahNumber,ayahs,bismillah,partial:!ready};
+  }
+  window.QuranData={studioRecitation,studioNote,readyReads,ayahMarks,saveAyahMarks,wholeUrl,rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
 })();
