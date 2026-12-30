@@ -433,3 +433,21 @@ a#render-download.render-download{display:flex;width:100%;box-sizing:border-box;
 body:not(.is-owner) .style-choice.owner-only{display:none}
 .style-options .style-choice{flex:1 1 30%}
 #profile-view .quick-grid button#code-maker-toggle{grid-column:auto}
+
+/* Pop-ups: one look */
+.line-timing-dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:20px}
+.line-timing-dialog::backdrop{background:rgba(4,10,8,.68);backdrop-filter:blur(4px)}
+.line-timing-head strong{font:700 22px "Playfair Display",Georgia,serif}
+.line-timing-dialog button{min-height:44px;border-radius:999px}
+.line-timing-dialog button.primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.sleep-timer-dialog .sleep-timer-panel h3,.ui-sheet-head b{font-family:"Playfair Display",Georgia,serif;font-size:22px;line-height:1.3}
+#problem-dialog h3{margin:0 0 10px}
+.sleep-timer-dialog .sleep-timer-panel button.primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.sleep-timer-dialog:focus,.line-timing-dialog:focus{outline:none}
+.ui-sheet-list button[aria-selected=true]:focus{outline:none}
+#backup-panel .timing-toolbar button{font-size:13px}
+.time-columns{display:flex;gap:8px;margin:4px 0 12px;direction:ltr}
+.time-columns>div{flex:1;height:220px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px}
+.time-columns button{flex:none;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:inherit}
+.time-columns button[aria-selected=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:700}
+.ui-sheet .time-set{width:100%;min-height:48px;margin:0;border-radius:999px;background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
