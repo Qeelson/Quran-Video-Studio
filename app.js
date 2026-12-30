@@ -293,7 +293,7 @@ function showProblem(message,actions=[]){
   let box=$('#problem-dialog');
   if(!box){
     box=document.createElement('dialog');box.id='problem-dialog';box.className='sleep-timer-dialog tile-dialog';box.setAttribute('aria-label','Something needs attention');
-    box.innerHTML='<div class="sleep-timer-panel"><div class="problem-text" role="alert"></div><div class="problem-actions"></div><button type="button" class="secondary">Close</button></div>';
+    box.innerHTML='<div class="sleep-timer-panel"><div class="sleep-timer-heading"><h3>Please check this</h3></div><div class="problem-text" role="alert"></div><div class="problem-actions"></div><button type="button" class="secondary">Close</button></div>';
     box.querySelector('button').onclick=()=>box.close();
     document.body.append(box);
   }

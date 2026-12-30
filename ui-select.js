@@ -55,3 +55,14 @@
   }, true);
   window.addEventListener('popstate', close);
 })();
+
+// A pop-up opens without a ring around its first button. The ring still shows when moving with a keyboard.
+(() => {
+  const show = window.HTMLDialogElement?.prototype.showModal;
+  if (!show) return;
+  HTMLDialogElement.prototype.showModal = function () {
+    this.tabIndex = -1; this.autofocus = true;
+    show.call(this);
+    this.focus({ preventScroll: true });
+  };
+})();
