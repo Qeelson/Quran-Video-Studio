@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.drawable.Icon;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
@@ -24,6 +25,7 @@ public class QuranAlert extends BroadcastReceiver {
     private static final String QUIET = "qs_silent";
     private static final String ORIGINAL = "quran.alert.original";
     private static final String ENDS = "quran.alert.ends";
+    private static final String STOP = "quran.alert.STOP";
 
     static Notification prepare(Context context, int id, Notification notification) {
         if (Build.VERSION.SDK_INT < 26 || notification.getChannelId() == null) return notification;
@@ -40,7 +42,14 @@ public class QuranAlert extends BroadcastReceiver {
         ended.putExtra(ENDS, System.currentTimeMillis() + length);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        // The Stop button ends the ringing without opening the app.
+        Intent stop = new Intent(context, QuranAlert.class).setAction(STOP);
+        stop.putExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, id);
+        stop.putExtra(ORIGINAL, notification.clone());
+        Notification.Action button = new Notification.Action.Builder((Icon) null, "Stop",
+            PendingIntent.getBroadcast(context, id, stop, flags)).build();
         Notification ringing = Notification.Builder.recoverBuilder(context, notification.clone())
+            .addAction(button)
             .setTimeoutAfter(length)
             .setDeleteIntent(PendingIntent.getBroadcast(context, id, ended, flags))
             .build();
@@ -69,11 +78,12 @@ public class QuranAlert extends BroadcastReceiver {
         manager.createNotificationChannel(channel);
     }
 
-    /** Runs when a ringing reminder goes away. A swipe or tap before the time is up needs nothing. */
+    /** Runs on Stop, or when a ringing reminder goes away. A swipe or tap before the time is up needs nothing. */
     @Override
     @SuppressWarnings("deprecation")
     public void onReceive(Context context, Intent intent) {
-        if (Build.VERSION.SDK_INT < 26 || System.currentTimeMillis() < intent.getLongExtra(ENDS, Long.MAX_VALUE) - 1000) return;
+        boolean stopped = STOP.equals(intent.getAction());
+        if (Build.VERSION.SDK_INT < 26 || !stopped && System.currentTimeMillis() < intent.getLongExtra(ENDS, Long.MAX_VALUE) - 1000) return;
         Notification original = intent.getParcelableExtra(ORIGINAL);
         if (original == null) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
@@ -82,7 +92,10 @@ public class QuranAlert extends BroadcastReceiver {
             quiet.setSound(null, null);
             manager.createNotificationChannel(quiet);
         }
-        manager.notify(intent.getIntExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, 0),
+        int id = intent.getIntExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, 0);
+        // Removing the ringing one first makes sure the sound stops.
+        if (stopped) manager.cancel(id);
+        manager.notify(id,
             Notification.Builder.recoverBuilder(context, original).setChannelId(QUIET).build());
     }
 }
