@@ -446,3 +446,8 @@ body:not(.is-owner) .style-choice.owner-only{display:none}
 .sleep-timer-dialog:focus,.line-timing-dialog:focus{outline:none}
 .ui-sheet-list button[aria-selected=true]:focus{outline:none}
 #backup-panel .timing-toolbar button{font-size:13px}
+.time-columns{display:flex;gap:8px;margin:4px 0 12px;direction:ltr}
+.time-columns>div{flex:1;height:220px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px}
+.time-columns button{flex:none;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:inherit}
+.time-columns button[aria-selected=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:700}
+.ui-sheet .time-set{width:100%;min-height:48px;margin:0;border-radius:999px;background:var(--primary);color:var(--on-primary);border-color:var(--primary)}

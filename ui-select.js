@@ -66,3 +66,64 @@
     this.focus({ preventScroll: true });
   };
 })();
+
+// Setting a time opens our own sheet instead of the phone's clock.
+(() => {
+  let sheet = null;
+  const h12 = new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions().hour12 !== false;
+  const two = n => String(n).padStart(2, '0');
+  const close = () => { sheet?.remove(); sheet = null; };
+  function open(input) {
+    close();
+    let [hour, minute] = (input.value || '06:00').split(':').map(Number);
+    sheet = document.createElement('div');
+    sheet.className = 'ui-sheet time-sheet';
+    sheet.innerHTML = '<div class="ui-sheet-box" role="dialog" aria-modal="true" aria-label="Set time"><div class="ui-sheet-head"><b></b><button type="button" class="ui-sheet-close" aria-label="Close">✕</button></div>' +
+      '<div class="time-columns"></div><button type="button" class="primary time-set">Set time</button></div>';
+    const title = sheet.querySelector('b'), columns = sheet.querySelector('.time-columns');
+    const show = () => { title.textContent = h12 ? (hour % 12 || 12) + ':' + two(minute) + (hour < 12 ? ' AM' : ' PM') : two(hour) + ':' + two(minute); };
+    const column = (name, items, chosen, pick) => {
+      const list = document.createElement('div');
+      list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', name);
+      items.forEach(([value, text]) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = text; b.setAttribute('role', 'option');
+        b.setAttribute('aria-selected', String(value === chosen));
+        b.onclick = () => { list.querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', String(x === b))); pick(value); show(); };
+        list.append(b);
+      });
+      columns.append(list);
+    };
+    const range = (n, value, text) => Array.from({ length: n }, (_, i) => [value(i), text(i)]);
+    column('Hour', h12 ? range(12, i => i + 1, i => String(i + 1)) : range(24, i => i, two), h12 ? hour % 12 || 12 : hour,
+      v => { hour = h12 ? v % 12 + (hour < 12 ? 0 : 12) : v; });
+    column('Minute', range(60, i => i, two), minute, v => { minute = v; });
+    if (h12) column('AM or PM', [[0, 'AM'], [12, 'PM']], hour < 12 ? 0 : 12, v => { hour = hour % 12 + v; });
+    show();
+    sheet.querySelector('.ui-sheet-close').onclick = close;
+    sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
+    sheet.querySelector('.time-set').onclick = () => {
+      input.value = two(hour) + ':' + two(minute);
+      close();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    (input.closest('dialog[open]') || document.body).append(sheet);
+    sheet.querySelectorAll('.time-columns > div').forEach(list => {
+      const chosen = list.querySelector('[aria-selected="true"]');
+      if (chosen) list.scrollTop = chosen.offsetTop - list.offsetTop - list.clientHeight / 2 + chosen.offsetHeight / 2;
+    });
+  }
+  const target = e => { const t = e.target.closest?.('input[type="time"]'); return t && !t.disabled ? t : null; };
+  // A read-only field never brings up the phone's clock.
+  ['pointerdown', 'touchstart', 'focusin'].forEach(type => document.addEventListener(type, e => { const t = target(e); if (t) t.readOnly = true; }, true));
+  document.addEventListener('click', e => { const t = target(e); if (t) { e.preventDefault(); t.readOnly = true; t.blur(); open(t); } }, true);
+  document.addEventListener('keydown', e => {
+    if (sheet && e.key === 'Escape') { e.preventDefault(); close(); return; }
+    const t = target(e);
+    if (t && ['Enter', ' '].includes(e.key)) { e.preventDefault(); open(t); }
+  }, true);
+  // Back, or closing the window underneath, takes the sheet with it.
+  window.addEventListener('popstate', close);
+  document.addEventListener('close', close, true);
+})();
