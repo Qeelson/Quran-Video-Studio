@@ -409,3 +409,18 @@ body.azkar-counting .main>footer{display:none}
 #app-grid #about-toggle{order:1}
 #profile-view .quick-grid button:last-child:nth-child(odd){grid-column:1/-1}
 .listen-downloads{display:flex;align-items:center;gap:8px;margin:0 0 12px auto}.listen-downloads svg{width:18px;height:18px}
+
+/* Zakat */
+#zakat-view .panel{margin-bottom:12px}
+#zakat-view h3{margin:6px 0 0;font-size:16px}
+#zakat-view label small{opacity:.72;font-size:12px;line-height:1.45}
+#zakat-view summary{cursor:pointer;font-weight:700;min-height:32px}
+#zakat-view input[type=date],#zakat-view .zakat-record input,#fitr-form input{width:100%;box-sizing:border-box;min-height:44px;margin:0;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:inherit}
+#fitr-form,.zakat-record form{display:grid;gap:10px}
+.zakat-date,#fitr-form label{display:grid;gap:6px;font-size:13px}
+#zakat-view .zakat-check{display:flex;align-items:center;gap:10px}
+#zakat-view .zakat-check input{width:22px;height:22px;min-height:22px;flex:none;margin:0}
+.zakat-actions{display:flex;gap:8px}
+.zakat-actions button{flex:1;margin:0}
+.zakat-record{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.zakat-record p{margin:0}
