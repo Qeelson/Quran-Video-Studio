@@ -45,6 +45,8 @@
   let loadedTextEdition = '', loadedReciterId = '';
   let tracks = [], tracksKey = '', wantPlay = false, repeatMode = 'off', lastSaved = 0, pendingSeek = 0;
   let sleepTimer = null;
+  // Page repeat: the page being repeated, which Surah of it is playing and how many rounds are left.
+  let pageRun = null, pageTimes = 3, switchingPart = false;
 
   const reciterId = () => profile().reciter || readStudioReciter() || 'abu-bakr-shatri';
   function readStudioReciter() {
@@ -532,6 +534,7 @@
     }
     renderSleepTimer();
     $('#sleep-timer-dialog')?.close();
+    $('#repeat-menu')?.close();
     status('');
   }
   function recordSleepAyah(detail) {
@@ -604,6 +607,7 @@
     const ended = () => {
       if (mine !== run) return;
       if (repeatMode === 'ayah') { whole.currentTime = timed ? track.segmentStartMs / 1000 : 0; whole.play(); return; }
+      if (repeatMode === 'page' && (timed || index >= pageEnd())) return pagePartDone();
       if (!timed && index + 1 < verses.length) return playPlain(index + 1);
       if (repeatMode === 'surah') return playPlain(0);
       finishSurah();
@@ -617,6 +621,7 @@
         const now = whole.currentTime * 1000;
         const playing = tracks.find(t => t.numberInSurah === verses[current]?.numberInSurah);
         if (repeatMode === 'ayah' && playing && now >= playing.segmentEndMs) { whole.currentTime = playing.segmentStartMs / 1000; return; }
+        if (repeatMode === 'page' && current >= pageEnd() && playing && now >= playing.segmentEndMs) return pagePartDone();
         const found = tracks.find(t => now >= t.segmentStartMs && now < t.segmentEndMs);
         const i = found ? verses.findIndex(v => v.numberInSurah === found.numberInSurah) : -1;
         if (i >= 0 && i !== current) { select(i, true); setMediaSession(); heard(i); }
@@ -633,7 +638,7 @@
     timeline.forEach(item => { try { item.source.stop(); } catch (e) {} });
     timeline = []; filling = false;
   }
-  function stop() { pauseSleepTimer(); clearSleepTimer(); silence(); wantPlay = false; buffers.clear(); tracksKey = ''; status(''); updatePlayButton(); stopNativePlayback(); }
+  function stop() { if (!switchingPart) { pauseSleepTimer(); clearSleepTimer(); } silence(); wantPlay = false; buffers.clear(); tracksKey = ''; status(''); updatePlayButton(); stopNativePlayback(); }
   function pause() {
     if (!wantPlay) return;
     const item = playingItem();
@@ -663,7 +668,7 @@
     timeline.push({ index, source, when, offset, end:data.end, until, over:data.segment?until:when+(data.buffer.duration-offset) });
   }
   const firstIndex = () => verses.length > 1 && verses[0].numberInSurah === 0 && !tracks.some(t => t.numberInSurah === 0) && tracks.length ? 1 : 0;
-  const following = index => repeatMode === 'ayah' ? index : repeatMode === 'surah' && index + 1 >= verses.length ? firstIndex() : index + 1;
+  const following = index => repeatMode === 'page' && index >= pageEnd() ? verses.length : repeatMode === 'ayah' ? index : repeatMode === 'surah' && index + 1 >= verses.length ? firstIndex() : index + 1;
   async function fill() {
     if (filling) return;
     filling = true;
@@ -691,9 +696,60 @@
     while (timeline.length > 1 && timeline[0] !== item && timeline[0].over < ctx.currentTime) timeline.shift();
     if (Date.now() - lastSaved > 2000) { lastSaved = Date.now(); remember(positionIn(item)); }
     const last = timeline[timeline.length - 1];
-    if (repeatMode !== 'surah' && nextIndex >= verses.length && ctx.currentTime >= last.over) return finishSurah();
+    if (repeatMode !== 'surah' && nextIndex >= verses.length && ctx.currentTime >= last.over) return repeatMode === 'page' ? pagePartDone() : finishSurah();
     status(ctx.currentTime > last.over ? 'Loading the next verses…' : '');
     fill();
+  }
+  const canRepeatPage = () => !wholeReciter() && QuranData.textEditionForReciter(reciterId()) === 'hafs' && !!window.QuranMushaf?.pageParts;
+  const part = () => pageRun?.parts[pageRun.at];
+  const indexOfAyah = ayah => verses.findIndex(v => Number(v.numberInSurah) === ayah);
+  const pageEnd = () => { const i = part()?.surah === surah ? indexOfAyah(part().to) : -1; return i < 0 ? verses.length - 1 : i; };
+  function pageNote() {
+    if (repeatMode !== 'page' || !pageRun) return;
+    $('#repeat-state').textContent = 'Repeating page ' + pageRun.page + (pageTimes ? ' · ' + (pageTimes - pageRun.left + 1) + ' of ' + pageTimes : ' until you stop');
+  }
+  // Makes sure the page being repeated is the one that holds this verse.
+  async function findPage(index) {
+    const ayah = Math.max(1, Number(verses[index]?.numberInSurah) || 1);
+    let at = pageRun ? pageRun.parts.findIndex(x => x.surah === surah && ayah >= x.from && ayah <= x.to) : -1;
+    if (at < 0) {
+      const found = await QuranMushaf.pageParts(surah, ayah).catch(() => null);
+      if (!found) { status('Page repeat is not ready. Check your connection and try again.'); return false; }
+      pageRun = { ...found, left: pageTimes || Infinity };
+      at = found.parts.findIndex(x => x.surah === surah);
+    }
+    pageRun.at = at;
+    pageNote();
+    return true;
+  }
+  // Opens the Surah of this part of the page and plays or shows its first verse there.
+  async function startPart(playing) {
+    const { surah: number, from } = part();
+    if (number !== surah) {
+      switchingPart = true;
+      try { await open(number, from, 'listen', document.body.dataset.view !== 'reader'); }
+      finally { switchingPart = false; }
+      if (surah !== number) return;
+    }
+    // From the first verse of a Surah, its Bismillah comes too.
+    const index = from === 1 ? (tracksKey === surah + ':' + reciterId() ? firstIndex() : 0) : indexOfAyah(from);
+    if (index < 0) return;
+    pendingSeek = 0;
+    if (playing) return play(index);
+    silence(); select(index, true); remember(0);
+  }
+  function pagePartDone() {
+    silence();
+    if (!pageRun) return;
+    if (++pageRun.at >= pageRun.parts.length) {
+      pageRun.at = 0;
+      if (--pageRun.left <= 0) {
+        wantPlay = false; updatePlayButton(); stopNativePlayback(); setRepeat('off'); status('Page repeat finished.');
+        return;
+      }
+    }
+    pageNote();
+    return startPart(true);
   }
   async function neighbour(by) {
     const held = (await QuranData.surahsForReciter(reciterId())).map(s => Number(s.number));
@@ -716,6 +772,7 @@
     window.AyahPlayer?.stop();
     if (wholeReciter()) return playWhole(time);
     mode = 'listen'; applyReaderSettings();
+    if (repeatMode === 'page' && !await findPage(index)) setRepeat('off');
     await prepareNativePlayback();
     silence();
     // Must happen during the tap, or phones keep the sound blocked.
@@ -744,7 +801,7 @@
       }
       if (plainKey === reciterId() || tracks.some(t => Number.isFinite(t.segmentStartMs))) return playPlain(current, time);
       const batch = [];
-      for (let i = current; batch.length < FIRST_BATCH && i < verses.length; i++) { batch.push(i); if (repeatMode === 'ayah') break; }
+      for (let i = current; batch.length < FIRST_BATCH && i < verses.length; i++) { batch.push(i); if (repeatMode === 'ayah' || repeatMode === 'page' && i >= pageEnd()) break; }
       let done = 0, cursor = 0;
       const worker = async () => {
         while (cursor < batch.length && mine === run) {
@@ -1109,9 +1166,14 @@
   document.addEventListener('quran:ayah-played', event => recordSleepAyah(event.detail));
   $('#player-prev').onclick = () => step(-1);
   $('#player-next').onclick = () => step(1);
-  const REPEAT = { off: ['🔁', 'Repeat off', ''], ayah: ['🔂', 'Repeating this ayah', 'Repeating this ayah'], surah: ['🔁', 'Repeating this Surah', 'Repeating this Surah'] };
+  const REPEAT = { off: ['🔁', 'Repeat off', ''], ayah: ['🔂', 'Repeating this ayah', 'Repeating this ayah'], surah: ['🔁', 'Repeating this Surah', 'Repeating this Surah'], page: ['🔁', 'Repeating this page', 'Repeating this page'] };
   function showRepeatMenu(open) {
-    $('#repeat-menu').hidden = !open;
+    const menu = $('#repeat-menu');
+    if (open && !menu.open) menu.showModal();
+    if (!open && menu.open) menu.close();
+    // Page repeat needs verse timing and the Hafs page layout.
+    $('[data-repeat="page"]').hidden = !canRepeatPage();
+    $('#repeat-times').hidden = !open || repeatMode !== 'page';
     $('#player-repeat').setAttribute('aria-expanded', String(open));
   }
   function setRepeat(choice) {
@@ -1121,21 +1183,39 @@
     button.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#i-' + (choice === 'ayah' ? 'repeat-one' : 'repeat') + '"/></svg>'; button.setAttribute('aria-label', name); button.setAttribute('aria-pressed', String(choice !== 'off'));
     $('#repeat-state').textContent = note;
     document.querySelectorAll('[data-repeat]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.repeat === choice)));
+    $('#repeat-times').hidden = true;
+    if (choice !== 'page') pageRun = null;
     if (!changed) return;
     // Repeating a Surah starts again from its first ayah.
     if (choice === 'surah') { if (wantPlay) play(firstIndex()); else { silence(); pendingSeek = 0; select(firstIndex(), true); remember(0); } return; }
     requeue();
   }
-  $('#player-repeat').onclick = () => showRepeatMenu($('#repeat-menu').hidden);
+  // Page repeat starts again from the top of the page being read.
+  async function repeatPage(times) {
+    pageTimes = times; pageRun = null;
+    const playing = wantPlay;
+    setRepeat('page');
+    showRepeatMenu(false);
+    if (await findPage(current)) { pageRun.at = 0; pageNote(); await startPart(playing); }
+    else setRepeat('off');
+  }
+  $('#player-repeat').onclick = () => showRepeatMenu(true);
+  $('#repeat-menu').addEventListener('close', () => $('#player-repeat').setAttribute('aria-expanded', 'false'));
   $('#repeat-menu').addEventListener('click', event => {
+    if (event.target === $('#repeat-menu')) return showRepeatMenu(false);
+    const times = event.target.closest('[data-times]');
+    if (times) return repeatPage(Number(times.dataset.times));
     const button = event.target.closest('[data-repeat]');
-    if (button) { setRepeat(button.dataset.repeat); showRepeatMenu(false); }
+    if (!button) return;
+    if (button.dataset.repeat === 'page') { $('#repeat-times').hidden = false; return; }
+    setRepeat(button.dataset.repeat); showRepeatMenu(false);
   });
   document.addEventListener('quran:inline-play', () => { if (wantPlay) pause(); });
   document.addEventListener('quran:repeat-mode', event => setRepeat(event.detail?.mode));
   $('#listen-reciter').addEventListener('change', async e => {
     const selected = e.target.value, playing = wantPlay;
     save({ reciter: selected });
+    if (repeatMode === 'page' && !canRepeatPage()) setRepeat('off');
     silence(); buffers.clear(); tracksKey = ''; pendingSeek = 0;
     try {
       const available = await QuranData.surahsForReciter(selected);
