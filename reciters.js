@@ -40,14 +40,14 @@
   }
 
   /* ---------- the list ---------- */
-  function card(item){
-    const star=favourites().includes(item.id),count=saved(item.id);
-    const labels=[riwayah(item),style(item),window.QuranSplit?.timed(item.id)?'Word timing':'',count?count+' downloaded':'',item.id===defaultId()?'Default':''].filter(Boolean);
-    return '<div class="rc-card"><button type="button" class="rc-sample" data-rc-sample="'+esc(item.id)+'" aria-label="Play sample">▶</button>'+
-      '<button type="button" class="rc-open" data-listen-reciter="'+esc(item.id)+'"><b>'+esc(item.name)+'</b>'+(item.arabicName?'<small dir="rtl">'+esc(item.arabicName)+'</small>':'')+
-      '<span class="rc-labels">'+labels.map(l=>'<i>'+esc(l)+'</i>').join('')+'</span></button>'+
-      '<button type="button" class="rc-star" data-rc-star="'+esc(item.id)+'" aria-pressed="'+star+'" aria-label="Favourite">'+(star?'★':'☆')+'</button></div>';
+  // The list shows names only. Samples, favourites and the recitation are on the reciter's own screen.
+  function card(who){
+    const only=who.items.length===1?who.items[0]:null;
+    const arabic=who.items.find(item=>item.arabicName)?.arabicName.replace(/\s*\(.*?\)/g,'');
+    return '<div class="rc-card"><button type="button" class="rc-open" '+(only?'data-listen-reciter="'+esc(only.id)+'"':'data-rc-person="'+esc(who.key)+'" aria-haspopup="dialog"')+'><b>'+esc(who.name)+'</b>'+
+      (arabic?'<small dir="rtl">'+esc(arabic)+'</small>':'')+'</button></div>';
   }
+
   /* ---------- one card for each reciter ---------- */
   // Different spellings and styles of the same reciter are brought together. Names that may be two people stay apart.
   const SAME=[[/abdulbasit/,'Abdul Basit Abdul Samad'],[/hussary/,'Mahmoud Khalil Al-Hussary'],[/minshaw/,'Mohamed Siddiq Al-Minshawi'],
@@ -63,20 +63,13 @@
     for(const item of items){const who=person(item);if(!people.has(who.key))people.set(who.key,{...who,items:[]});people.get(who.key).items.push(item)}
     return [...people.values()];
   }
-  function personCard(who){
-    if(who.items.length===1)return card(who.items[0]);
-    const star=who.items.some(item=>favourites().includes(item.id)),count=who.items.filter(item=>saved(item.id)>0).length;
-    const arabic=who.items.find(item=>item.arabicName)?.arabicName.replace(/\s*\(.*?\)/g,'');
-    const labels=[who.items.length+' recitations',count?count+' downloaded':'',who.items.some(item=>item.id===defaultId())?'Default':''].filter(Boolean);
-    return '<div class="rc-card"><button type="button" class="rc-open" data-rc-person="'+esc(who.key)+'" aria-haspopup="dialog"><b>'+(star?'★ ':'')+esc(who.name)+'</b>'+
-      (arabic?'<small dir="rtl">'+esc(arabic)+'</small>':'')+'<span class="rc-labels">'+labels.map(l=>'<i>'+esc(l)+'</i>').join('')+'</span></button><span aria-hidden="true">›</span></div>';
-  }
-
   /* ---------- choosing a recitation ---------- */
   let choosing=null; // {key, ids}
+  const recitation=item=>[/\[([^\]]+)\]/.exec(item.name)?.[1]||riwayah(item),style(item)].filter(Boolean).join(', ');
+  const describe=item=>({name:person(item).name,recitation:recitation(item)+(item.total<114?' · '+item.total+' Surahs':'')});
   function choice(item){
     const star=favourites().includes(item.id),count=saved(item.id);
-    const title=[/\[([^\]]+)\]/.exec(item.name)?.[1]||riwayah(item),style(item)].filter(Boolean).join(', ');
+    const title=recitation(item);
     const labels=[item.source==='mp3quran-surah'?'Whole Surah':'Verse by verse',item.total<114?item.total+' Surahs':'',
       window.QuranSplit?.timed(item.id)?'Word timing':'',count?count+' downloaded':'',item.id===defaultId()?'Default':''].filter(Boolean);
     return '<div class="rc-choice"><button type="button" class="rc-sample" data-rc-sample="'+esc(item.id)+'" aria-label="Play sample">▶</button>'+
@@ -138,8 +131,8 @@
     shown.sort((a,b)=>starred(b)-starred(a));
     const used=show==='all'&&!q&&!chosen?recent().map(byId).filter(Boolean):[];
     const empty=q?'No reciter matches that search.':show==='favourites'?'Tap ☆ beside a reciter to keep them here.':show==='downloaded'?'Nothing downloaded yet. Open a reciter to save Surahs.':'No reciters are available right now.';
-    grid.innerHTML=(used.length?'<div class="rc-recent"><span>Recently used</span>'+used.map(item=>'<button type="button" data-listen-reciter="'+esc(item.id)+'">'+esc(item.name.replace(/\s*[\[(].*$/,''))+'</button>').join('')+'</div>':'')+
-      (shown.map(personCard).join('')||'<p class="reader-note">'+empty+'</p>');
+    grid.innerHTML=(used.length?'<div class="rc-recent"><span>Recently used</span>'+used.map(item=>'<button type="button" data-listen-reciter="'+esc(item.id)+'">'+esc(person(item).name)+'</button>').join('')+'</div>':'')+
+      (shown.map(card).join('')||'<p class="reader-note">'+empty+'</p>');
     marks();
   }
 
@@ -220,5 +213,5 @@
   });
   // Leaving the reciter pages ends the sample.
   document.addEventListener('viewchange',event=>{if(event.detail!=='listen'){$('#rc-choose')?.close();stop()}});
-  window.QuranReciters={render,page,mark,stop};
+  window.QuranReciters={render,page,describe,mark,stop};
 })();
