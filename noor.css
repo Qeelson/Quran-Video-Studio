@@ -430,3 +430,6 @@ body:not(.is-ramadan) #home-view [data-go="stage4"]{display:none}
 .s1-tabs button[aria-pressed=true]{color:var(--primary);border-bottom-color:var(--primary)}
 a#render-download.render-download{display:flex;width:100%;box-sizing:border-box;background:var(--primary);color:var(--on-primary)}
 .settings-panel .field-group[hidden]{display:none}
+body:not(.is-owner) .style-choice.owner-only{display:none}
+.style-options .style-choice{flex:1 1 30%}
+#profile-view .quick-grid button#code-maker-toggle{grid-column:auto}

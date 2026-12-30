@@ -221,7 +221,17 @@
     if (!open && box.open) box.close();
     $('#code-maker-toggle').setAttribute('aria-expanded', String(box.open));
   }
+  // Extra subtitle styles for the owner's own phone.
+  function ownerStyles() {
+    const owner = isOwner();
+    document.body.classList.toggle('is-owner', owner);
+    const select = $('#pref-style');
+    if (!owner || !select || select.querySelector('[value="glass"]')) return;
+    [['glass', 'Glass'], ['spotlight', 'Spotlight'], ['lower', 'Lower Third']].forEach(([value, text]) => select.add(new Option(text, value)));
+    try { const saved = JSON.parse(localStorage.getItem('quranStudioPreferences') || '{}').style; if (saved) select.value = saved; } catch (e) {}
+  }
   function codeMaker(show) {
+    ownerStyles();
     let card = $('#code-maker');
     if (!card) {
       if (!show && !ownerKeyFile()) return;
@@ -325,6 +335,7 @@
     if (taps === 7) { codeMaker(true); openMaker(true); }
   });
 
+  ownerStyles();
   new MutationObserver(() => { guard(); if (document.body.dataset.view === 'profile') codeMaker(); else openMaker(false); })
     .observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
   guard();
