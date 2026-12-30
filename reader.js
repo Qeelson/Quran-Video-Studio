@@ -534,6 +534,7 @@
     }
     renderSleepTimer();
     $('#sleep-timer-dialog')?.close();
+    $('#repeat-menu')?.close();
     status('');
   }
   function recordSleepAyah(detail) {
@@ -1167,7 +1168,9 @@
   $('#player-next').onclick = () => step(1);
   const REPEAT = { off: ['🔁', 'Repeat off', ''], ayah: ['🔂', 'Repeating this ayah', 'Repeating this ayah'], surah: ['🔁', 'Repeating this Surah', 'Repeating this Surah'], page: ['🔁', 'Repeating this page', 'Repeating this page'] };
   function showRepeatMenu(open) {
-    $('#repeat-menu').hidden = !open;
+    const menu = $('#repeat-menu');
+    if (open && !menu.open) menu.showModal();
+    if (!open && menu.open) menu.close();
     // Page repeat needs verse timing and the Hafs page layout.
     $('[data-repeat="page"]').hidden = !canRepeatPage();
     $('#repeat-times').hidden = !open || repeatMode !== 'page';
@@ -1196,8 +1199,10 @@
     if (await findPage(current)) { pageRun.at = 0; pageNote(); await startPart(playing); }
     else setRepeat('off');
   }
-  $('#player-repeat').onclick = () => showRepeatMenu($('#repeat-menu').hidden);
+  $('#player-repeat').onclick = () => showRepeatMenu(true);
+  $('#repeat-menu').addEventListener('close', () => $('#player-repeat').setAttribute('aria-expanded', 'false'));
   $('#repeat-menu').addEventListener('click', event => {
+    if (event.target === $('#repeat-menu')) return showRepeatMenu(false);
     const times = event.target.closest('[data-times]');
     if (times) return repeatPage(Number(times.dataset.times));
     const button = event.target.closest('[data-repeat]');
