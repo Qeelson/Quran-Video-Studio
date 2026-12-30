@@ -84,6 +84,7 @@
       }
     }
     if (get('ramadan').on) (window.QuranRamadan?.upcoming() || []).forEach(n => list.push({ ...n, go: 'stage4' }));
+    const zakat = window.QuranZakat?.notice(); if (zakat) list.push(zakat);
     const ayah = get('ayah');
     if (ayah.on) list.push(...await ayahNotices(ayah.time));
     return list;

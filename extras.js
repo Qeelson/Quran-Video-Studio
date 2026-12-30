@@ -1,4 +1,4 @@
-// Search inside the Quran, the 99 Names and the Zakat calculator.
+// Search inside the Quran, and the 99 Names.
 (() => {
   const $ = s => document.querySelector(s);
   const make = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text != null) el.textContent = text; return el; };
@@ -191,22 +191,4 @@
     card.append(make('small', null, String(i + 1)), word, make('b', null, sound), make('span', null, meaning));
     $('#names-list').append(card);
   });
-
-  /* ---------- Zakat ---------- */
-  const form = $('#zakat-form'), out = $('#zakat-result');
-  const money = n => n.toLocaleString('en', { maximumFractionDigits: 2 });
-  function zakat() {
-    const v = name => Math.max(0, Number(form.elements[name].value) || 0);
-    const basis = form.elements.basis.value, grams = basis === 'gold' ? 85 : 595, price = v(basis + 'Price');
-    const total = v('cash') + v('gold') * v('goldPrice') + v('silver') * v('silverPrice') + v('goods') + v('owed') - v('debts');
-    out.replaceChildren();
-    if (!price) return out.append(make('p', null, 'Enter today’s ' + basis + ' price per gram to see the result.'));
-    if ((v('gold') && !v('goldPrice')) || (v('silver') && !v('silverPrice'))) return out.append(make('p', null, 'Enter the price for the ' + (v('gold') && !v('goldPrice') ? 'gold' : 'silver') + ' you have.'));
-    const nisab = grams * price, due = total >= nisab;
-    out.append(make('small', null, due ? 'Zakat due (2.5%)' : 'No Zakat due'), make('strong', null, due ? money(total * 0.025) : '0'),
-      make('p', null, 'Your wealth after debts: ' + money(Math.max(0, total)) + '. Nisab (' + grams + ' g of ' + basis + '): ' + money(nisab) + '.'));
-  }
-  form.addEventListener('input', zakat);
-  form.addEventListener('submit', e => e.preventDefault());
-  zakat();
 })();
