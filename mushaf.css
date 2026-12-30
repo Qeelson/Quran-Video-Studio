@@ -73,19 +73,22 @@ body[data-view=reader] .reader-bar{padding-top:calc(6px + env(safe-area-inset-to
 .ui-sheet-list button:disabled{opacity:.5}
 .ui-sheet-box:has(.ui-sheet-search){height:78vh}
 
-/* The player wears the Mushaf's frame: a green border, a gold rule inside it and a small gold star on top. */
-#reader-view .player{border:2px solid var(--green);border-radius:22px;padding:11px 14px 10px;box-shadow:0 0 0 1px var(--card) inset,0 0 0 2px var(--accent-gold,var(--gold)) inset,var(--shadow);background:linear-gradient(180deg,var(--card),var(--inset))}
-#reader-view .player::before{content:"";position:absolute;top:-7px;left:50%;width:11px;height:11px;margin-left:-5.5px;transform:rotate(45deg);background:var(--accent-gold,var(--gold));border:2px solid var(--card);box-sizing:content-box;margin-top:-1px}
+/* A quiet card: one thin edge, so the controls stand out. */
+#reader-view .player{border:1px solid var(--line);border-radius:20px;padding:10px 12px;gap:6px;box-shadow:var(--shadow);background:linear-gradient(180deg,var(--card),var(--inset))}
 #reader-view .player-title{display:flex;flex-direction:column;min-width:0;line-height:1.25;text-align:left}
 #reader-view #player-surah{font-size:15px;color:var(--green)}
 #reader-view #player-verse{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
-#reader-view .player-info select{border-radius:999px}
+#reader-view .player-info select{border:0;background-color:transparent;box-shadow:none;text-align:right;font-size:12px}
+#reader-view .player-buttons{border-top:1px solid var(--line);padding-top:6px}
+#reader-view .player-buttons button:not(#player-play){border-color:transparent;background:transparent}
+/* A gold ring shows that repeat or the sleep timer is on. */
+#reader-view .player-buttons :is(#player-repeat,#sleep-timer-open)[aria-pressed=true]{border-color:var(--gold);background:var(--inset);box-shadow:0 0 0 2px var(--gold)}
 /* Sleep timer on the left, playback in the true centre, repeat on the right. */
 #reader-view .player-buttons{display:grid;grid-template-columns:1fr auto auto auto 1fr;column-gap:16px;align-items:center}
 #reader-view .player-buttons button{grid-row:1;margin:0}
 #reader-view #sleep-timer-open{grid-column:1;justify-self:start}
 #reader-view #player-prev{grid-column:2}
-#reader-view #player-play{grid-column:3;width:52px;height:52px;box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent-gold,var(--gold))}
+#reader-view #player-play{grid-column:3;width:48px;height:48px}
 #reader-view #player-next{grid-column:4}
 #reader-view #player-repeat{grid-column:5;justify-self:end}
 /* A slimmer top bar in the same colour as the notification bar. */
@@ -93,3 +96,4 @@ body[data-view=reader] #reader-view .reader-bar{padding-top:calc(4px + env(safe-
 body[data-view=reader] #reader-view .reader-row>button,body[data-view=reader] #reader-view .reader-row>select,body[data-view=reader] #reader-view #surah-jump,body[data-view=reader] #reader-view .segmented button{min-height:40px;padding-block:6px}
 #qm-save{position:fixed;z-index:60;transform:translateX(-50%);min-height:44px;padding:0 16px;border-radius:999px;border:1px solid #b58b45;background:var(--page-bg,#fdf8e8);color:var(--page-ink,#16120b);font-weight:700;white-space:nowrap;box-shadow:0 6px 18px #0005}
 #qm-save[hidden]{display:none}
+#reader-view .player .player-info select{background-color:transparent!important;border-color:transparent!important;box-shadow:none!important}
