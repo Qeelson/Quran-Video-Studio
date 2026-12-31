@@ -231,6 +231,14 @@ jobs:
 
           @CapacitorPlugin(name = "Downloads")
           public class DownloadsPlugin extends Plugin {
+            // How much room there is, so a large backup can be refused before it starts.
+            @PluginMethod
+            public void freeSpace(PluginCall call) {
+              JSObject result = new JSObject();
+              result.put("bytes", new android.os.StatFs(Environment.getExternalStorageDirectory().getPath()).getAvailableBytes());
+              call.resolve(result);
+            }
+
             // The web app sends the video in pieces: the first call creates the file,
             // later calls pass back its uri to append, and the last one sets done.
             @PluginMethod

@@ -524,3 +524,8 @@ body:not(.is-owner) .style-choice[data-style=classic]{display:none}
 .rc-title-row .rc-icon{flex:none;width:44px;height:44px;min-height:44px;margin:0;padding:0;border-radius:50%;font-size:19px}
 #rc-title-star[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 .rc-actions:has(#rc-status:empty):not(:has([data-rc-remove])):has(#rc-stop[hidden]){margin:0}
+.backup-choose{display:grid;gap:8px;margin-top:10px}
+.backup-choose[hidden]{display:none}
+.backup-choose label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;font-size:13px}
+.backup-choose input{width:18px;height:18px;margin:0;accent-color:var(--primary)}
+.backup-choose small{color:var(--muted);white-space:nowrap}
