@@ -27,7 +27,27 @@
     return {id:'surah:'+id,baseName:name,name:name+' ['+label+']'+(total<114?' · '+total+' Surahs':''),arabicName:'',source:'mp3quran-surah',
       server:'https://'+server,total,riwayahCodes,textEdition,mushafUrl:riwayahCodes.includes('khalaf_an_hamzah')?KHALAF_MUSHAF_URL:null,coverageSurahs:null};
   }));
-  // Mishary Alafasy's Khalaf recordings (18 Surahs), from archive.org.
+  // Verified complete Hafs recordings from MP3Quran. These are whole-Surah files,
+  // not verse-timed audio, so they are available in Listen but not video generation.
+  bundledReciters.push(
+    {id:'surah:raad-al-kurdi-hafs',baseName:'Raad Mohammad Al-Kurdi',name:'Raad Mohammad Al-Kurdi [Hafs an Asim]',arabicName:'رعد محمد الكردي',source:'mp3quran-surah',server:'https://cdn.mp3quran.net/audio/raad-kurdi/r1/',total:114,riwayahCodes:['hafs_an_asim'],textEdition:'hafs',coverageSurahs:null},
+    {id:'surah:peshawa-qadir-al-kurdi-hafs',baseName:'Peshawa Qadir Al-Kurdi',name:'Peshawa Qadir Al-Kurdi [Hafs an Asim]',arabicName:'پێشەوا قادر کوردی',source:'mp3quran-surah',server:'https://cdn.mp3quran.net/audio/peshawa-kurdi/r1/',total:114,riwayahCodes:['hafs_an_asim'],textEdition:'hafs',coverageSurahs:null},
+    {id:'surah:shirazad-taher-hafs',baseName:'Shirazad Abdulrahman Taher',name:'Shirazad Abdulrahman Taher [Hafs an Asim]',arabicName:'شيرزاد عبدالرحمن طاهر',source:'mp3quran-surah',server:'https://cdn.mp3quran.net/audio/shirzad-taher/r1/',total:114,riwayahCodes:['hafs_an_asim'],textEdition:'hafs',coverageSurahs:null}
+  );
+  // Abdul Hadi Al Kurdi: Way2Quran exposes verified per-Surah Hafs MP3s.
+  // These files are whole-Surah recordings, not verse-timed video sources.
+  bundledReciters.push({
+    id:'surah:abdulhadi-al-kurdi-hafs',baseName:'Abdulhadi Al-Kurdi',name:'Abdulhadi Al-Kurdi [Hafs an Asim]',
+    arabicName:'عبد الهادي الكردي',source:'mp3quran-surah',
+    server:'https://media.way2quran.com/abdul-hadi-al-kurdi/hafs-an-asim/',
+    total:114,riwayahCodes:['hafs_an_asim'],textEdition:'hafs',coverageSurahs:null
+  });
+  // Yusuf Othman Al-Kurdi: only full-Surah files confirmed on the first Way2Quran catalogue page.
+  // The other catalogue entries include selected passages, so they are deliberately excluded.
+  bundledReciters.push({id:'surah:yusuf-othman-al-kurdi-hafs',baseName:'Yusuf Othman Al-Kurdi',name:'Yusuf Othman Al-Kurdi [Hafs an Asim] · 9 Surahs',
+    arabicName:'يوسف عثمان الكردي',source:'mp3quran-surah',server:'https://media.way2quran.com/yusuf-othman-al-kurdi/hafs-an-asim/',
+    total:9,surahList:[1,2,8,12,13,14,18,19,20],riwayahCodes:['hafs_an_asim'],textEdition:'hafs',coverageSurahs:null});
+    // Mishary Alafasy's Khalaf recordings (18 Surahs), from archive.org.
   bundledReciters.push({id:'surah:alafasy-khalaf',baseName:'Mishary Alafasy',name:'Mishary Alafasy [Khalaf an Hamzah] · 18 Surahs',arabicName:'مشاري العفاسي',
     source:'mp3quran-surah',server:'https://archive.org/download/rabieaa32475347347347347/',total:18,surahList:[19,20,36,37,51,52,53,77,79,85,86,89,91,92,93,95,100,103],
     riwayahCodes:['khalaf_an_hamzah'],textEdition:null,mushafUrl:KHALAF_MUSHAF_URL,coverageSurahs:null});
@@ -392,5 +412,64 @@
     const bismillah=hasBismillah(surahNumber)?{number:1,numberInSurah:0,audioUrl:'https://the-quran-project.github.io/Quran-Audio/Data/'+edition.id+'/1_1.mp3',audioSecondary:[]}:null;
     return {edition,surahNumber,ayahs,bismillah};
   }
-  window.QuranData={rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
+  /* ---------- whole-Surah recordings in the video studio ---------- */
+  // They need the start and end of each ayah: the reader's own taps first, then
+  // MP3Quran's published timings for exactly the same audio folder.
+  const AYAH_MARKS='quranStudioAyahMarks',READY_API='https://mp3quran.net/api/v3/ayat_timing';
+  const allMarks=()=>{try{return JSON.parse(localStorage.getItem(AYAH_MARKS))||{}}catch(error){return {}}};
+  const ayahMarks=(id,surah)=>allMarks()[id+'|'+surah]||{};
+  function saveAyahMarks(id,surah,marks){
+    const all=allMarks(),key=id+'|'+surah;
+    if(Object.keys(marks).length)all[key]=marks;else delete all[key];
+    try{localStorage.setItem(AYAH_MARKS,JSON.stringify(all));return true}catch(error){return false}
+  }
+  const folderKey=url=>String(url||'').toLowerCase().replace(/^https?:\/\/(www\.)?/,'').replace(/\/+$/,'');
+  const wholeEdition=id=>availableReciters.find(item=>item.id===String(id)&&item.source==='mp3quran-surah');
+  const wholeUrl=(edition,surah)=>edition.server+String(surah).padStart(3,'0')+'.mp3';
+  let reads=null,readList=[];
+  function readyReads(){
+    reads=reads||fetch(READY_API+'/reads',{signal:AbortSignal.timeout?.(12000)})
+      .then(response=>{if(!response.ok)throw new Error('timings');return response.json()})
+      .then(data=>readList=Array.isArray(data)?data:(data.reads||data.data||[]))
+      .catch(()=>{reads=null;return []});
+    return reads;
+  }
+  const readFor=(edition,list)=>list.find(read=>folderKey(read.folder_url)===folderKey(edition.server));
+  async function readyTiming(edition,surah){
+    const read=readFor(edition,await readyReads());
+    if(!read)return null;
+    try{
+      const response=await fetch(READY_API+'?surah='+Number(surah)+'&read='+read.id,{cache:'force-cache',signal:AbortSignal.timeout?.(15000)});
+      if(!response.ok)return null;
+      const data=await response.json();
+      const rows=(Array.isArray(data)?data:(data.ayat_timing||data.data||[]))
+        .map(row=>({ayah:Number(row.ayah),start:Number(row.start_time),end:Number(row.end_time)}))
+        .filter(row=>Number.isFinite(row.ayah)&&row.end>row.start);
+      return rows.some(row=>row.ayah>0)?rows:null;
+    }catch(error){return null}
+  }
+  // What the reciter list in the studio says about each recording.
+  function studioNote(item){
+    if(item.source!=='mp3quran-surah')return '';
+    if(!item.textEdition)return 'listen only';
+    return readFor(item,readList)?'ready':'tap to mark';
+  }
+  async function studioRecitation(surahNumber,editionId){
+    const edition=wholeEdition(editionId);
+    if(!edition)return recitation(surahNumber,editionId);
+    const audioUrl=wholeUrl(edition,surahNumber);
+    const track=(number,start,end)=>({numberInSurah:number,audioUrl,audioSecondary:[],segmentStartMs:start,segmentEndMs:end});
+    const marked=Object.entries(ayahMarks(edition.id,surahNumber))
+      .filter(([,span])=>Number.isFinite(span[1])&&span[1]>span[0])
+      .map(([number,span])=>track(Number(number),span[0],span[1])).sort((a,b)=>a.numberInSurah-b.numberInSurah);
+    const ready=await readyTiming(edition,surahNumber);
+    const rows=new Map((ready||[]).filter(row=>row.ayah>0).map(row=>[row.ayah,track(row.ayah,row.start,row.end)]));
+    marked.forEach(item=>rows.set(item.numberInSurah,item));
+    if(!rows.size){const error=new Error('This recording needs ayah marks first. Tap “Mark ayahs” under the reciter.');error.needsMarks=true;throw error}
+    const ayahs=[...rows.values()].sort((a,b)=>a.numberInSurah-b.numberInSurah);
+    const first=ready&&rows.get(1)&&!marked.some(item=>item.numberInSurah===1)?rows.get(1).segmentStartMs:0;
+    const bismillah=first>700&&hasBismillah(surahNumber)?track(0,0,first):null;
+    return {edition,surahNumber,ayahs,bismillah,partial:!ready};
+  }
+  window.QuranData={studioRecitation,studioNote,readyReads,ayahMarks,saveAyahMarks,wholeUrl,rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
 })();

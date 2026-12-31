@@ -33,6 +33,7 @@ jobs:
           node --check split.js
           node --check reciters.js
           node --check timing-editor.js
+          node --check studio-marks.js
           node --check welcome.js
           node --check toolbar.js
           node --check mode.js

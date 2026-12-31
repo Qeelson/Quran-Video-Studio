@@ -101,7 +101,7 @@
     audio=null;plan=null;list.replaceChildren();now.replaceChildren();tapButton.disabled=true;playButton.disabled=true;
     status.textContent='Loading the recitation…';
     try{
-      const [recitation]=await Promise.all([QuranData.recitation(surah(),reciter()),QuranSplit.load(reciter())]);
+      const [recitation]=await Promise.all([QuranData.studioRecitation(surah(),reciter()),QuranSplit.load(reciter())]);
       const track=recitation.ayahs.find(item=>Number(item.numberInSurah)===ayah);
       if(!track)throw new Error('No audio for this ayah.');
       let buffer=null;
