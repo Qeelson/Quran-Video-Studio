@@ -3,6 +3,10 @@
 .qm-page{background:var(--page-bg,#fdf8e8);color:var(--page-ink,#16120b);border:3px solid #2f7a54;border-radius:6px;padding:4px;box-shadow:0 8px 28px #0004;touch-action:pan-y;user-select:none}
 .qm-frame{border:6px solid transparent;border-image:repeating-linear-gradient(45deg,#2f7a54 0 5px,#d9b45a 5px 10px,#a93a32 10px 13px,#d9b45a 13px 18px) 6;padding:2px}
 .qm-head{display:flex;justify-content:space-between;gap:8px;font:700 14px/1.9 Amiri,serif;border:1px solid #b58b45;padding:0 10px;color:var(--page-title,#4a3a14)}
+/* The opening Surah's name sits in the middle of the top box, which keeps its height. */
+.qm-head.qm-opens{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.qm-head.qm-opens span:first-child{grid-column:2;grid-row:1;font-size:18px;line-height:26.6px;height:26.6px;white-space:nowrap}
+.qm-head.qm-opens span:last-child{grid-column:3;grid-row:1;justify-self:end}
 .qm-body{border:1px solid #b58b45;margin:4px 0;padding:6px clamp(4px,1.6vw,14px);direction:rtl;--qm-size:20px}
 .qm-line{text-align:center;white-space:nowrap;line-height:1.9;font-size:var(--qm-size)}
 .qm-text > span{display:inline-block}
@@ -79,7 +83,7 @@ body[data-view=reader] .reader-bar{padding-top:calc(6px + env(safe-area-inset-to
 #reader-view #player-surah{font-size:15px;color:var(--green)}
 #reader-view #player-verse{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
 #reader-view .player-info select{border:0;background-color:transparent;box-shadow:none;text-align:right;font-size:12px}
-#reader-view .player-buttons{border-top:1px solid var(--line);padding-top:6px}
+#reader-view .player-buttons{padding-top:2px}
 #reader-view .player-buttons button:not(#player-play){border-color:transparent;background:transparent}
 /* A gold ring shows that repeat or the sleep timer is on. */
 #reader-view .player-buttons :is(#player-repeat,#sleep-timer-open)[aria-pressed=true]{border-color:var(--gold);background:var(--inset);box-shadow:0 0 0 2px var(--gold)}

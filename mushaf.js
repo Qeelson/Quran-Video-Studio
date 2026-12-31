@@ -78,7 +78,9 @@ window.QuranMushaf = (() => {
   }
   function html(page, nameOf) {
     const juz = JUZ.filter(start => start <= page).length;
-    const lines = layout[page - 1].map(line => {
+    // A Surah that opens the page is named in the top box, so its large banner is left out.
+    const opens = layout[page - 1][0]?.[0] === 'h' ? layout[page - 1][0][1] : 0;
+    const lines = layout[page - 1].slice(opens ? 1 : 0).map(line => {
       if (line[0] === 'h') return '<div class="qm-line qm-surah"><span>' + nameOf(line[1]) + '</span></div>';
       if (line.g) return riwayahLine(line);
       if (line[0] === 'b') return '<div class="qm-line qm-basmala" data-s="' + line[2] + '" data-a="0"' + (edition === 'hafs' ? '' : ' style="font-family:qm-' + edition + '"') + '>' + line[1] + '</div>';
@@ -86,7 +88,7 @@ window.QuranMushaf = (() => {
         line.map(g => '<i data-s="' + g[0] + '" data-a="' + g[1] + '"' + (g[3] ? ' class="qm-allah"' : '') + '>' + g[2] + '</i>').join(' ') + '</span></div>';
     }).join('');
     return '<section class="qm-page" data-page="' + page + '" dir="rtl" lang="ar"><div class="qm-frame">' +
-      '<header class="qm-head"><span>' + nameOf(surahsOn(page)[0]) + '</span><span>الجزء ' + digits(juz) + '</span></header>' +
+      '<header class="qm-head' + (opens ? ' qm-opens' : '') + '"><span>' + nameOf(opens || surahsOn(page)[0]) + '</span><span>الجزء ' + digits(juz) + '</span></header>' +
       '<div class="qm-body' + (page < 3 ? ' qm-opening' : '') + '">' + lines + '</div>' +
       '<footer class="qm-foot">' + digits(page) + '</footer></div></section>';
   }
