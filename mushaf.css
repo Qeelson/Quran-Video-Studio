@@ -13,6 +13,8 @@
 .qm-riwayah.qm-centre > span{text-align:center;text-align-last:center}
 .qm-measure .qm-riwayah > span{display:inline-block}
 .qm-surah{margin:3px 0;border:2px solid #b58b45;border-radius:4px;background:var(--page-banner,#efe3bd);box-shadow:inset 0 0 0 3px var(--page-bg,#fdf8e8),inset 0 0 0 4px #2f7a54;font:700 calc(var(--qm-size) * .85)/2 Amiri,serif;color:var(--page-title,#1f4a36)}
+/* The name sits inside the green line with its marks; the box keeps its height. */
+.qm-surah > span{font-size:.82em}
 .qm-basmala{font-family:"QPC Basmala";font-size:calc(var(--qm-size) * .95)}
 .qm-opening{min-height:70vw;display:flex;flex-direction:column;justify-content:center}
 .qm-foot{width:max-content;min-width:64px;margin:0 auto;text-align:center;font:700 15px/1.7 Amiri,serif;border:1px solid #b58b45;border-radius:999px;padding:0 12px;color:var(--page-title,#4a3a14)}
