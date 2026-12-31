@@ -128,7 +128,15 @@
         if (QuranData.hasBismillah(number)) verses = [{ numberInSurah: 0, ...QuranData.BISMILLAH }, ...verses];
       } catch (e) {
         if (token !== loading) return;
-        if (e.code === 'UNSUPPORTED_RIWAYAH_TEXT') {
+        const kept = e.code === 'UNSUPPORTED_RIWAYAH_TEXT' || wholeReciter() ? null : await window.QuranOffline?.recitation(number, reciterId()).catch(() => null);
+        if (token !== loading) return;
+        if (kept || (e.code !== 'UNSUPPORTED_RIWAYAH_TEXT' && wholeReciter() && window.QuranOffline?.has(reciterId(), number))) {
+          surah = number; loadedTextEdition = selectedTextEdition; loadedReciterId = reciterId();
+          verses = kept ? [...(kept.bismillah ? [{ numberInSurah: 0, arabic: '', english: '', audioOnly: true }] : []),
+            ...kept.ayahs.map(t => ({ numberInSurah: t.numberInSurah, arabic: '', english: '', audioOnly: true }))]
+            : [{ numberInSurah: 1, arabic: '', english: '', audioOnly: true, whole: true }];
+          setTimeout(() => status('The text is not saved on this phone yet. The audio plays; connect to the internet once to get the text.'), 0);
+        } else if (e.code === 'UNSUPPORTED_RIWAYAH_TEXT') {
           const fallback = $('#riwayah-mushaf-fallback');
           if (fallback) {
             fallback.classList.remove('hidden');
@@ -137,7 +145,7 @@
             $('#retry-surah')?.addEventListener('click', () => open(number, ayah));
           }
           try {
-            const audioOnly = wholeReciter() ? { ayahs: [{ numberInSurah: 1, whole: true }] } : await QuranData.recitation(number, reciterId());
+            const audioOnly = wholeReciter() ? { ayahs: [{ numberInSurah: 1, whole: true }] } : await window.QuranOffline?.recitation(number, reciterId()).catch(() => null) || await QuranData.recitation(number, reciterId());
             if (token !== loading) return;
             surah = number; loadedTextEdition = selectedTextEdition; loadedReciterId = reciterId();
             verses = [
@@ -151,7 +159,11 @@
             return;
           }
         } else {
-          $('#verses').innerHTML = '<p class="reader-note">Could not load the selected riwayah text. Check your connection and try again. <button class="secondary" id="retry-surah">Try again</button></p>';
+          const others = navigator.onLine === false && !window.QuranOffline?.has(reciterId(), number)
+            ? QuranData.availableReciters.filter(r => window.QuranOffline?.has(r.id, number)).map(r => r.name) : [];
+          $('#verses').innerHTML = '<p class="reader-note">' + (navigator.onLine === false
+            ? 'This Surah is not downloaded for ' + esc(reciterName()) + '.' + (others.length ? ' It is downloaded for ' + esc(others.join(', ')) + '. Choose that reciter.' : ' Connect to the internet to read or download it.')
+            : 'Could not load the selected riwayah text. Check your connection and try again.') + ' <button class="secondary" id="retry-surah">Try again</button></p>';
           $('#retry-surah')?.addEventListener('click', () => open(number, ayah));
           return;
         }
