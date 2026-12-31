@@ -94,9 +94,13 @@ const small = {
   husary: 'Husary_64kbps', 'abdul-basit-murattal': 'Abdul_Basit_Murattal_64kbps', 'hani-rifai': 'Hani_Rifai_64kbps',
   'mohammad-tablaway': 'Mohammad_al_Tablaway_64kbps', 'saood-ash-shuraym': 'Saood_ash-Shuraym_64kbps'
 };
+// Some servers leave the length off a HEAD reply, so the file itself is the fallback.
 const length = async url => {
-  const response = await retry(url, { method: 'HEAD' });
-  return response.ok ? Number(response.headers.get('content-length')) || 0 : 0;
+  const head = await retry(url, { method: 'HEAD', headers: { 'accept-encoding': 'identity' } });
+  if (head.ok && Number(head.headers.get('content-length'))) return Number(head.headers.get('content-length'));
+  const response = await retry(url);
+  if (!response.ok) { console.log('  ' + response.status + ' ' + url); return 0; }
+  return (await response.arrayBuffer()).byteLength;
 };
 const found = {};
 for (const [id, folder] of Object.entries(small)) {
