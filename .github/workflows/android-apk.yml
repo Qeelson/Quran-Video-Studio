@@ -295,6 +295,7 @@ jobs:
               registerPlugin(QuranSystemBars.class);
               registerPlugin(QuranPlaybackPlugin.class);
               registerPlugin(QiblaSensor.class);
+              registerPlugin(QuranDownloader.class);
               super.onCreate(savedInstanceState);
 
               // A very large phone font setting breaks the layout, so follow it only up to 110%.
@@ -530,6 +531,7 @@ jobs:
         run: |
           python3 -I native/patch-alerts.py
           cp native/QiblaSensor.java android/app/src/main/java/com/qeelson/quranvideostudio/
+          python3 -I native/patch-downloader.py
           cp native/loops/*.ogg android/app/src/main/res/raw/
       - name: Sync Android app
         run: npx cap sync android

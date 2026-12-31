@@ -509,3 +509,4 @@ body:not(.is-owner) .style-choice.owner-only{display:none}
 .mark-controls{display:flex;gap:8px;margin-top:8px}
 .mark-controls button{flex:1;margin:0}
 #listen-reciter-grid .rc-card{min-height:92px;box-sizing:border-box}
+.topbar{border-bottom:0;padding-bottom:8px}

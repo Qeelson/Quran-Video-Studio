@@ -317,6 +317,142 @@
   };
 
   let downloading = false;
+
+  /* ---------- the whole Quran, downloaded by Android so it continues with the app closed ---------- */
+  const downloader = () => window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.QuranDownloader;
+  const JOB = 'stage3-job';
+  const fileName = key => key.replace(/[^A-Za-z0-9._-]/g, '_');
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  const jobFiles = plans => plans.flatMap(plan => plan.files);
+  const keepJob = job => QuranLocalStore.put(job, { silent: true });
+  async function planSurah(surah, reciter) {
+    await saveText(surah, reciter).catch(() => {}); // Text that fails now is fetched again when read.
+    const pack = isWhole(reciter) ? { ayahs: [{ numberInSurah: 1, audioUrl: QuranData.availableReciters.find(r => r.id === reciter).server + String(surah).padStart(3, '0') + '.mp3' }] }
+      : await QuranData.recitation(surah, reciter);
+    const tracks = [...(pack.bismillah ? [pack.bismillah] : []), ...(pack.ayahs || [])];
+    if (!tracks.length) throw new Error('No audio is available for this Surah.');
+    const holders = new Map(), files = [], index = [];
+    for (const track of tracks) {
+      const ayah = Number(track.numberInSurah);
+      let key = holders.get(track.audioUrl);
+      if (!key) {
+        key = audioKey(reciter, surah, ayah);
+        holders.set(track.audioUrl, key);
+        files.push({ name: fileName(key), key, ayah, urls: [track.audioUrl, ...(track.audioSecondary || [])] });
+      }
+      index.push({ ayah, key, startMs: track.segmentStartMs ?? null, endMs: track.segmentEndMs ?? null });
+    }
+    return { surah, files, index };
+  }
+  // Moves a finished Surah from the download folder into the app's own store.
+  async function importSurah(plan, reciter, dir) {
+    let size = 0;
+    for (const track of plan.index) {
+      const file = plan.files.find(f => f.key === track.key), own = audioKey(reciter, plan.surah, track.ayah) === track.key;
+      let blob = null;
+      if (own) {
+        const response = await fetch(window.Capacitor.convertFileSrc(dir + '/' + file.name));
+        if (!response.ok) throw new Error('A downloaded file could not be read.');
+        blob = await response.blob();
+        size += blob.size;
+      }
+      await QuranLocalStore.put({ id: audioKey(reciter, plan.surah, track.ayah), kind: 'stage3-audio', reciter, surah: plan.surah, ayah: track.ayah, name: 'Surah ' + plan.surah + ' \u00b7 Ayah ' + track.ayah, mimeType: blob?.type || 'audio/mpeg', size: blob?.size || 0, updatedAt: Date.now(), blob, source: own ? null : track.key, startMs: track.startMs, endMs: track.endMs }, { silent: true });
+    }
+    const all = packs();
+    (all[reciter] ||= {})[plan.surah] = { size, tracks: plan.index.slice().sort((a, b) => a.ayah - b.ayah) };
+    writeJson(PACKS_KEY, all);
+    const meta = QuranData.availableReciters.find(r => r.id === reciter);
+    if (meta) writeJson(RECITERS_KEY, [...readJson(RECITERS_KEY, []).filter(r => r.id !== reciter), meta]);
+  }
+  // Follows the download while the app is open, and finishes it off after the app was closed.
+  async function watchJob() {
+    const report = message => say('#s3-download-progress', message), android = downloader();
+    downloading = true;
+    downloadButtons().forEach(button => button.disabled = true);
+    let ok = false, restarted = false;
+    try {
+      for (;;) {
+        const job = await QuranLocalStore.get(JOB);
+        if (!job || downloadCancelled) { report('Download stopped.'); break; }
+        const state = await android.status(), have = new Set(state.have);
+        for (const plan of job.surahs.slice()) {
+          if (downloadCancelled || !plan.files.every(file => have.has(file.name))) continue;
+          await importSurah(plan, job.reciter, state.dir);
+          job.surahs = job.surahs.filter(other => other.surah !== plan.surah);
+          job.ready++;
+          await keepJob(job);
+          await android.remove({ names: plan.files.map(file => file.name) });
+          plan.files.forEach(file => have.delete(file.name));
+          await renderDownloads();
+        }
+        if (downloadCancelled) continue;
+        if (!job.surahs.length) {
+          const missed = job.skipped.length;
+          report(job.ready + ' Surah(s) by ' + reciterTitle(job.reciter) + ' ready to play without internet.' + (missed ? ' ' + missed + ' could not be downloaded; tap Download all Surahs again for them.' : ''));
+          await QuranLocalStore.remove(JOB);
+          ok = !missed;
+          break;
+        }
+        const left = jobFiles(job.surahs).filter(file => !have.has(file.name)).length;
+        if (!state.running && left) {
+          // Android may stop the service; it is started once more for what is left.
+          if (state.failed || restarted) {
+            report('Some files could not be downloaded. Check your connection, then tap Download all Surahs again.');
+            await QuranLocalStore.remove(JOB);
+            break;
+          }
+          restarted = true;
+          await android.start({ files: jobFiles(job.surahs) });
+        }
+        report('Downloading ' + Math.floor((job.total - left) / job.total * 100) + '% \u00b7 ' + reciterTitle(job.reciter) + '. You can close the app.');
+        await wait(1500);
+      }
+    } catch (error) {
+      report('Download paused: ' + error.message + ' Open the app again to continue.');
+    } finally {
+      downloading = false;
+      downloadButtons().forEach(button => button.disabled = false);
+      document.dispatchEvent(new CustomEvent('quran:download-progress', { detail: null }));
+      await renderDownloads().catch(() => {});
+    }
+    return ok;
+  }
+  async function startJob(reciter, list, report) {
+    const plans = [], skipped = [];
+    let ready = 0;
+    for (const [at, surah] of list.entries()) {
+      if (downloadCancelled) return false;
+      if (packs()[reciter]?.[surah]) { ready++; continue; }
+      report('Preparing ' + Math.floor(at / list.length * 100) + '% \u00b7 keep the app open for a moment');
+      let plan = null;
+      for (let attempt = 0; attempt < 3 && !plan && !downloadCancelled; attempt++) {
+        plan = await planSurah(surah, reciter).catch(() => null);
+        if (!plan) await wait(1500);
+      }
+      if (plan) plans.push(plan); else skipped.push(surah);
+      if (skipped.length >= 5 && !plans.length) break;
+    }
+    if (downloadCancelled) return false;
+    if (!plans.length) {
+      report(skipped.length ? 'Could not reach the recitation server. Check your connection and try again.' : 'All these Surahs are already downloaded.');
+      return !skipped.length;
+    }
+    await keepJob({ id: JOB, kind: 'stage3-job', reciter, surahs: plans, skipped, ready, total: jobFiles(plans).length });
+    try { await window.Capacitor.Plugins.LocalNotifications?.requestPermissions(); } catch (_) {}
+    await downloader().start({ files: jobFiles(plans) });
+    window.QuranMushaf?.downloadAll(() => {}, () => downloadCancelled, QuranData.textEditionForReciter(reciter) || 'hafs').catch(() => {});
+    return watchJob();
+  }
+  function stopDownload() {
+    downloadCancelled = true;
+    const android = downloader();
+    if (android) android.cancel().then(() => QuranLocalStore.remove(JOB)).catch(() => {});
+  }
+  async function resumeJob() {
+    if (!downloader() || downloading || !await QuranLocalStore.get(JOB)) return;
+    downloadCancelled = false;
+    await watchJob();
+  }
   // A message with a percentage in it also gets a loading bar, wherever it is shown.
   window.QuranBar = (node, message) => {
     if (!node) return;
@@ -335,6 +471,7 @@
     downloading = true; downloadCancelled = false;
     downloadButtons().forEach(button => button.disabled = true);
     let lock = null, finished = 0, list = [], ok = false;
+    const skipped = [];
     try {
       try { await navigator.storage?.persist?.(); } catch (_) {}
       try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
@@ -342,6 +479,7 @@
       const surahName = n => n + (named.find(s => Number(s.number) === n) ? ' ' + named.find(s => Number(s.number) === n).englishName : '');
       list = wholeQuran ? (await QuranData.surahsForReciter(reciter)).map(s => Number(s.number)) : [Number(number || $('#s3-surah').value || 1)];
       if (!list.length) throw new Error('This reciter has no Surahs to download.');
+      if (wholeQuran && downloader()) return await startJob(reciter, list, report);
       // The whole Quran counts longer Surahs for more, and keeps the last 5% for the Mushaf pages.
       const surahs = wholeQuran ? await QuranData.surahsForReciter(reciter) : [];
       const weight = surah => Number(surahs.find(s => Number(s.number) === surah)?.numberOfAyahs) || 1;
@@ -352,16 +490,22 @@
         const title = 'audio of Surah ' + surahName(surah) + (wholeQuran ? ' (' + (finished + 1) + ' of ' + list.length + ')' : '') + ' · ' + reciterTitle(reciter);
         const show = percent => report('Downloading ' + (wholeQuran ? Math.floor((before + weight(surah) * percent / 100) / total * 95) : percent) + '% · ' + title);
         show(0);
-        await saveSurah(surah, reciter, show);
+        try {
+          await saveSurah(surah, reciter, show).catch(error => { if (downloadCancelled) throw error; return saveSurah(surah, reciter, show); });
+          finished++;
+        } catch (error) {
+          // One Surah that fails is left for later; several in a row mean the connection is gone.
+          skipped.push(surah);
+          if (!wholeQuran || downloadCancelled || (skipped.length >= 5 && !finished)) throw error;
+        }
         if (!wholeQuran) show(100);
         before += weight(surah);
-        finished++;
         if (wholeQuran) await renderDownloads();
       }
       if (wholeQuran && !downloadCancelled) await window.QuranMushaf?.downloadAll((done, total) => report('Downloading ' + (95 + Math.floor(done / total * 5)) + '% · ' + riwayahName(reciter) + ' Mushaf pages'), () => downloadCancelled, QuranData.textEditionForReciter(reciter) || 'hafs');
       report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
-        : (wholeQuran ? finished + ' Surah(s)' : 'Surah ' + surahName(list[0])) + ' by ' + reciterTitle(reciter) + ' ready to play without internet.');
-      ok = !downloadCancelled;
+        : (wholeQuran ? finished + ' Surah(s)' : 'Surah ' + surahName(list[0])) + ' by ' + reciterTitle(reciter) + ' ready to play without internet.' + (skipped.length ? ' ' + skipped.length + ' could not be downloaded; tap download again for them.' : ''));
+      ok = !downloadCancelled && !skipped.length;
     } catch (error) {
       report(downloadCancelled ? 'Stopped. ' + finished + ' Surah(s) are ready. Tap download again to continue.'
         : 'Download paused after ' + finished + ' Surah(s): ' + error.message + ' Check your connection and free space, then tap download again to continue.');
@@ -447,7 +591,7 @@
     surah: (reciter, number) => download(false, reciter, true, number),
     remove: (reciter, what) => deleteDownload(reciter + '|' + what),
     busy: () => downloading,
-    stop: () => { downloadCancelled = true; }
+    stop: stopDownload
   };
 
   const riwayahName = id => {
@@ -471,7 +615,7 @@
     const khalaf = isKhalaf(reciter), edition = QuranData.textEditionForReciter(reciter), name = riwayahName(reciter);
     const surah = $('#s3-surah').selectedOptions[0]?.textContent || 'the chosen Surah';
     const lines = [['Download Surah', 'Audio' + (edition ? ' and text' : ' only') + ' of ' + surah + '.'],
-      ['Download all Surahs', 'Audio' + (edition ? ', text and ' + name + ' Mushaf pages' : ' only') + ' for every Surah this reciter has.']];
+      ['Download all Surahs', 'Audio' + (edition ? ', text and ' + name + ' Mushaf pages' : ' only') + ' for every Surah this reciter has.' + (downloader() ? ' It continues if you close the app.' : ' Keep this page open.')]];
     host.innerHTML = '<p><b>' + esc(reciterTitle(reciter)) + '</b> \u00b7 ' + esc(name) + '</p><ul>' + lines.map(([a, b]) => '<li><b>' + a + ':</b> ' + esc(b) + '</li>').join('') + '</ul>';
   }
   async function renderDownloads() {
@@ -569,7 +713,7 @@
     if (event.target.closest('#s3-download-all')) return download(true);
     if (event.target.closest('#s3-download-mushaf')) return downloadChosenMushaf();
     if (event.target.closest('[data-s3-khalaf-delete]')) return deleteKhalaf();
-    if (event.target.closest('#s3-cancel-download')) { downloadCancelled = true; return; }
+    if (event.target.closest('#s3-cancel-download')) return stopDownload();
     const play = event.target.closest('[data-s3-play]');
     if (play) return playOffline(play.dataset.s3Play);
     const remove = event.target.closest('[data-s3-delete]');
@@ -590,6 +734,7 @@
     downloads.id = 'downloads-view'; downloads.className = 'hidden s3-view';
     if (footer) footer.before(section, downloads); else main.append(section, downloads);
     render();
+    resumeJob().catch(() => {});
     document.addEventListener('viewchange', event => {
       if (event.detail === 'stage3') renderPrayers();
       else window.QuranQibla.stop();
