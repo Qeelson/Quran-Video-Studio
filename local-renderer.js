@@ -9,7 +9,7 @@ window.QuranAudio={
       for(const url of urls){
         const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),45000);
         try{
-          const response=await fetch(url,{mode:'cors',cache:attempt?'reload':'force-cache',signal:abort.signal});
+          const response=url.startsWith('offline:')?await window.QuranOffline.response(url):await fetch(url,{mode:'cors',cache:attempt?'reload':'force-cache',signal:abort.signal});
           if(!response.ok)throw new Error('Audio server returned HTTP '+response.status);
           return {url,buffer:await context.decodeAudioData(await response.arrayBuffer())};
         }catch(error){lastError=error}

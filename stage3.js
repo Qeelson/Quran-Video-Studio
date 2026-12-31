@@ -248,6 +248,7 @@
   }
   async function saveSurah(surah, reciter, progress) {
     await saveText(surah, reciter);
+    await QuranData.keepTiming(surah, reciter).catch(() => {});
     if (packs()[reciter]?.[surah]) return;
     // A whole-Surah recording is one file, with no verse timing.
     const pack = isWhole(reciter) ? { ayahs: [{ numberInSurah: 1, audioUrl: QuranData.availableReciters.find(r => r.id === reciter).server + String(surah).padStart(3, '0') + '.mp3' }] }
@@ -327,6 +328,7 @@
   const keepJob = job => QuranLocalStore.put(job, { silent: true });
   async function planSurah(surah, reciter) {
     await saveText(surah, reciter).catch(() => {}); // Text that fails now is fetched again when read.
+    await QuranData.keepTiming(surah, reciter).catch(() => {});
     const pack = isWhole(reciter) ? { ayahs: [{ numberInSurah: 1, audioUrl: QuranData.availableReciters.find(r => r.id === reciter).server + String(surah).padStart(3, '0') + '.mp3' }] }
       : await QuranData.recitation(surah, reciter);
     const tracks = [...(pack.bismillah ? [pack.bismillah] : []), ...(pack.ayahs || [])];

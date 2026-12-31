@@ -290,6 +290,13 @@
       error.mushafUrl=mushafUrlForReciter(editionId);
       throw error;
     }
+    // The copy saved with a download comes first.
+    try{
+      const kept=await (await window.caches?.open('quran-studio-text'))?.match('./quran-text/surah-pages-'+textEdition+'-'+surahNumber);
+      const list=kept&&await kept.json();
+      if(Array.isArray(list)&&list.length)return list;
+    }catch(error){}
+    if(offline())throw new Error(NOT_SAVED);
     const url='https://text.quran.ws/download?edition='+encodeURIComponent(textEdition)+
       '&format=json&surah='+encodeURIComponent(String(surahNumber))+
       '&fields=surah,ayah,hafs&markers=none&waqf=1&sajdah=1&division=1&sah=1&raised_dot=1&header=0';
@@ -435,7 +442,18 @@
     return reads;
   }
   const readFor=(edition,list)=>list.find(read=>folderKey(read.folder_url)===folderKey(edition.server));
+  // Kept once found, so a downloaded Surah still has its timing without internet.
+  const READY_KEY='quranStudioReadyTimings';
+  const keptTimings=()=>{try{return JSON.parse(localStorage.getItem(READY_KEY))||{}}catch(error){return {}}};
   async function readyTiming(edition,surah){
+    const key=edition.id+'|'+Number(surah),kept=keptTimings()[key];
+    if(kept)return kept;
+    const rows=await fetchTiming(edition,surah);
+    if(rows){try{localStorage.setItem(READY_KEY,JSON.stringify({...keptTimings(),[key]:rows}))}catch(error){}}
+    return rows;
+  }
+  async function keepTiming(surah,editionId){const edition=wholeEdition(editionId);if(edition)await readyTiming(edition,surah)}
+  async function fetchTiming(edition,surah){
     const read=readFor(edition,await readyReads());
     if(!read)return null;
     try{
@@ -452,12 +470,17 @@
   function studioNote(item){
     if(item.source!=='mp3quran-surah')return '';
     if(!item.textEdition)return 'listen only';
-    return readFor(item,readList)?'ready':'tap to mark';
+    return readFor(item,readList)||Object.keys(keptTimings()).some(key=>key.startsWith(item.id+'|'))?'ready':'tap to mark';
   }
+  const NOT_SAVED='Download this Surah first to use it without internet.';
+  const offline=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
+  // A downloaded Surah is used from the phone, with or without internet.
   async function studioRecitation(surahNumber,editionId){
+    const saved=await window.QuranOffline?.recitation(Number(surahNumber),editionId).catch(()=>null);
     const edition=wholeEdition(editionId);
-    if(!edition)return recitation(surahNumber,editionId);
-    const audioUrl=wholeUrl(edition,surahNumber);
+    if(!saved&&offline())throw new Error(NOT_SAVED);
+    if(!edition)return saved||recitation(surahNumber,editionId);
+    const audioUrl=saved?(saved.bismillah||saved.ayahs[0]).audioUrl:wholeUrl(edition,surahNumber);
     const track=(number,start,end)=>({numberInSurah:number,audioUrl,audioSecondary:[],segmentStartMs:start,segmentEndMs:end});
     const marked=Object.entries(ayahMarks(edition.id,surahNumber))
       .filter(([,span])=>Number.isFinite(span[1])&&span[1]>span[0])
@@ -471,5 +494,5 @@
     const bismillah=first>700&&hasBismillah(surahNumber)?track(0,0,first):null;
     return {edition,surahNumber,ayahs,bismillah,partial:!ready};
   }
-  window.QuranData={studioRecitation,studioNote,readyReads,ayahMarks,saveAyahMarks,wholeUrl,rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
+  window.QuranData={keepTiming,studioRecitation,studioNote,readyReads,ayahMarks,saveAyahMarks,wholeUrl,rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
 })();
