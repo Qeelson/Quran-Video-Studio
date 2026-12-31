@@ -10,6 +10,44 @@
     sheet.remove(); sheet = null;
     opener?.focus({ preventScroll: true }); opener = null;
   }
+  // Every reciter list is laid out like the Listen page: A to Z, search on the left, riwayah on the right.
+  function reciterList(select, list) {
+    const listed = window.QuranData?.availableReciters, tools = window.QuranReciters;
+    if (!/reciter/.test(select.id) || !listed || !tools?.riwayah) return;
+    const rows = [...list.children], known = [];
+    rows.forEach(row => {
+      const item = listed.find(r => r.id === row.dataset.value);
+      if (!item) return;
+      const about = tools.describe(item), name = document.createElement('b'), detail = document.createElement('small');
+      name.textContent = about.name; detail.textContent = about.recitation;
+      row.textContent = ''; row.append(name, detail); row.classList.add('ui-reciter');
+      row.dataset.riwayah = tools.riwayah(item); row.dataset.search = item.name + ' ' + (item.arabicName || '');
+      known.push([about.name, row]);
+    });
+    known.sort((a, b) => a[0].localeCompare(b[0])).forEach(([, row]) => list.append(row));
+    const search = sheet.querySelector('.ui-sheet-search');
+    if (!search) return;
+    const bar = document.createElement('div'), button = document.createElement('button'), menu = document.createElement('div');
+    bar.className = 'ui-reciter-tools'; button.type = 'button'; button.textContent = 'All riwayat';
+    menu.className = 'ui-sheet-list'; menu.hidden = true;
+    search.before(bar); bar.append(search, button); list.after(menu);
+    let chosen = '';
+    const filter = () => {
+      const q = searchable(search.value.trim());
+      list.querySelectorAll('button').forEach(row => {
+        row.hidden = (!!chosen && row.dataset.riwayah !== chosen) || (!!q && !searchable(row.dataset.search || row.textContent).includes(q));
+      });
+    };
+    const show = open => { menu.hidden = !open; list.hidden = open; };
+    ['', ...[...new Set(known.map(([, row]) => row.dataset.riwayah))].sort()].forEach(name => {
+      const row = document.createElement('button');
+      row.type = 'button'; row.textContent = name || 'All riwayat';
+      row.onclick = () => { chosen = name; button.textContent = name ? name.split(' an ')[0] : 'All riwayat'; show(false); filter(); list.scrollTop = 0; };
+      menu.append(row);
+    });
+    button.onclick = () => show(menu.hidden);
+    search.oninput = () => { show(false); filter(); };
+  }
   function open(select) {
     close(); opener = select;
     sheet = document.createElement('div');
@@ -24,7 +62,7 @@
       const row = document.createElement('button');
       row.type = 'button'; row.setAttribute('role', 'option'); row.disabled = option.disabled;
       row.setAttribute('aria-selected', String(option.selected));
-      row.textContent = option.dataset.full || option.textContent;
+      row.textContent = option.dataset.full || option.textContent; row.dataset.value = option.value;
       row.onclick = () => {
         const changed = select.value !== option.value;
         select.value = option.value;
@@ -38,6 +76,7 @@
       const q = searchable(search.value.trim());
       list.querySelectorAll('button').forEach(row => { row.hidden = !!q && !searchable(row.textContent).includes(q); });
     };
+    reciterList(select, list);
     sheet.querySelector('.ui-sheet-close').onclick = close;
     sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
     // Inside an open dialog the list must belong to it, or it would sit underneath.

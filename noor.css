@@ -510,3 +510,12 @@ body:not(.is-owner) .style-choice.owner-only{display:none}
 .mark-controls button{flex:1;margin:0}
 #listen-reciter-grid .rc-card{min-height:92px;box-sizing:border-box}
 .topbar{border-bottom:0;padding-bottom:8px}
+/* Reciter pickers */
+.ui-reciter-tools{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+.ui-reciter-tools .ui-sheet-search{flex:3;min-width:0;width:auto;margin:0}
+.ui-reciter-tools button{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--text);font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.ui-sheet-list .ui-reciter{display:flex;flex-direction:column;align-items:flex-start;gap:2px;flex-shrink:0}
+.ui-sheet-list .ui-reciter[hidden],.ui-sheet-list[hidden]{display:none}
+.ui-reciter small{font-size:11px;opacity:.75}
+/* Classic belongs to the code maker */
+body:not(.is-owner) .style-choice[data-style=classic]{display:none}

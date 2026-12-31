@@ -68,8 +68,8 @@
     const arabic=who.items.find(item=>item.arabicName)?.arabicName.replace(/\s*\(.*?\)/g,'');
     const name='<b>'+esc(who.name)+'</b>'+(arabic?'<small dir="rtl">'+esc(arabic)+'</small>':'');
     const count=who.items.filter(item=>saved(item.id)>0).length;
-    const labels=(only?[riwayah(only),style(only),window.QuranSplit?.timed(only.id)?'Word timing':'',saved(only.id)?saved(only.id)+' downloaded':'',only.id===defaultId()?'Default':'']
-      :[who.items.length+' recitations',count?count+' downloaded':'',who.items.some(item=>item.id===defaultId())?'Default':'']).filter(Boolean);
+    const labels=(only?[riwayah(only),style(only),timingLabel([only]),saved(only.id)?saved(only.id)+' downloaded':'',only.id===defaultId()?'Default':'']
+      :[who.items.length+' recitations',timingLabel(who.items),count?count+' downloaded':'',who.items.some(item=>item.id===defaultId())?'Default':'']).filter(Boolean);
     const text=name+'<span class="rc-labels">'+labels.map(l=>'<i>'+esc(l)+'</i>').join('')+'</span>';
     // A reciter with several recitations plays the one last used; the card opens them all.
     const main=only||recent().map(byId).find(item=>who.items.includes(item))||who.items[0];
@@ -82,12 +82,13 @@
   /* ---------- choosing a recitation ---------- */
   let choosing=null; // {key, ids}
   const recitation=item=>[/\[([^\]]+)\]/.exec(item.name)?.[1]||riwayah(item),style(item)].filter(Boolean).join(', ');
-  const describe=item=>({name:person(item).name,recitation:recitation(item)+(item.total<114?' · '+item.total+' Surahs':'')});
+  const timingLabel=items=>items.some(item=>window.QuranSplit?.timed(item.id))?'Word timing':'No word timing';
+  const describe=item=>({name:person(item).name,recitation:recitation(item)+(item.total<114?' · '+item.total+' Surahs':'')+' · '+timingLabel([item])});
   function choice(item){
     const star=favourites().includes(item.id),count=saved(item.id);
     const title=recitation(item);
     const labels=[item.source==='mp3quran-surah'?'Whole Surah':'Verse by verse',item.total<114?item.total+' Surahs':'',
-      window.QuranSplit?.timed(item.id)?'Word timing':'',count?count+' downloaded':'',item.id===defaultId()?'Default':''].filter(Boolean);
+      timingLabel([item]),count?count+' downloaded':'',item.id===defaultId()?'Default':''].filter(Boolean);
     return '<div class="rc-choice"><button type="button" class="rc-sample" data-rc-sample="'+esc(item.id)+'" aria-label="Play sample">▶</button>'+
       '<button type="button" class="rc-open" data-listen-reciter="'+esc(item.id)+'"><b>'+esc(title)+'</b><span class="rc-labels">'+labels.map(l=>'<i>'+esc(l)+'</i>').join('')+'</span></button>'+
       '<button type="button" class="rc-star" data-rc-star="'+esc(item.id)+'" aria-pressed="'+star+'" aria-label="Favourite">'+(star?'★':'☆')+'</button></div>';
@@ -231,5 +232,5 @@
   });
   // Leaving the reciter pages ends the sample.
   document.addEventListener('viewchange',event=>{if(event.detail!=='listen'){$('#rc-choose')?.close();stop()}});
-  window.QuranReciters={render,page,describe,mark,stop};
+  window.QuranReciters={render,page,describe,riwayah,mark,stop};
 })();
