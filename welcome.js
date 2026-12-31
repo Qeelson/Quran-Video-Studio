@@ -45,15 +45,17 @@
     watch.disconnect();
   }
 
-  function askMushaf(){
+  async function askMushaf(){
     const reciter=window.QuranDownloads.reciter();
+    // The app already carries the pages, so only the recitation is left to offer.
+    if(await window.QuranMushaf?.bundled?.())return askAudio(false,reciter);
     show('Download the Mushaf?','Read the Mushaf pages with no internet. This uses about 100 MB, so Wi-Fi is best.',[
       button('Download','primary',()=>askAudio(true,reciter)),
       button('Skip','secondary',()=>askAudio(false,reciter))]);
   }
   function askAudio(wantMushaf,reciter){
     const skip=()=>wantMushaf?run(true,reciter):dialog.close();
-    show('Download recitation too?','Listen to the whole Quran with no internet.',[
+    show(wantMushaf?'Download recitation too?':'Download a recitation?','Listen to the whole Quran with no internet.',[
       button('Yes, choose a reciter','primary',()=>pickReciter(wantMushaf,reciter,reciter)),
       button('No, thanks','secondary',skip)]);
   }

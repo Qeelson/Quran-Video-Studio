@@ -204,7 +204,17 @@
     }
     return list;
   }
+  // The Android app carries the text inside it (scripts/bundle-offline.mjs).
+  async function bundled(name){
+    if(!window.Capacitor?.isNativePlatform?.())return null;
+    try{const response=await fetch('./quran-bundle/'+name);return response.ok?await response.json():null}catch(error){return null}
+  }
   async function get(path){
+    const match=path.match(/^\/surah(?:\/(\d+)(?:\/(quran-uthmani|en\.sahih))?)?$/);
+    if(match){
+      const saved=await bundled(match[1]?(match[2]===ENGLISH_EDITION?'en-':'ar-')+match[1]+'.json':'surahs.json');
+      if(saved)return saved;
+    }
     const response=await fetch(API+path);
     if(!response.ok) throw new Error('Quran data request failed ('+response.status+')');
     const payload=await response.json();
@@ -296,7 +306,9 @@
       const list=kept&&await kept.json();
       if(Array.isArray(list)&&list.length)return list;
     }catch(error){}
-    if(offline())throw new Error(NOT_SAVED);
+    const inside=await bundled('pages/'+textEdition+'-'+surahNumber+'.json');
+    if(inside)return inside;
+    if(offline())throw new Error('The text of this Surah is not saved on this phone yet. Download it, or connect to the internet once and open the app.');
     const url='https://text.quran.ws/download?edition='+encodeURIComponent(textEdition)+
       '&format=json&surah='+encodeURIComponent(String(surahNumber))+
       '&fields=surah,ayah,hafs&markers=none&waqf=1&sajdah=1&division=1&sah=1&raised_dot=1&header=0';
@@ -494,5 +506,5 @@
     const bismillah=first>700&&hasBismillah(surahNumber)?track(0,0,first):null;
     return {edition,surahNumber,ayahs,bismillah,partial:!ready};
   }
-  window.QuranData={keepTiming,studioRecitation,studioNote,readyReads,ayahMarks,saveAyahMarks,wholeUrl,rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
+  window.QuranData={bundled,keepTiming,studioRecitation,studioNote,readyReads,ayahMarks,saveAyahMarks,wholeUrl,rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
 })();

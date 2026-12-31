@@ -16,7 +16,7 @@
   view.insertAdjacentHTML('beforeend',`<dialog class="sleep-timer-dialog tile-dialog" id="backup-panel" aria-labelledby="backup-title"><div class="sleep-timer-panel">
       <div class="sleep-timer-heading"><div><span class="eyebrow">YOUR DATA</span><h3 id="backup-title">Backup and restore</h3></div><button type="button" class="tile-close" aria-label="Close">✕</button></div>
       <p class="hint">Save your Hifz progress, reading plan, Ramadan records, circles, bookmarks, favourites, ayah marks and settings to a file. Keep it somewhere safe, or use it to move to a new phone. In the Android app you can also tick your downloads and media.</p>
-      <div class="timing-toolbar"><button type="button" class="secondary" id="backup-save">Save backup</button><button type="button" class="secondary" id="backup-restore">Restore from file</button></div>
+      <div class="timing-toolbar"><button type="button" class="secondary" id="backup-save">Save backup</button><button type="button" class="secondary" id="backup-restore">Restore from file</button><button type="button" class="secondary" id="backup-share" hidden>Share a reciter</button></div>
       <input type="file" id="backup-file" multiple>
       <div id="backup-choose" class="backup-choose" hidden></div>
       <p class="hint" id="backup-status" role="status"></p>
@@ -25,7 +25,7 @@
   const status=message=>{$('#backup-status').textContent=message};
   const RESTORED='quranStudioRestored';
   const toggle=$('#backup-toggle'),panel=$('#backup-panel');
-  const openBackup=open=>{if(open&&!panel.open)panel.showModal();if(!open&&panel.open)panel.close();toggle.setAttribute('aria-expanded',String(panel.open))};
+  const openBackup=open=>{if(open)panel.querySelector('#backup-share').hidden=!window.Capacitor?.isNativePlatform?.();if(open&&!panel.open)panel.showModal();if(!open&&panel.open)panel.close();toggle.setAttribute('aria-expanded',String(panel.open))};
   toggle.addEventListener('click',()=>openBackup(true));
   panel.querySelector('.tile-close').addEventListener('click',()=>openBackup(false));
   panel.addEventListener('click',event=>{if(event.target===panel)openBackup(false)});
@@ -85,33 +85,52 @@
     const line=document.createElement('label'),text=document.createElement('span'),small=document.createElement('small');
     text.textContent=label;small.textContent=note;line.append(box,text,small);return line;
   }
-  async function showChoices(){
-    const found=await choices();
-    if(!found.length)return saveSmall();
+  // share: only reciters, with nothing personal, to give to someone else.
+  async function showChoices(share=false){
+    const found=(await choices()).filter(c=>!share||c.reciter);
+    if(!found.length){chooser.hidden=true;if(!share)return saveSmall();status('Download a reciter first, then you can share it.');return}
     const yes=Object.assign(document.createElement('button'),{type:'button',className:'primary',textContent:'Yes, continue'});
-    chooser.replaceChildren(row('settings','Progress, settings and marks','very small',true,true),...found.map(c=>row(c.key,c.label,size(c.bytes),false,false)),yes);
-    chooser.hidden=false;status('Tick what you want to save.');
+    chooser.replaceChildren(...(share?[]:[row('settings','Progress, settings and marks','very small',true,true)]),...found.map(c=>row(c.key,c.label,size(c.bytes),false,false)),yes);
+    chooser.hidden=false;status(share?'Tick the reciters to share. Your progress and records are not included.':'Tick what you want to save.');
     yes.onclick=async()=>{
       const ticked=new Set([...chooser.querySelectorAll('input:checked')].map(box=>box.value));
       const chosen=found.filter(c=>ticked.has(c.key));
-      if(!chosen.length){chooser.hidden=true;return saveSmall()}
+      if(!chosen.length){if(share){status('Tick a reciter first.');return}chooser.hidden=true;return saveSmall()}
       const bytes=chosen.reduce((n,c)=>n+c.bytes,0);
       let free=null;
       try{free=Number((await window.Capacitor.Plugins.Downloads.freeSpace()).bytes)}catch(_){}
-      if(free!==null&&free<bytes*1.05){status('This backup needs '+size(bytes)+', but only '+size(free)+' is free. Untick something or free some space.');return}
-      if(!await QuranAsk('This backup needs '+size(bytes)+' of free space. Save it?',(free===null?'':size(free)+' is free on this phone. ')+'It goes to Downloads → Quran Studio. Keep the app open until it finishes.','Save'))return;
-      chooser.hidden=true;await saveLarge(chosen);
+      if(free!==null&&free<bytes*1.05){status((share?'These files need ':'This backup needs ')+size(bytes)+', but only '+size(free)+' is free. Untick something or free some space.');return}
+      if(!await QuranAsk((share?'These files need ':'This backup needs ')+size(bytes)+' of free space. Save?',(free===null?'':size(free)+' is free on this phone. ')+'It goes to Downloads → Quran Studio. Keep the app open until it finishes.','Save'))return;
+      chooser.hidden=true;await saveLarge(chosen,share);
     };
   }
   // Everything to be written, as headers with the file that follows each one.
-  async function entriesFor(chosen){
-    const entries=[{header:{type:'settings',data:collect()},blob:null}];
+  // One reciter's marks and timings, and nothing else from this phone.
+  const SHARED_MAPS=['quranStudioAyahMarks','quranStudioPageMarks','quranStudioReadyTimings'];
+  const isTimingKey=(key,id)=>(key.startsWith('quran-studio-timings-v2-')||key.startsWith('quran-studio-lines-v1-'))&&key.endsWith('-'+id);
+  function reciterMarks(id){
+    const maps={},keys={};
+    for(const name of SHARED_MAPS)maps[name]=Object.fromEntries(Object.entries(json(name,{})).filter(([key])=>key.startsWith(id+'|')));
+    for(const [key,value] of Object.entries(collect()))if(isTimingKey(key,id))keys[key]=value;
+    return {type:'marks',reciter:id,maps,keys};
+  }
+  // Added beside what the receiver has; their own marks win.
+  function addMarks({reciter,maps,keys}){
+    for(const name of SHARED_MAPS){
+      const incoming=Object.fromEntries(Object.entries(maps?.[name]||{}).filter(([key])=>key.startsWith(reciter+'|')));
+      if(Object.keys(incoming).length)localStorage.setItem(name,JSON.stringify({...incoming,...json(name,{})}));
+    }
+    for(const [key,value] of Object.entries(keys||{}))if(isTimingKey(key,reciter)&&typeof value==='string'&&localStorage.getItem(key)===null)localStorage.setItem(key,value);
+  }
+  async function entriesFor(chosen,share){
+    const entries=share?[]:[{header:{type:'settings',data:collect()},blob:null}];
     const items=await QuranLocalStore.all(),packs=json(PACKS,{}),meta=json(RECITERS,[]);
     const texts=new Set();
     for(const choice of chosen){
       const records=choice.reciter?items.filter(r=>r.kind==='stage3-audio'&&r.reciter===choice.reciter):items.filter(r=>choice.kinds.includes(r.kind)&&r.blob);
       for(const record of records){const {blob,...rest}=record;entries.push({header:{type:'record',record:rest,mime:blob?.type||''},blob:blob||null})}
       if(!choice.reciter)continue;
+      if(share)entries.push({header:reciterMarks(choice.reciter),blob:null});
       const info=window.QuranData?.availableReciters.find(r=>r.id===choice.reciter)||meta.find(r=>r.id===choice.reciter)||null;
       entries.push({header:{type:'pack',reciter:choice.reciter,surahs:packs[choice.reciter],meta:info},blob:null});
       const edition=window.QuranData?.textEditionForReciter(choice.reciter);
@@ -122,15 +141,15 @@
     for(const path of texts){const hit=await store.match('./'+path);if(hit)entries.push({header:{type:'text',path},blob:await hit.blob()})}
     return entries;
   }
-  async function saveLarge(chosen){
+  async function saveLarge(chosen,share){
     if(working)return;working=true;
-    const buttons=[$('#backup-save'),$('#backup-restore')];buttons.forEach(b=>b.disabled=true);
+    const buttons=[$('#backup-save'),$('#backup-restore'),$('#backup-share')];buttons.forEach(b=>b.disabled=true);
     let lock=null;
     try{
       try{lock=await navigator.wakeLock?.request('screen')}catch(_){}
-      status('Preparing the backup…');
+      status(share?'Preparing the files…':'Preparing the backup…');
       const parts=[[]];let held=0;
-      for(const entry of await entriesFor(chosen)){
+      for(const entry of await entriesFor(chosen,share)){
         const length=entry.blob?.size||0;
         if(held&&held+length>PART_LIMIT){parts.push([]);held=0}
         parts.at(-1).push(entry);held+=length;
@@ -139,13 +158,13 @@
       const stamp=now.getFullYear()+'-'+two(now.getMonth()+1)+'-'+two(now.getDate())+'-'+two(now.getHours())+two(now.getMinutes());
       for(let i=0;i<parts.length;i++){
         const pieces=[MAGIC],add=(header,blob)=>{const bytes=new TextEncoder().encode(JSON.stringify(header));const length=new Uint8Array(4);new DataView(length.buffer).setUint32(0,bytes.length);pieces.push(length,bytes);if(blob)pieces.push(blob)};
-        add({type:'part',id:stamp,part:i+1,of:parts.length},null);
+        add({type:'part',id:stamp,part:i+1,of:parts.length,share},null);
         for(const entry of parts[i])add({...entry.header,size:entry.blob?.size||0},entry.blob);
-        const name='quran-studio-backup-'+stamp+(parts.length>1?'-part-'+(i+1)+'-of-'+parts.length:'')+'.qsbackup';
+        const name='quran-studio-'+(share?'reciter-':'backup-')+stamp+(parts.length>1?'-part-'+(i+1)+'-of-'+parts.length:'')+'.qsbackup';
         await saveToAndroidDownloads(new Blob(pieces,{type:'application/octet-stream'}),name,percent=>status('Saving '+Math.floor((i*100+percent)/parts.length)+'%'+(parts.length>1?' · file '+(i+1)+' of '+parts.length:'')));
       }
-      status('Saved to Downloads/Quran Studio: '+(parts.length>1?parts.length+' files. Keep them together.':'one file.'));
-    }catch(error){status('Could not finish the backup. Check the free space and try again. '+(error.message||''))}
+      status('Saved to Downloads/Quran Studio: '+(parts.length>1?parts.length+(share?' files. Send all of them.':' files. Keep them together.'):share?'one file. Send it with Quick Share, Xender, Bluetooth or a cable.':'one file.'));
+    }catch(error){status('Could not finish saving. Check the free space and try again. '+(error.message||''))}
     finally{working=false;buttons.forEach(b=>b.disabled=false);try{await lock?.release()}catch(_){}}
   }
   // Reads only the headers; each file stays on disk until it is restored.
@@ -168,13 +187,16 @@
     status('Checking the backup…');
     try{parts=await Promise.all(files.map(readPart))}catch(_){status('A file is not a complete Quran Studio backup. Nothing was changed.');return}
     const first=parts[0][0].header,have=new Set(parts.filter(p=>p[0].header.id===first.id).map(p=>p[0].header.part));
-    if(have.size!==parts.length){status('Choose the files of one backup only. Nothing was changed.');return}
-    if(have.size!==first.of){status('This backup has '+first.of+' files and you chose '+have.size+'. Select them all together. Nothing was changed.');return}
-    if(!await QuranAsk('Restore this backup?','Your progress and settings will be replaced by the ones in the backup. Downloads and media are added to what is already here.','Restore'))return;
+    if(have.size!==parts.length){status('Choose the files of one set only. Nothing was changed.');return}
+    if(have.size!==first.of){status('There are '+first.of+' files in this set and you chose '+have.size+'. Select them all together. Nothing was changed.');return}
+    const share=first.share===true;
+    if(!await QuranAsk(share?'Add this reciter?':'Restore this backup?',share?'The downloaded recitation is added to your app. Your progress and settings stay as they are.':'Your progress and settings will be replaced by the ones in the backup. Downloads and media are added to what is already here.',share?'Add':'Restore'))return;
     document.dispatchEvent(new CustomEvent('quran:inline-play'));
     working=true;
     try{
-      const entries=parts.flatMap(p=>p.slice(1));let done=0,settings=null;
+      let entries=parts.flatMap(p=>p.slice(1)),done=0,settings=null;
+      // Shared files may only bring recitations, their text and their marks.
+      if(share)entries=entries.filter(({header})=>header.type==='record'?header.record?.kind==='stage3-audio':['pack','text','marks'].includes(header.type));
       const store=await caches.open(TEXT_CACHE),packs=[];
       for(const {header,file,at} of entries){
         const slice=()=>file.slice(at,at+header.size);
@@ -183,6 +205,7 @@
           await QuranLocalStore.put({...header.record,blob},{silent:true});
         }else if(header.type==='text'&&/^quran-text\/[\w-]+$/.test(header.path))await store.put('./'+header.path,new Response(await slice().text()));
         else if(header.type==='pack')packs.push(header);
+        else if(header.type==='marks')addMarks(header);
         else if(header.type==='settings')settings=header.data;
         status('Restoring '+Math.floor(++done/entries.length*100)+'%');
       }
@@ -190,15 +213,16 @@
       const all=json(PACKS,{});let meta=json(RECITERS,[]);
       for(const pack of packs){
         all[pack.reciter]={...all[pack.reciter],...pack.surahs};
-        if(pack.meta)meta=[...meta.filter(r=>r.id!==pack.reciter),pack.meta];
+        if(pack.meta&&!(share&&meta.some(r=>r.id===pack.reciter)))meta=[...meta.filter(r=>r.id!==pack.reciter),pack.meta];
       }
       localStorage.setItem(PACKS,JSON.stringify(all));localStorage.setItem(RECITERS,JSON.stringify(meta));
       for(const [key,value] of Object.entries(settings||{}))if(allowed(key)&&typeof value==='string')localStorage.setItem(key,value);
-      try{sessionStorage.setItem(RESTORED,'1')}catch(_){}
+      try{sessionStorage.setItem(RESTORED,share?'share':'1')}catch(_){}
       location.reload();
     }catch(error){status('Could not finish restoring. Check the free space and try again. '+(error.message||''))}
     finally{working=false}
   }
+  $('#backup-share').addEventListener('click',()=>showChoices(true).catch(error=>status('Could not prepare the files. '+(error.message||''))));
   $('#backup-save').addEventListener('click',()=>{if(!native())return saveSmall();showChoices().catch(error=>status('Could not prepare the backup. '+(error.message||'')))});
 
   $('#backup-restore').addEventListener('click',()=>$('#backup-file').click());
@@ -229,10 +253,10 @@
   });
 
   let restored=false;
-  try{restored=sessionStorage.getItem(RESTORED)==='1';sessionStorage.removeItem(RESTORED)}catch(_){}
+  try{restored=sessionStorage.getItem(RESTORED);sessionStorage.removeItem(RESTORED)}catch(_){}
   if(restored){
     openBackup(true);
-    status('Backup restored. If you use reminders, turn them on again on this device.');
+    status(restored==='share'?'Reciter added. It is in your downloads.':'Backup restored. If you use reminders, turn them on again on this device.');
     show('profile');
   }
 })();
