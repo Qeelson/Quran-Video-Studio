@@ -270,6 +270,22 @@
     }
     return new Blob(chunks, { type: response.headers.get('content-type') || 'audio/mpeg' });
   }
+  // Smaller audio: the same reciter at a lower bitrate, where the build found one.
+  const SIZE_KEY = 'quranStudioAudioSize';
+  let smallList;
+  const smallAudio = async reciter => (await (smallList ||= QuranData.bundled('small-audio.json')))?.[reciter] || null;
+  const wantsSmall = () => { try { return localStorage.getItem(SIZE_KEY) === 'small'; } catch (_) { return false; } };
+  const chooseSize = value => { try { localStorage.setItem(SIZE_KEY, value); } catch (_) {} };
+  async function sized(tracks, surah, reciter) {
+    const small = wantsSmall() && await smallAudio(reciter);
+    if (!small) return tracks;
+    const pad = n => String(n).padStart(3, '0');
+    return tracks.map(track => {
+      const ayah = Number(track.numberInSurah);
+      return { ...track, audioUrl: 'https://everyayah.com/data/' + small.folder + '/' + (ayah ? pad(surah) + pad(ayah) : '001001') + '.mp3',
+        audioSecondary: [track.audioUrl, ...(track.audioSecondary || [])] };
+    });
+  }
   async function saveSurah(surah, reciter, progress) {
     await saveText(surah, reciter);
     await QuranData.keepTiming(surah, reciter).catch(() => {});
@@ -277,7 +293,7 @@
     // A whole-Surah recording is one file, with no verse timing.
     const pack = isWhole(reciter) ? { ayahs: [{ numberInSurah: 1, audioUrl: QuranData.availableReciters.find(r => r.id === reciter).server + String(surah).padStart(3, '0') + '.mp3' }] }
       : await QuranData.recitation(surah, reciter);
-    const tracks = [...(pack.bismillah ? [pack.bismillah] : []), ...(pack.ayahs || [])];
+    const tracks = await sized([...(pack.bismillah ? [pack.bismillah] : []), ...(pack.ayahs || [])], surah, reciter);
     if (!tracks.length) throw new Error('No audio is available for this Surah.');
     // Verses that share one long recording are saved against a single copy of it.
     const holders = new Map(), jobs = [], index = [];
@@ -355,7 +371,7 @@
     await QuranData.keepTiming(surah, reciter).catch(() => {});
     const pack = isWhole(reciter) ? { ayahs: [{ numberInSurah: 1, audioUrl: QuranData.availableReciters.find(r => r.id === reciter).server + String(surah).padStart(3, '0') + '.mp3' }] }
       : await QuranData.recitation(surah, reciter);
-    const tracks = [...(pack.bismillah ? [pack.bismillah] : []), ...(pack.ayahs || [])];
+    const tracks = await sized([...(pack.bismillah ? [pack.bismillah] : []), ...(pack.ayahs || [])], surah, reciter);
     if (!tracks.length) throw new Error('No audio is available for this Surah.');
     const holders = new Map(), files = [], index = [];
     for (const track of tracks) {
@@ -476,7 +492,13 @@
     if (android) android.cancel().then(() => QuranLocalStore.remove(JOB)).catch(() => {});
   }
   async function resumeJob() {
-    if (!downloader() || downloading || !await QuranLocalStore.get(JOB)) return;
+    if (!downloader() || downloading) return;
+    if (!await QuranLocalStore.get(JOB)) {
+      // Files left behind by a download that failed only take up space.
+      const state = await downloader().status();
+      if (!state.running && state.have?.length && !downloading) await downloader().remove({ names: state.have });
+      return;
+    }
     downloadCancelled = false;
     await watchJob();
   }
@@ -489,11 +511,46 @@
     if (percent) node.style.setProperty('--p', percent[1]);
   };
   const say = (selector, message) => QuranBar($(selector), message);
+  const gigabytes = bytes => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(bytes / 1e6)) + ' MB';
+  let asking = false;
+  // Shows the size before anything is downloaded, with the smaller choice where there is one.
+  async function confirmWhole(reciter, agreed) {
+    const small = await smallAudio(reciter);
+    if (agreed && !small) return true;
+    if (asking) return false;
+    asking = true;
+    try {
+      say('#s3-download-progress', 'Working out the size…');
+      const bytes = await estimate(reciter, true);
+      say('#s3-download-progress', '');
+      const title = 'Download the whole Quran by ' + reciterTitle(reciter) + '?';
+      if (!small) return await QuranAsk(title, (bytes ? 'This uses about ' + gigabytes(bytes) + ' of storage and data.' : 'This can use about 0.5–2 GB of storage and data.') + ' Wi-Fi is best.', 'Download');
+      const choice = await askSize(title, bytes, small.ratio);
+      if (choice) { chooseSize(choice); describeDownloads(); }
+      return !!choice;
+    } finally { asking = false; }
+  }
+  function askSize(title, bytes, ratio) {
+    return new Promise(resolve => {
+      const box = document.createElement('dialog');
+      box.className = 'sleep-timer-dialog tile-dialog ask-dialog';
+      box.setAttribute('aria-label', title);
+      const about = value => bytes ? ' · about ' + gigabytes(value) : '';
+      box.innerHTML = '<div class="sleep-timer-panel"><div class="sleep-timer-heading"><h3></h3></div><p>Choose the audio size. Wi-Fi is best.</p><div class="ask-actions" style="flex-direction:column">'
+        + '<button type="button" class="primary" value="small">Smaller size' + about(bytes * ratio) + '</button>'
+        + '<button type="button" class="secondary" value="high">High quality' + about(bytes) + '</button>'
+        + '<button type="button" class="secondary" value="">Cancel</button></div></div>';
+      box.querySelector('h3').textContent = title;
+      box.querySelectorAll('button').forEach(button => button.onclick = () => box.close(button.value));
+      box.addEventListener('close', () => { box.remove(); resolve(box.returnValue); });
+      document.body.append(box); box.showModal();
+    });
+  }
   async function download(wholeQuran, chosen, agreed, number) {
     if (downloading) return;
     const reciter = chosen || $('#s3-reciter').value || profileReciter();
     const report = message => say('#s3-download-progress', message);
-    if (wholeQuran && !agreed && !await QuranAsk('Download the whole Quran by ' + reciterTitle(reciter) + '?', 'This can use about 0.5–1.5 GB of storage and data. Wi-Fi is best.', 'Download')) return;
+    if (wholeQuran && !await confirmWhole(reciter, agreed)) return;
     if (downloading) return;
     downloading = true; downloadCancelled = false;
     downloadButtons().forEach(button => button.disabled = true);
@@ -553,7 +610,8 @@
     const riwayah = riwayahName(reciter);
     const edition = QuranData.textEditionForReciter(reciter);
     if (!edition) return report('There is no Mushaf to download for this reciter\'s riwayah yet.');
-    if (!agreed && !await QuranAsk('Download the Mushaf for reading without internet?', (edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.', 'Download')) return;
+    const inApp = edition === 'hafs' && await window.QuranMushaf.bundled();
+    if (!agreed && !await QuranAsk('Download the Mushaf for reading without internet?', (inApp ? 'The pages are already in the app. This saves only a little.' : edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.', 'Download')) return;
     if (downloading) return;
     downloading = true; downloadCancelled = false;
     const buttons = downloadButtons();
@@ -580,7 +638,7 @@
   }
 
   // Audio size, measured from a few Surahs and scaled by the number of letters in the Quran.
-  async function estimate(reciter) {
+  async function estimate(reciter, high) {
     try {
       const signal = () => AbortSignal.timeout?.(15000);
       const bytesOf = async url => {
@@ -608,7 +666,9 @@
           letters += sample.reduce((sum, t) => sum + count(text.find(v => Number(v.numberInSurah) === Number(t.numberInSurah))), 0);
         }
       }
-      return letters ? Math.round(bytes / letters * 330000 * available.length / 114) : null;
+      const full = letters ? Math.round(bytes / letters * 330000 * available.length / 114) : null;
+      const small = !high && wantsSmall() && await smallAudio(reciter);
+      return full && small ? Math.round(full * small.ratio) : full;
     } catch (_) { return null; }
   }
   window.QuranDownloads = {
@@ -644,6 +704,13 @@
     const lines = [['Download Surah', 'Audio' + (edition ? ' and text' : ' only') + ' of ' + surah + '.'],
       ['Download all Surahs', 'Audio' + (edition ? ', text and ' + name + ' Mushaf pages' : ' only') + ' for every Surah this reciter has.' + (downloader() ? ' It continues if you close the app.' : ' Keep this page open.')]];
     host.innerHTML = '<p><b>' + esc(reciterTitle(reciter)) + '</b> \u00b7 ' + esc(name) + '</p><ul>' + lines.map(([a, b]) => '<li><b>' + a + ':</b> ' + esc(b) + '</li>').join('') + '</ul>';
+    smallAudio(reciter).then(small => {
+      if (!small || $('#s3-reciter').value !== reciter || host.querySelector('#s3-size')) return;
+      host.insertAdjacentHTML('beforeend', '<div class="s3-download-controls"><label>Audio size<select id="s3-size"><option value="high">High quality</option><option value="small">Smaller size (about ' + Math.round((1 - small.ratio) * 100) + '% less)</option></select></label></div>');
+      const select = host.querySelector('#s3-size');
+      select.value = wantsSmall() ? 'small' : 'high';
+      select.onchange = () => chooseSize(select.value);
+    });
   }
   async function renderDownloads() {
     const host = $('#s3-download-list');
