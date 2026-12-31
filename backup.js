@@ -25,7 +25,7 @@
   const status=message=>{$('#backup-status').textContent=message};
   const RESTORED='quranStudioRestored';
   const toggle=$('#backup-toggle'),panel=$('#backup-panel');
-  const openBackup=open=>{if(open&&!panel.open)panel.showModal();if(!open&&panel.open)panel.close();toggle.setAttribute('aria-expanded',String(panel.open))};
+  const openBackup=open=>{if(open)panel.querySelector('#backup-share').hidden=!window.Capacitor?.isNativePlatform?.();if(open&&!panel.open)panel.showModal();if(!open&&panel.open)panel.close();toggle.setAttribute('aria-expanded',String(panel.open))};
   toggle.addEventListener('click',()=>openBackup(true));
   panel.querySelector('.tile-close').addEventListener('click',()=>openBackup(false));
   panel.addEventListener('click',event=>{if(event.target===panel)openBackup(false)});
@@ -222,7 +222,6 @@
     }catch(error){status('Could not finish restoring. Check the free space and try again. '+(error.message||''))}
     finally{working=false}
   }
-  $('#backup-share').hidden=!native();
   $('#backup-share').addEventListener('click',()=>showChoices(true).catch(error=>status('Could not prepare the files. '+(error.message||''))));
   $('#backup-save').addEventListener('click',()=>{if(!native())return saveSmall();showChoices().catch(error=>status('Could not prepare the backup. '+(error.message||'')))});
 
