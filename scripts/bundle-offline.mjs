@@ -108,7 +108,8 @@ for (const [id, folder] of Object.entries(small)) {
     const tracks = (await data.recitation(2, id)).ayahs.filter(a => [1, 50, 150, 255].includes(a.numberInSurah));
     let high = 0, low = 0;
     for (const track of tracks) {
-      const big = await length(track.audioUrl);
+      // Some mirrors miss files; the app then uses the second address, so it is measured too.
+      const big = await length(track.audioUrl) || (track.audioSecondary[0] ? await length(track.audioSecondary[0]) : 0);
       const little = await length('https://everyayah.com/data/' + folder + '/002' + String(track.numberInSurah).padStart(3, '0') + '.mp3');
       if (!big || !little) throw new Error('not available');
       high += big; low += little;

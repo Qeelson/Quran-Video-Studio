@@ -641,9 +641,10 @@
   async function estimate(reciter, high) {
     try {
       const signal = () => AbortSignal.timeout?.(15000);
-      const bytesOf = async url => {
+      const bytesOf = async (url, other) => {
         const response = await fetch(url, { method: 'HEAD', signal: signal() });
         const length = Number(response.headers.get('content-length'));
+        if ((!response.ok || !length) && other) return bytesOf(other);
         if (!response.ok || !length) throw new Error('No size.');
         return length;
       };
@@ -657,11 +658,11 @@
         const tracks = pack.ayahs || [];
         if (new Set(tracks.map(t => t.audioUrl)).size < tracks.length) {
           // One long recording for the Surah.
-          bytes += await bytesOf(tracks[0].audioUrl);
+          bytes += await bytesOf(tracks[0].audioUrl, tracks[0].audioSecondary?.[0]);
           letters += text.reduce((sum, verse) => sum + count(verse), 0);
         } else {
           const sample = tracks.filter((_, i) => i % 6 === 0);
-          const sizes = await Promise.all(sample.map(t => bytesOf(t.audioUrl)));
+          const sizes = await Promise.all(sample.map(t => bytesOf(t.audioUrl, t.audioSecondary?.[0])));
           bytes += sizes.reduce((sum, n) => sum + n, 0);
           letters += sample.reduce((sum, t) => sum + count(text.find(v => Number(v.numberInSurah) === Number(t.numberInSurah))), 0);
         }
