@@ -14,7 +14,6 @@
   const searchable=v=>String(v||'').normalize('NFKD').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g,'').replace(/ٱ/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[^a-z0-9\u0621-\u064A]/g,'');
   const defaultId=()=>read('quranStudioPreferences',{}).reciter||'';
   const saved=id=>window.QuranOffline?.saved(id)||0;
-  let show='all';
 
   /* ---------- sample ---------- */
   const audio=new Audio();let sampling='',stopAt=0,ticket=0;
@@ -72,11 +71,12 @@
     const labels=(only?[riwayah(only),style(only),window.QuranSplit?.timed(only.id)?'Word timing':'',saved(only.id)?saved(only.id)+' downloaded':'',only.id===defaultId()?'Default':'']
       :[who.items.length+' recitations',count?count+' downloaded':'',who.items.some(item=>item.id===defaultId())?'Default':'']).filter(Boolean);
     const text=name+'<span class="rc-labels">'+labels.map(l=>'<i>'+esc(l)+'</i>').join('')+'</span>';
-    if(!only)return '<div class="rc-card"><button type="button" class="rc-open" data-rc-person="'+esc(who.key)+'" aria-haspopup="dialog">'+text+'</button><span aria-hidden="true">›</span></div>';
-    const star=favourites().includes(only.id);
-    return '<div class="rc-card"><button type="button" class="rc-sample" data-rc-sample="'+esc(only.id)+'" aria-label="Play sample">▶</button>'+
-      '<button type="button" class="rc-open" data-listen-reciter="'+esc(only.id)+'">'+text+'</button>'+
-      '<button type="button" class="rc-star" data-rc-star="'+esc(only.id)+'" aria-pressed="'+star+'" aria-label="Favourite">'+(star?'★':'☆')+'</button></div>';
+    // A reciter with several recitations plays the one last used; the card opens them all.
+    const main=only||recent().map(byId).find(item=>who.items.includes(item))||who.items[0];
+    const star=who.items.some(item=>favourites().includes(item.id));
+    return '<div class="rc-card"><button type="button" class="rc-sample" data-rc-sample="'+esc(main.id)+'" aria-label="Play sample">▶</button>'+
+      '<button type="button" class="rc-open" '+(only?'data-listen-reciter="'+esc(only.id)+'"':'data-rc-person="'+esc(who.key)+'" aria-haspopup="dialog"')+'>'+text+'</button>'+
+      '<button type="button" class="rc-star" data-rc-star="'+esc(main.id)+'"'+(only?'':' data-rc-all="'+esc(who.items.map(item=>item.id).join('|'))+'"')+' aria-pressed="'+star+'" aria-label="Favourite">'+(star?'★':'☆')+'</button></div>';
   }
 
   /* ---------- choosing a recitation ---------- */
@@ -129,25 +129,26 @@
     let tools=$('#rc-tools');
     if(!tools){
       tools=Object.assign(document.createElement('div'),{id:'rc-tools',className:'rc-tools'});
-      tools.innerHTML=['all:All','favourites:★ Favourites','downloaded:Downloaded'].map(t=>{const [key,label]=t.split(':');return '<button type="button" data-rc-show="'+key+'">'+label+'</button>'}).join('')+'<select id="listen-riwayah" aria-label="Riwayah"></select>';
+      tools.innerHTML='<label class="rc-riwayah"><span aria-hidden="true"></span><select id="listen-riwayah" aria-label="Riwayah"></select></label>';
       grid.before(tools);
+      tools.prepend($('#listen-reciter-search'));
       tools.querySelector('select').onchange=render;
     }
     tools.hidden=false;
-    tools.querySelectorAll('[data-rc-show]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rcShow===show)));
     const filter=$('#listen-riwayah'),names=[...new Set(all().map(riwayah))].sort(),chosen=names.includes(filter.value)?filter.value:'';
     filter.innerHTML='<option value="">All riwayat ('+names.length+')</option>'+names.map(n=>'<option>'+esc(n)+'</option>').join('');
     filter.value=chosen;
+    // The narrow button shows a short name; the list shows the full ones.
+    tools.querySelector('.rc-riwayah span').textContent=chosen?chosen.split(' an ')[0]:'All riwayat';
     const q=searchable($('#listen-reciter-search').value),stars=favourites();
-    const list=all().filter(item=>(!chosen||riwayah(item)===chosen)&&
-      (show==='all'||(show==='favourites'?stars.includes(item.id):saved(item.id)>0)));
+    const list=all().filter(item=>!chosen||riwayah(item)===chosen);
     // A search matches a reciter by any spelling. Favourites stay at the top.
     const starred=who=>who.items.some(item=>stars.includes(item.id));
     shown=group(list).filter(who=>!q||searchable(who.name).includes(q)||who.items.some(item=>searchable(item.name).includes(q)||searchable(item.arabicName).includes(q)));
     shown.sort((a,b)=>starred(b)-starred(a));
-    const used=show==='all'&&!q&&!chosen?recent().map(byId).filter(Boolean):[];
-    const empty=q?'No reciter matches that search.':show==='favourites'?'Tap ☆ beside a reciter to keep them here.':show==='downloaded'?'Nothing downloaded yet. Open a reciter to save Surahs.':'No reciters are available right now.';
-    grid.innerHTML=(used.length?'<div class="rc-recent"><span>Recently used</span>'+used.map(item=>'<button type="button" data-listen-reciter="'+esc(item.id)+'">'+esc(person(item).name)+'</button>').join('')+'</div>':'')+
+    const used=!q&&!chosen?recent().map(byId).filter(Boolean).slice(0,1):[];
+    const empty=q?'No reciter matches that search.':'No reciters are available right now.';
+    grid.innerHTML=(used.length?'<div class="rc-recent"><span>Last reciter</span>'+used.map(item=>'<button type="button" data-listen-reciter="'+esc(item.id)+'">'+esc(person(item).name)+'</button>').join('')+'</div>':'')+
       (shown.map(card).join('')||'<p class="reader-note">'+empty+'</p>');
     marks();
   }
@@ -208,19 +209,20 @@
   }
 
   document.addEventListener('click',event=>{
-    const t=event.target.closest('[data-rc-sample],[data-rc-star],[data-rc-show],[data-rc-default],[data-rc-video],[data-rc-remove],[data-rc-download],[data-rc-person],#rc-stop');
+    const t=event.target.closest('[data-rc-sample],[data-rc-star],[data-rc-default],[data-rc-video],[data-rc-remove],[data-rc-download],[data-rc-person],#rc-stop');
     if(!t)return;
     if(t.dataset.rcPerson!==undefined)return choose(t.dataset.rcPerson);
     if(t.dataset.rcSample!==undefined)return sample(t.dataset.rcSample);
     if(t.dataset.rcStar!==undefined){
       const id=t.dataset.rcStar,list=favourites();
-      write(FAVOURITES,list.includes(id)?list.filter(other=>other!==id):[...list,id]);
+      // On a card for several recitations, the star clears all of them or adds the one that plays.
+      const ids=t.dataset.rcAll?.split('|')||[id];
+      write(FAVOURITES,ids.some(one=>list.includes(one))?list.filter(other=>!ids.includes(other)):[...list,id]);
       if(t.closest('#rc-actions'))return actions();
       render();
       if(t.closest('#rc-choose'))choices();
       return;
     }
-    if(t.dataset.rcShow){show=t.dataset.rcShow;return render()}
     if(t.id==='rc-stop')return window.QuranDownloads.stop();
     if(t.dataset.rcDefault!==undefined)return setDefault();
     if(t.dataset.rcVideo!==undefined)return video();

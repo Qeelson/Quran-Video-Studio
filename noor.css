@@ -113,7 +113,6 @@ body select,body .preferences-panel select,body input[type=text],body input[type
 @media(max-width:650px){#duastudio-view .intro,#azkarstudio-view .intro{display:flex;flex-wrap:wrap;gap:8px}#duastudio-view .intro>div,#azkarstudio-view .intro>div{flex:0 0 100%}}
 #dua-video-back,#azkar-video-occasion-back{margin-top:8px}
 
-#listen-riwayah{width:100%;margin:0 0 12px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--text);font:inherit}
 
 /* One icon style everywhere instead of emoji. */
 .ui-icon{width:1.35em;height:1.35em;vertical-align:-.3em}
@@ -195,11 +194,13 @@ body.bar-hidden #toolbar{display:none}
 .rc-open b{font-size:13px}.rc-open small{color:var(--muted);text-align:left}
 .rc-labels{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .rc-labels i{font-style:normal;font-size:9px;padding:2px 7px;border-radius:99px;background:var(--inset);color:var(--muted)}
-.rc-tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.rc-tools{display:flex;gap:8px;align-items:stretch;margin:4px 0 12px}
 .rc-tools[hidden]{display:none}
-.rc-tools button,.rc-recent button{border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--text);padding:8px 13px;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
-.rc-tools button[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
-.rc-tools select{width:100%}
+.rc-recent button{border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--text);padding:8px 13px;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
+#rc-tools #listen-reciter-search{flex:3;min-width:0;width:auto;margin:0}
+.rc-riwayah{flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;margin:0;padding:0 6px;border:1px solid var(--line);border-radius:12px;background:var(--inset);color:var(--text)}
+.rc-riwayah span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:600 12px 'DM Sans',sans-serif}
+#rc-tools .rc-riwayah select{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0}
 .rc-recent{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rc-recent span{width:100%;font-size:11px;color:var(--muted)}
 .rc-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
@@ -507,3 +508,4 @@ body:not(.is-owner) .style-choice.owner-only{display:none}
 .mark-dialog .mark-tap{width:100%;min-height:64px;font-size:17px}
 .mark-controls{display:flex;gap:8px;margin-top:8px}
 .mark-controls button{flex:1;margin:0}
+#listen-reciter-grid .rc-card{min-height:92px;box-sizing:border-box}
