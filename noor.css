@@ -519,3 +519,8 @@ body:not(.is-owner) .style-choice.owner-only{display:none}
 .ui-reciter small{font-size:11px;opacity:.75}
 /* Classic belongs to the code maker */
 body:not(.is-owner) .style-choice[data-style=classic]{display:none}
+.rc-title-row{display:flex;align-items:center;gap:8px}
+.rc-title-text{flex:1;min-width:0}.rc-title-text h2,.rc-title-text h3{margin:0}
+.rc-title-row .rc-icon{flex:none;width:44px;height:44px;min-height:44px;margin:0;padding:0;border-radius:50%;font-size:19px}
+#rc-title-star[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+.rc-actions:has(#rc-status:empty):not(:has([data-rc-remove])):has(#rc-stop[hidden]){margin:0}

@@ -60,7 +60,7 @@
       case 'listen': {
         const surahsShown = !$('#listen-surah-panel').classList.contains('hidden');
         return [home, surahsShown && ['mic', 'Reciters', press('#listen-back-reciters')],
-          p.listen && ['listen', 'Continue', send('continue', 'listen')], ['download', 'Downloads', offline]];
+          p.listen && ['listen', 'Continue', send('continue', 'listen')]];
       }
       case 'reader': {
         const listening = document.body.dataset.readerMode === 'listen';

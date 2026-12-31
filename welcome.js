@@ -84,10 +84,13 @@
 
   // Beside a reciter in Listen.
   const heading=document.querySelector('#listen-surah-panel .listen-list-heading');
-  if(heading)heading.after(button('⤓ Download for offline','secondary listen-download',()=>{
+  if(heading)heading.after(button('⤓','secondary listen-download rc-icon',()=>{
     if(busy())return note('A download is already running.',[button('Close','secondary',hide)]);
     pickReciter(false,null,window.QuranDownloads.reciter());
   }));
+
+  const offlineButton=document.querySelector('.listen-download');
+  offlineButton?.setAttribute('aria-label','Download this reciter for offline');
 
   // In the Mushaf, ask once.
   const reader=document.getElementById('reader-view');

@@ -173,10 +173,20 @@
   }
   function actions(){
     const box=$('#rc-actions'),id=open,star=favourites().includes(id),count=saved(id);
-    box.innerHTML='<button type="button" class="rc-sample" data-rc-sample="'+esc(id)+'">▶</button>'+
-      '<button type="button" class="secondary" data-rc-star="'+esc(id)+'" aria-pressed="'+star+'">'+(star?'★ Favourite':'☆ Favourite')+'</button>'+
-      '<button type="button" class="secondary" data-rc-default aria-pressed="'+(id===defaultId())+'">'+(id===defaultId()?'✓ Default reciter':'Set as default')+'</button>'+
-      '<button type="button" class="secondary" data-rc-video>Make video</button>'+
+    // The favourite and download buttons sit beside the reciter's name.
+    let row=$('#rc-title-row');
+    if(!row){
+      row=Object.assign(document.createElement('div'),{id:'rc-title-row',className:'rc-title-row'});
+      const name=$('#listen-selected-name');
+      // The recitation line is added after the name, so both share one column.
+      const text=Object.assign(document.createElement('div'),{className:'rc-title-text'});
+      name.before(row);text.append(name);row.append(text,Object.assign(document.createElement('button'),{type:'button',id:'rc-title-star',className:'secondary rc-icon'}));
+      const offline=$('.listen-download');if(offline)row.append(offline);
+    }
+    const starButton=$('#rc-title-star');
+    starButton.dataset.rcStar=id;starButton.textContent=star?'★':'☆';
+    starButton.setAttribute('aria-pressed',String(star));starButton.setAttribute('aria-label','Favourite');
+    box.innerHTML=
       (count?'<button type="button" class="secondary" data-rc-remove>Delete downloads ('+count+')</button>':'')+
       '<p id="rc-status" role="status"></p><button type="button" class="secondary" id="rc-stop" hidden>Stop download</button>';
     $('#rc-stop').hidden=!window.QuranDownloads?.busy();
@@ -197,21 +207,8 @@
     if(busy){button.disabled=false;button.style.setProperty('--p',going.percent);button.textContent=going.percent+'%';button.setAttribute('aria-label','Downloading, '+going.percent+' percent');return}
     button.textContent=done?'✓':'⤓';button.disabled=!!done;button.setAttribute('aria-label',done?'Downloaded':'Download this Surah');
   }
-  function setDefault(){
-    const profile=read('quranStudioProfile',{}),preferences=read('quranStudioPreferences',{});
-    write('quranStudioProfile',{...profile,reciter:open});write('quranStudioPreferences',{...preferences,reciter:open});
-    for(const select of [$('#pref-reciter'),$('#reciter')])if(select&&[...select.options].some(o=>o.value===open))select.value=open;
-    $('#reciter')?.dispatchEvent(new Event('change'));
-    actions();say('This reciter is now your default for listening and video.');
-  }
-  function video(){
-    const select=$('#reciter');
-    if(![...select.options].some(o=>o.value===open))return say('This reciter cannot be used in videos yet.');
-    stop();select.value=open;select.dispatchEvent(new Event('change'));window.show('quranvideo');
-  }
-
   document.addEventListener('click',event=>{
-    const t=event.target.closest('[data-rc-sample],[data-rc-star],[data-rc-default],[data-rc-video],[data-rc-remove],[data-rc-download],[data-rc-person],#rc-stop');
+    const t=event.target.closest('[data-rc-sample],[data-rc-star],[data-rc-remove],[data-rc-download],[data-rc-person],#rc-stop');
     if(!t)return;
     if(t.dataset.rcPerson!==undefined)return choose(t.dataset.rcPerson);
     if(t.dataset.rcSample!==undefined)return sample(t.dataset.rcSample);
@@ -220,14 +217,12 @@
       // On a card for several recitations, the star clears all of them or adds the one that plays.
       const ids=t.dataset.rcAll?.split('|')||[id];
       write(FAVOURITES,ids.some(one=>list.includes(one))?list.filter(other=>!ids.includes(other)):[...list,id]);
-      if(t.closest('#rc-actions'))return actions();
+      if(t.closest('#rc-title-row'))return actions();
       render();
       if(t.closest('#rc-choose'))choices();
       return;
     }
     if(t.id==='rc-stop')return window.QuranDownloads.stop();
-    if(t.dataset.rcDefault!==undefined)return setDefault();
-    if(t.dataset.rcVideo!==undefined)return video();
     if(t.dataset.rcRemove!==undefined)return window.QuranDownloads.remove(open,'all').then(refresh);
     if(t.dataset.rcDownload)return window.QuranDownloads.busy()?say('Wait for the current download to finish.'):window.QuranDownloads.surah(open,Number(t.dataset.rcDownload));
   });
