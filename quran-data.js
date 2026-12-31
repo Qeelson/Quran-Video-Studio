@@ -296,7 +296,7 @@
       const list=kept&&await kept.json();
       if(Array.isArray(list)&&list.length)return list;
     }catch(error){}
-    if(offline())throw new Error(NOT_SAVED);
+    if(offline())throw new Error('The text of this Surah is not saved on this phone yet. Download it, or connect to the internet once and open the app.');
     const url='https://text.quran.ws/download?edition='+encodeURIComponent(textEdition)+
       '&format=json&surah='+encodeURIComponent(String(surahNumber))+
       '&fields=surah,ayah,hafs&markers=none&waqf=1&sajdah=1&division=1&sah=1&raised_dot=1&header=0';

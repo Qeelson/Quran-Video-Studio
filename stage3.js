@@ -144,6 +144,30 @@
     // Some riwayat have no verified digital text; their audio still downloads.
     if (edition) await cachedJson('surah-pages-' + edition + '-' + surah, () => QuranData.verses(surah, reciter));
   }
+  // A download whose text did not arrive cannot be opened offline, so it is fetched when there is internet.
+  let repairing = false;
+  async function repairDownloads() {
+    if (repairing || downloading || navigator.onLine === false || !window.caches) return;
+    repairing = true;
+    try {
+      const store = await caches.open(TEXT_CACHE), pages = new Set();
+      for (const [reciter, surahs] of Object.entries(packs())) {
+        const edition = QuranData.textEditionForReciter(reciter);
+        if (!edition) continue;
+        if (Object.keys(surahs).length === 114) pages.add(edition);
+        let failed = 0;
+        for (const surah of Object.keys(surahs)) {
+          if (await store.match('./quran-text/surah-pages-' + edition + '-' + surah)) continue;
+          try { await saveText(Number(surah), reciter); failed = 0; }
+          catch (_) { if (++failed >= 3) return; } // The connection is gone; try again next time.
+          await wait(300);
+        }
+      }
+      // Someone who downloaded the whole Quran expects its Mushaf pages too.
+      for (const edition of pages) await window.QuranMushaf?.downloadAll(() => {}, () => downloading, edition).catch(() => {});
+    } finally { repairing = false; }
+  }
+  window.addEventListener('online', () => repairDownloads().catch(() => {}));
   const isWhole = id => QuranData.availableReciters.find(r => r.id === id)?.source === 'mp3quran-surah';
   // Some servers refuse the web request but not the phone's own downloader.
   async function nativeBlob(url) {
@@ -327,7 +351,7 @@
   const jobFiles = plans => plans.flatMap(plan => plan.files);
   const keepJob = job => QuranLocalStore.put(job, { silent: true });
   async function planSurah(surah, reciter) {
-    await saveText(surah, reciter).catch(() => {}); // Text that fails now is fetched again when read.
+    await saveText(surah, reciter).catch(() => wait(1500).then(() => saveText(surah, reciter))).catch(() => {}); // repairDownloads fetches what still failed.
     await QuranData.keepTiming(surah, reciter).catch(() => {});
     const pack = isWhole(reciter) ? { ayahs: [{ numberInSurah: 1, audioUrl: QuranData.availableReciters.find(r => r.id === reciter).server + String(surah).padStart(3, '0') + '.mp3' }] }
       : await QuranData.recitation(surah, reciter);
@@ -393,6 +417,7 @@
           report(job.ready + ' Surah(s) by ' + reciterTitle(job.reciter) + ' ready to play without internet.' + (missed ? ' ' + missed + ' could not be downloaded; tap Download all Surahs again for them.' : ''));
           await QuranLocalStore.remove(JOB);
           ok = !missed;
+          repairDownloads().catch(() => {});
           break;
         }
         const left = jobFiles(job.surahs).filter(file => !have.has(file.name)).length;
@@ -736,7 +761,7 @@
     downloads.id = 'downloads-view'; downloads.className = 'hidden s3-view';
     if (footer) footer.before(section, downloads); else main.append(section, downloads);
     render();
-    resumeJob().catch(() => {});
+    resumeJob().catch(() => {}).then(repairDownloads).catch(() => {});
     document.addEventListener('viewchange', event => {
       if (event.detail === 'stage3') renderPrayers();
       else window.QuranQibla.stop();
