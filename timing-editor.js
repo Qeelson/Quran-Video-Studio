@@ -105,9 +105,7 @@
       const track=recitation.ayahs.find(item=>Number(item.numberInSurah)===ayah);
       if(!track)throw new Error('No audio for this ayah.');
       let buffer=null;
-      for(const url of [track.audioUrl,...(track.audioSecondary||[])].filter(Boolean)){
-        try{const response=await fetch(url,{mode:'cors',cache:'force-cache'});if(!response.ok)continue;buffer=await context.decodeAudioData(await response.arrayBuffer());break}catch(error){}
-      }
+      try{buffer=(await QuranAudio.load(track,context)).buffer}catch(error){}
       if(ticket!==loading)return;
       if(!buffer)throw new Error('Could not load the recitation audio. Check your connection and try again.');
       const start=Number.isFinite(track.segmentStartMs)?track.segmentStartMs/1000:0,duration=(Number.isFinite(track.segmentEndMs)?track.segmentEndMs/1000:buffer.duration)-start;
