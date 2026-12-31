@@ -68,7 +68,7 @@
     const arabic=who.items.find(item=>item.arabicName)?.arabicName.replace(/\s*\(.*?\)/g,'');
     const name='<b>'+esc(who.name)+'</b>'+(arabic?'<small dir="rtl">'+esc(arabic)+'</small>':'');
     const count=who.items.filter(item=>saved(item.id)>0).length;
-    const labels=(only?[riwayah(only),style(only),timingLabel([only]),saved(only.id)?saved(only.id)+' downloaded':'',only.id===defaultId()?'Default':'']
+    const labels=(only?[riwayah(only),style(only),kindLabel(only),timingLabel([only]),saved(only.id)?saved(only.id)+' downloaded':'',only.id===defaultId()?'Default':'']
       :[who.items.length+' recitations',timingLabel(who.items),count?count+' downloaded':'',who.items.some(item=>item.id===defaultId())?'Default':'']).filter(Boolean);
     const text=name+'<span class="rc-labels">'+labels.map(l=>'<i>'+esc(l)+'</i>').join('')+'</span>';
     // A reciter with several recitations plays the one last used; the card opens them all.
@@ -83,7 +83,8 @@
   let choosing=null; // {key, ids}
   const recitation=item=>[/\[([^\]]+)\]/.exec(item.name)?.[1]||riwayah(item),style(item)].filter(Boolean).join(', ');
   const timingLabel=items=>items.some(item=>window.QuranSplit?.timed(item.id))?'Word timing':'No word timing';
-  const describe=item=>({name:person(item).name,recitation:recitation(item)+(item.total<114?' · '+item.total+' Surahs':'')+' · '+timingLabel([item])});
+  const kindLabel=item=>item.source==='mp3quran-surah'?'Whole Surah':'Verse by verse';
+  const describe=item=>({name:person(item).name,recitation:recitation(item)+(item.total<114?' · '+item.total+' Surahs':'')+' · '+kindLabel(item)+' · '+timingLabel([item])});
   function choice(item){
     const star=favourites().includes(item.id),count=saved(item.id);
     const title=recitation(item);
