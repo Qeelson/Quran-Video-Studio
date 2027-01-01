@@ -4,6 +4,11 @@
 window.QuranMushaf = (() => {
   const FONTS = 'https://raw.githubusercontent.com/zonetecde/mushaf-layout/d826d1b6640483ae02707a050774e6b0665ffce2/fonts/QPC2/';
   const CACHE = 'quran-studio-text';
+  // Colour Tajweed: Quran Foundation's fonts for the same Hafs glyphs, page by page.
+  const COLOUR = 'https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/woff2/';
+  const colourOn = () => { try { return localStorage.getItem('quranStudioTajweed') === '1'; } catch (e) { return false; } };
+  const setColour = on => { try { localStorage.setItem('quranStudioTajweed', on ? '1' : ''); } catch (e) {} };
+  const address = (page, colour) => colour ? COLOUR + 'p' + page + '.woff2' : FONTS + file(page);
   const JUZ = [1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582];
   const digits = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
   const file = page => 'p' + String(page).padStart(3, '0') + '.woff2';
@@ -30,23 +35,25 @@ window.QuranMushaf = (() => {
     return loading.get(name).then(() => { if (name === edition) layout = layouts.get(name); });
   }
   // Hafs has its own lettering for every page; each other riwayah has one font.
-  async function fontData(page) { return (await kept(FONTS + file(page))).arrayBuffer(); }
+  async function fontData(page, colour) { return (await kept(address(page, colour))).arrayBuffer(); }
   // The Hafs pages saved on this phone, to show and to delete.
-  const savedPages = async () => {
-    try { const store = await caches.open(CACHE); return { store, keys: (await store.keys()).filter(request => request.url.startsWith(FONTS)) }; }
+  const savedPages = async colour => {
+    try { const store = await caches.open(CACHE); return { store, keys: (await store.keys()).filter(request => request.url.startsWith(colour ? COLOUR : FONTS)) }; }
     catch (e) { return { keys: [] }; }
   };
-  const saved = async () => (await savedPages()).keys.length;
-  async function remove() {
-    const { store, keys } = await savedPages();
+  const saved = async colour => (await savedPages(colour)).keys.length;
+  async function remove(colour) {
+    const { store, keys } = await savedPages(colour);
     for (const request of keys) await store.delete(request);
     fonts.clear();
+    if (colour) return setColour(false);
     try { localStorage.removeItem('quranStudioMushafReady'); } catch (e) {}
   }
   function font(page) {
-    const family = edition === 'hafs' ? 'qpc' + page : 'qm-' + edition;
+    const colour = colourOn();
+    const family = edition === 'hafs' ? (colour ? 'qpct' : 'qpc') + page : 'qm-' + edition;
     if (!fonts.has(family)) {
-      const data = edition === 'hafs' ? fontData(page) : kept('./fonts/mushaf-' + edition + '.ttf').then(r => r.arrayBuffer());
+      const data = edition === 'hafs' ? fontData(page, colour) : kept('./fonts/mushaf-' + edition + '.ttf').then(r => r.arrayBuffer());
       const promise = data.then(bytes => new FontFace(family, bytes).load()).then(face => { document.fonts.add(face); });
       promise.catch(() => fonts.delete(family));
       fonts.set(family, promise);
@@ -94,8 +101,9 @@ window.QuranMushaf = (() => {
       if (line[0] === 'h') return '<div class="qm-line qm-surah"><span>' + nameOf(line[1]) + '</span></div>';
       if (line.g) return riwayahLine(line);
       if (line[0] === 'b') return '<div class="qm-line qm-basmala" data-s="' + line[2] + '" data-a="0"' + (edition === 'hafs' ? '' : ' style="font-family:qm-' + edition + '"') + '>' + line[1] + '</div>';
-      return '<div class="qm-line qm-text" style="font-family:qpc' + page + '"><span>' +
-        line.map(g => '<i data-s="' + g[0] + '" data-a="' + g[1] + '"' + (g[3] ? ' class="qm-allah"' : '') + '>' + g[2] + '</i>').join(' ') + '</span></div>';
+      const colour = colourOn();
+      return '<div class="qm-line qm-text" style="font-family:' + (colour ? 'qpct' : 'qpc') + page + '"><span>' +
+        line.map(g => '<i data-s="' + g[0] + '" data-a="' + g[1] + '"' + (g[3] && !colour ? ' class="qm-allah"' : '') + '>' + g[2] + '</i>').join(' ') + '</span></div>';
     }).join('');
     return '<section class="qm-page" data-page="' + page + '" dir="rtl" lang="ar"><div class="qm-frame">' +
       '<header class="qm-head"><span>' + nameOf(surahsOn(page)[0]) + '</span><span>الجزء ' + digits(juz) + '</span></header>' +
@@ -148,16 +156,16 @@ window.QuranMushaf = (() => {
   const reader = document.getElementById('reader-view');
   if (reader && window.MutationObserver) new MutationObserver(refit).observe(reader, { attributes: true, attributeFilter: ['class', 'data-mode', 'data-reading-layout'] });
   // Every page font, for reading the whole Mushaf without internet (about 95 MB).
-  async function downloadAll(progress, stopped, name = 'hafs') {
+  async function downloadAll(progress, stopped, name = 'hafs', colour = colourOn()) {
     use(name);
     await load();
     if (name !== 'hafs') { await font(1); progress(604, 604); return 604; }
     let next = 1, done = 0;
     const worker = async () => {
-      while (next <= 604 && !stopped()) { await fontData(next++); progress(++done, 604); }
+      while (next <= 604 && !stopped()) { await fontData(next++, colour); progress(++done, 604); }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
     return done;
   }
-  return { use, supports: name => EDITIONS.includes(name), load, font, html, fit, pageOf, pageParts, has, surahsOn, firstAyah, downloadAll, saved, remove, get ready() { return !!layout; } };
+  return { use, supports: name => EDITIONS.includes(name), load, font, html, fit, pageOf, pageParts, has, surahsOn, firstAyah, downloadAll, saved, remove, colourOn, setColour, get ready() { return !!layout; } };
 })();

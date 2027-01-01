@@ -611,14 +611,14 @@
     return ok;
   }
   // The pages and their text, without any audio, for reading with no internet.
-  async function downloadMushaf(chosen, agreed) {
+  async function downloadMushaf(chosen, agreed, colour) {
     if (downloading) return;
     const reciter = chosen || $('#s3-reciter').value || profileReciter();
     const report = message => say('#s3-download-progress', message);
     const riwayah = riwayahName(reciter);
     const edition = QuranData.textEditionForReciter(reciter);
     if (!edition) return report('There is no Mushaf to download for this reciter\'s riwayah yet.');
-    if (!agreed && !await QuranAsk('Download the Mushaf for reading without internet?', (edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.', 'Download')) return;
+    if (!agreed && !await QuranAsk('Download the Mushaf for reading without internet?', (colour ? 'This is a large download, over 100 MB.' : edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.', 'Download')) return;
     if (downloading) return;
     downloading = true; downloadCancelled = false;
     const buttons = downloadButtons();
@@ -631,7 +631,7 @@
         report('Downloading ' + Math.floor((surah - 1) / 114 * 20) + '% · ' + riwayah + ' Mushaf text, Surah ' + surah + ' of 114');
         await saveText(surah, reciter);
       }
-      if (!downloadCancelled) await window.QuranMushaf.downloadAll((done, total) => report('Downloading ' + (20 + Math.floor(done / total * 80)) + '% · ' + riwayah + ' Mushaf pages'), () => downloadCancelled, edition);
+      if (!downloadCancelled) await window.QuranMushaf.downloadAll((done, total) => report('Downloading ' + (20 + Math.floor(done / total * 80)) + '% · ' + riwayah + ' Mushaf pages'), () => downloadCancelled, edition, colour);
       report(downloadCancelled ? 'Stopped. Tap Download Mushaf only again to continue.' : 'The ' + riwayah + ' Mushaf is ready to read without internet. No audio was downloaded.');
       if (!downloadCancelled) { ok = true; try { localStorage.setItem('quranStudioMushafReady', '1'); } catch (_) {} }
     } catch (error) {
@@ -695,28 +695,35 @@
     return { hafs: 'Hafs', warsh: 'Warsh', qalun: 'Qalun', shubah: 'Shu\u2019bah', duri: 'Al-Duri', susi: 'Al-Susi', bazzi: 'Al-Bazzi' }[edition] || item?.name?.match(/\[(.*?)\]/)?.[1] || 'this riwayah';
   };
   // A Mushaf belongs to a riwayah, not to a reciter.
-  const MUSHAFS = [['hafs', 'Hafs'], ['warsh', 'Warsh'], ['qalun', 'Qalun'], ['shubah', 'Shu\u2019bah'], ['duri', 'Al-Duri'], ['susi', 'Al-Susi'], ['bazzi', 'Al-Bazzi'], ['khalaf', 'Khalaf']];
+  const MUSHAFS = [['hafs', 'Hafs'], ['tajweed', 'Hafs \u00b7 colour Tajweed'], ['warsh', 'Warsh'], ['qalun', 'Qalun'], ['shubah', 'Shu\u2019bah'], ['duri', 'Al-Duri'], ['susi', 'Al-Susi'], ['bazzi', 'Al-Bazzi'], ['khalaf', 'Khalaf']];
   const reciterFor = riwayah => QuranData.availableReciters.find(r => riwayah === 'khalaf' ? isKhalaf(r.id) : QuranData.textEditionForReciter(r.id) === riwayah)?.id;
   function downloadChosenMushaf(riwayah) {
     if (riwayah === 'khalaf') return downloadKhalaf().then(renderMushafs);
-    const reciter = reciterFor(riwayah);
-    return reciter ? downloadMushaf(reciter).then(renderMushafs) : say('#s3-download-progress', 'This Mushaf is not available right now. Connect to the internet and try again.');
+    const colour = riwayah === 'tajweed';
+    const reciter = reciterFor(colour ? 'hafs' : riwayah);
+    // The Mushaf just downloaded is the one shown from now on.
+    const show = ok => { if (ok && (colour || riwayah === 'hafs')) window.QuranMushaf.setColour(colour); return renderMushafs(); };
+    return reciter ? downloadMushaf(reciter, false, colour).then(show) : say('#s3-download-progress', 'This Mushaf is not available right now. Connect to the internet and try again.');
   }
   // Each Mushaf with what it needs: a download, or nothing because the app carries it.
   async function renderMushafs() {
     const host = $('#s3-mushaf-list');
     if (!host) return;
     const native = !!window.Capacitor?.isNativePlatform?.();
-    const hafs = await window.QuranMushaf?.saved() || 0, khalaf = await khalafSaved();
+    const hafs = await window.QuranMushaf?.saved(false) || 0, tajweed = await window.QuranMushaf?.saved(true) || 0, khalaf = await khalafSaved();
     const button = (attribute, id, label) => '<button type="button" class="secondary" ' + attribute + '="' + id + '">' + label + '</button>';
     host.innerHTML = MUSHAFS.map(([id, name]) => {
-      const pages = id === 'hafs' ? hafs : id === 'khalaf' ? khalaf : null;
+      const pages = id === 'hafs' ? hafs : id === 'tajweed' ? tajweed : id === 'khalaf' ? khalaf : null;
       let note, actions = '';
       if (pages === null && native) note = 'Already in the app';
       else if (pages === null) { note = 'A few MB'; actions = button('data-s3-mushaf', id, 'Download'); }
       else {
-        note = pages >= 604 ? 'Downloaded' : pages ? pages + ' of 604 pages' : id === 'hafs' ? 'About 100 MB' : '604 pictures · large';
+        note = pages >= 604 ? 'Downloaded' : pages ? pages + ' of 604 pages' : id === 'hafs' ? 'About 100 MB' : id === 'tajweed' ? 'Over 100 MB' : '604 pictures · large';
         if (pages < 604) actions += button('data-s3-mushaf', id, pages ? 'Continue' : 'Download');
+        if (pages >= 604 && (id === 'hafs' || id === 'tajweed')) {
+          if ((id === 'tajweed') === window.QuranMushaf.colourOn()) note = 'Downloaded \u00b7 in use';
+          else actions += button('data-s3-mushaf-use', id, 'Use');
+        }
         if (pages) actions += button('data-s3-mushaf-delete', id, 'Delete');
       }
       return '<div class="s3-download-row"><div><b>' + name + '</b><small>' + note + '</small></div><div class="s3-actions">' + actions + '</div></div>';
@@ -724,7 +731,7 @@
   }
   async function deleteMushaf(id) {
     if (!await QuranAsk('Delete these Mushaf pages?', 'You can download them again later.', 'Delete')) return;
-    if (id === 'hafs') await window.QuranMushaf.remove();
+    if (id === 'hafs' || id === 'tajweed') await window.QuranMushaf.remove(id === 'tajweed');
     else { const store = await caches.open(TEXT_CACHE); for (const request of await store.keys()) if (request.url.includes('/khalaf/')) await store.delete(request); }
     await renderDownloads();
   }
@@ -839,6 +846,8 @@
     if (event.target.closest('#s3-download-all')) return download(true);
     const mushaf = event.target.closest('[data-s3-mushaf]');
     if (mushaf) return downloadChosenMushaf(mushaf.dataset.s3Mushaf);
+    const use = event.target.closest('[data-s3-mushaf-use]');
+    if (use) { window.QuranMushaf.setColour(use.dataset.s3MushafUse === 'tajweed'); return renderMushafs(); }
     const mushafDelete = event.target.closest('[data-s3-mushaf-delete]');
     if (mushafDelete) return deleteMushaf(mushafDelete.dataset.s3MushafDelete);
     if (event.target.closest('#s3-cancel-download')) return stopDownload();
