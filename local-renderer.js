@@ -323,9 +323,9 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
      if(loaded.every(Boolean))words=loaded.flat();
      else parts.forEach(([s,a])=>globalThis.QuranMushaf?.loadTajweed(s,a).then(()=>document.dispatchEvent(new CustomEvent('quran:tajweed-ready'))).catch(()=>{}));
     }
-    const asked=words?'parchment':options.subtitleStyle||'classic',style=asked==='classic'&&!globalThis.document?.body?.classList.contains('is-owner')?'minimal':asked,scale=Math.min(canvas.width,canvas.height)/360;
+    const asked=options.subtitleStyle||'classic',style=(asked==='classic'||asked==='cinematic')&&!globalThis.document?.body?.classList.contains('is-owner')?'minimal':asked,scale=Math.min(canvas.width,canvas.height)/360;
     let arabic=options.showArabic?verse.arabic:'',english=options.showEnglish?verse.english:'';
-    const oneLine=!!(!words&&options.oneLine&&arabic&&window.QuranSplit);
+    const oneLine=!!(options.oneLine&&arabic&&window.QuranSplit);
     const classic=style==='classic',minimal=style==='minimal',cinematic=style==='cinematic',glass=style==='glass',spotlight=style==='spotlight',lower=style==='lower',golden=style==='golden',night=style==='night',parchment=style==='parchment';
     const maxWidth=canvas.width*(minimal||glass||lower||golden||night||parchment?.78:.86),gap=(minimal?8:14)*scale,maxHeight=canvas.height-bannerHeight*2,ornament=classic?40*scale:0;
     const custom=options.textColor&&options.textColor.toLowerCase()!=='#ffffff'?options.textColor:null;
@@ -334,7 +334,7 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
     do{
      const arabicSize=Math.max(14,Math.round((options.arabicFontSize||36)*scale*fit*(minimal?.82:lower?.72:1))),englishSize=Math.max(10,Math.round((options.englishFontSize||12)*scale*fit*(oneLine?1.25:1)));
      arabicFont=String(options.arabicFontWeight||400)+' '+arabicSize+'px '+(options.arabicFontFamily||'Amiri, serif');englishFont=(cinematic?'italic 500 ':minimal?'400 ':'500 ')+englishSize+'px "DM Sans", sans-serif';
-     if(oneLine){
+     if(oneLine&&!words){
       // Only the line being recited, and its share of the translation.
       const font=arabicFont,fits=text=>{ctx.save();ctx.font=font;const wide=ctx.measureText(text).width;ctx.restore();return wide<=maxWidth};
       const piece=window.QuranSplit.at(verse.arabic,options.showEnglish?verse.english:'',fits,verse.time||0,verse.timing||{});
@@ -349,6 +349,26 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
       arabicLines=[];let row=[],wide=0;
       for(const word of words){ctx.font=arabicSize+'px '+word.family;const w=ctx.measureText(word.text).width+arabicSize*.12;if(row.length&&wide+w>maxWidth){arabicLines.push({row,wide});row=[];wide=0}row.push({...word,w});wide+=w}
       if(row.length)arabicLines.push({row,wide});
+      // Which word is being recited, counting glyphs against the verse's timed words.
+      let now=-1,translated=english;
+      if((oneLine||options.highlightWord)&&window.QuranSplit){
+       const plan=window.QuranSplit.schedule(verse.arabic,()=>true,verse.timing||{}),spoken=words.filter(w=>!w.end).length,time=verse.time||0;
+       let at=0;
+       for(const line of arabicLines)for(const word of line.row){
+        if(word.end)continue;
+        const t=plan.times[Math.round(at*(plan.times.length-1)/Math.max(1,spoken-1))];
+        if(time>=t||at===0&&oneLine)now=at;
+        word.at=at++;
+       }
+       if(oneLine){
+        // Only the row being recited, and its share of the translation.
+        let index=arabicLines.findIndex(line=>line.row.some(w=>w.at===now));if(index<0)index=0;
+        if(arabicLines.length>1){const total=arabicLines.reduce((n,l)=>n+l.row.length,0);translated=window.QuranSplit.translation(english,arabicLines.map(l=>l.row.length/total))[index]}
+        found={fits:()=>true,piece:{index,count:arabicLines.length,word:-1,words:[]}};
+        arabicLines=[arabicLines[index]];english=translated;
+       }
+      }
+      words.now=options.highlightWord?now:-1;
      }englishLines=english?wrapText(english,englishFont,maxWidth):[];
      arabicLineHeight=arabicSize*1.55;englishLineHeight=englishSize*1.45;
      contentHeight=(arabicLines.length?arabicLines.length*arabicLineHeight+gap:0)+(englishLines.length?englishLines.length*englishLineHeight+gap:0)+ornament*2;
@@ -386,7 +406,19 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
     // Dark ink on cream needs no shadow.
     if(parchment)ctx.shadowColor='transparent';
     if(arabicLines.length){ctx.direction='rtl';ctx.font=arabicFont;ctx.fillStyle=parchment?'#2a2013':custom||(cinematic?'#ffe9bd':golden?'#f2cf73':'#ffffff');if(!words)arabicLines.forEach((line,i)=>ctx.fillText(line,middle,top+arabicLineHeight*(i+.5),maxWidth));
-     else{ctx.textAlign='right';arabicLines.forEach((line,i)=>{let x=middle+line.wide/2;for(const word of line.row){ctx.font=parseInt(arabicFont.split(' ')[1],10)+'px '+word.family;ctx.fillText(word.text,x,top+arabicLineHeight*(i+.5));x-=word.w}});ctx.textAlign='center'}
+     else{
+      const size=parseInt(arabicFont.split(' ')[1],10),ink=parchment?null:custom||(cinematic?'#ffe9bd':golden?'#f2cf73':'#ffffff');
+      arabicLines.forEach((line,i)=>{
+       const y=top+arabicLineHeight*(i+.5);
+       let x=middle+line.wide/2;
+       for(const word of line.row){
+        if(word.at!==undefined&&word.at===words.now){ctx.save();ctx.shadowColor='transparent';panel(x-word.w,y-arabicLineHeight*.46,word.w,arabicLineHeight*.92,8*scale);ctx.fillStyle=parchment?'rgba(164,72,15,.18)':'rgba(245,196,81,.38)';ctx.fill();ctx.restore()}
+        x-=word.w;
+       }
+       const art=window.QuranLocalRenderer.tajweedRow(line,size,arabicLineHeight,ink);
+       ctx.drawImage(art,middle-art.width/2,y-art.height/2);
+      });
+     }
      const piece=found?.piece;
      if(options.highlightWord&&piece&&piece.word>=0&&verse.timing){
       // Paint the line again in gold, showing only the word being recited (the line reads right to left).
@@ -404,3 +436,35 @@ window.QuranLocalRenderer.drawText=function(ctx,canvas,verse,options){
  ctx.restore();
  return found;
 };
+
+/* One row of colour Tajweed words. The lettering is black; on a video the black becomes the
+   subtitle colour and the grey (silent letters) stays a softer shade of it, while the Tajweed colours stay. */
+window.QuranLocalRenderer.tajweedRow=(()=>{
+ const cache=new Map();
+ return(line,size,height,ink)=>{
+  const key=[line.row.map(w=>w.family+w.text).join(' '),size,ink].join('|');
+  if(cache.has(key))return cache.get(key);
+  const art=document.createElement('canvas');art.width=Math.ceil(line.wide+size);art.height=Math.ceil(height*1.5);
+  const ctx=art.getContext('2d',{willReadFrequently:true});ctx.textBaseline='middle';ctx.textAlign='right';ctx.direction='rtl';
+  let x=art.width/2+line.wide/2;
+  const signs=[];
+  for(const word of line.row){ctx.font=size+'px '+word.family;ctx.fillStyle='#000';if(word.end)signs.push([word,x]);else ctx.fillText(word.text,x,art.height/2);x-=word.w}
+  if(ink){
+   const probe=document.createElement('canvas').getContext('2d');probe.fillStyle=ink;
+   const hex=probe.fillStyle,rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+   const image=ctx.getImageData(0,0,art.width,art.height),d=image.data;
+   for(let i=0;i<d.length;i+=4){
+    if(!d[i+3])continue;
+    const high=Math.max(d[i],d[i+1],d[i+2]),low=Math.min(d[i],d[i+1],d[i+2]);
+    // Neutral pixels are lettering; coloured ones are lightened a little to show on dark pictures.
+    if(high-low<40){const shade=high<80?1:.68;for(let c=0;c<3;c++)d[i+c]=rgb[c]*shade}
+    else for(let c=0;c<3;c++)d[i+c]+=(255-d[i+c])*.18;
+   }
+   ctx.putImageData(image,0,0);
+  }
+  for(const [word,at] of signs){ctx.font=size+'px '+word.family;ctx.fillStyle='#000';ctx.fillText(word.text,at,art.height/2)}
+  if(cache.size>40)cache.delete(cache.keys().next().value);
+  cache.set(key,art);
+  return art;
+ };
+})();

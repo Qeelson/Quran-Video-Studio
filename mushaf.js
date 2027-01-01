@@ -187,6 +187,7 @@ window.QuranMushaf = (() => {
           const face = await new FontFace('qpct' + page, await fontData(page, true)).load();
           document.fonts.add(face);
         }
+        words[words.length - 1].end = true;
         tajweedVerses.set(key, words);
         return words;
       });

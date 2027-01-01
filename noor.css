@@ -519,6 +519,7 @@ body:not(.is-owner) .style-choice.owner-only{display:none}
 .ui-reciter small{font-size:11px;opacity:.75}
 /* Classic belongs to the code maker */
 body:not(.is-owner) .style-choice[data-style=classic]{display:none}
+body:not(.is-owner) .style-choice[data-style=cinematic]{display:none}
 .rc-title-row{display:flex;align-items:center;gap:8px}
 .rc-title-text{flex:1;min-width:0}.rc-title-text h2,.rc-title-text h3{margin:0}
 .rc-title-row .rc-icon{flex:none;width:44px;height:44px;min-height:44px;margin:0;padding:0;border-radius:50%;font-size:19px}
@@ -550,3 +551,6 @@ body.page-full #reader-view{display:flex;flex-direction:column;justify-content:s
 body.page-full #reader-view>*{flex:none}
 body.page-full #reader-view .khalaf-pages{min-height:0;display:block}
 body.page-full #page-full-toggle{top:auto;bottom:calc(10px + env(safe-area-inset-bottom,0px));opacity:.75}
+.style-options .style-group{flex:1 1 100%;margin:8px 0 0;font-weight:600;font-size:13px}
+.subtitle-toggles{flex-direction:column;align-items:flex-start;gap:6px}
+.subtitle-toggles label{margin:0}

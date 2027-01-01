@@ -226,16 +226,22 @@
     const owner = isOwner();
     document.body.classList.toggle('is-owner', owner);
     // Classic is for the code maker; everyone else starts on Minimal.
+    const mine = ['classic', 'cinematic'];
     ['#pref-style', '#azkar-video-style', '#hv-style'].forEach(id => {
-      const list = $(id), classic = list?.querySelector('[value="classic"]');
-      if (!classic) return;
-      classic.hidden = classic.disabled = !owner;
-      if (!owner && list.value === 'classic') { list.value = 'minimal'; list.dispatchEvent(new Event('change', { bubbles: true })); }
+      const list = $(id);
+      if (!list) return;
+      for (const value of mine) {
+        const option = list.querySelector('[value="' + value + '"]');
+        if (option) option.hidden = option.disabled = !owner;
+      }
+      if (!owner && mine.includes(list.value)) { list.value = 'minimal'; list.dispatchEvent(new Event('change', { bubbles: true })); }
     });
-    if (!owner && $('.style-choice.selected')?.dataset.style === 'classic') $('.style-choice[data-style="minimal"]')?.click();
+    if (!owner && mine.includes($('.style-choice.selected')?.dataset.style)) $('.style-choice[data-style="minimal"]')?.click();
     const select = $('#pref-style');
     if (!owner || !select || select.querySelector('[value="glass"]')) return;
     [['glass', 'Glass'], ['spotlight', 'Spotlight'], ['lower', 'Lower Third']].forEach(([value, text]) => select.add(new Option(text, value)));
+    // Yours first, then the ones everyone has.
+    ['lower', 'spotlight', 'glass', 'cinematic', 'classic'].forEach(value => { const option = select.querySelector('[value="' + value + '"]'); if (option) select.prepend(option); });
     try { const saved = JSON.parse(localStorage.getItem('quranStudioPreferences') || '{}').style; if (saved) select.value = saved; } catch (e) {}
   }
   function codeMaker(show) {
