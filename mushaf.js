@@ -30,23 +30,19 @@ window.QuranMushaf = (() => {
     return loading.get(name).then(() => { if (name === edition) layout = layouts.get(name); });
   }
   // Hafs has its own lettering for every page; each other riwayah has one font.
-  // The Android app carries every page inside it, so there is nothing to download.
-  let inside;
-  function bundled() {
-    return inside ||= !window.Capacitor?.isNativePlatform?.() ? Promise.resolve(false)
-      : fetch('./mushaf-fonts/p001.woff2').then(r => r.ok, () => false);
+  async function fontData(page) { return (await kept(FONTS + file(page))).arrayBuffer(); }
+  // The Hafs pages saved on this phone, to show and to delete.
+  const savedPages = async () => {
+    try { const store = await caches.open(CACHE); return { store, keys: (await store.keys()).filter(request => request.url.startsWith(FONTS)) }; }
+    catch (e) { return { keys: [] }; }
+  };
+  const saved = async () => (await savedPages()).keys.length;
+  async function remove() {
+    const { store, keys } = await savedPages();
+    for (const request of keys) await store.delete(request);
+    fonts.clear();
+    try { localStorage.removeItem('quranStudioMushafReady'); } catch (e) {}
   }
-  async function fontData(page) {
-    if (await bundled()) return (await fetch('./mushaf-fonts/' + file(page))).arrayBuffer();
-    return (await kept(FONTS + file(page))).arrayBuffer();
-  }
-  // Pages downloaded by an earlier version would now take the space twice.
-  bundled().then(async yes => {
-    if (!yes) return;
-    try { localStorage.setItem('quranStudioMushafReady', '1'); } catch (e) {}
-    const store = await caches.open(CACHE);
-    for (const request of await store.keys()) if (request.url.startsWith(FONTS)) await store.delete(request);
-  }).catch(() => {});
   function font(page) {
     const family = edition === 'hafs' ? 'qpc' + page : 'qm-' + edition;
     if (!fonts.has(family)) {
@@ -155,7 +151,7 @@ window.QuranMushaf = (() => {
   async function downloadAll(progress, stopped, name = 'hafs') {
     use(name);
     await load();
-    if (name !== 'hafs' || await bundled()) { await font(1); progress(604, 604); return 604; }
+    if (name !== 'hafs') { await font(1); progress(604, 604); return 604; }
     let next = 1, done = 0;
     const worker = async () => {
       while (next <= 604 && !stopped()) { await fontData(next++); progress(++done, 604); }
@@ -163,5 +159,5 @@ window.QuranMushaf = (() => {
     await Promise.all([worker(), worker(), worker(), worker()]);
     return done;
   }
-  return { use, supports: name => EDITIONS.includes(name), load, font, html, fit, pageOf, pageParts, has, surahsOn, firstAyah, downloadAll, bundled, get ready() { return !!layout; } };
+  return { use, supports: name => EDITIONS.includes(name), load, font, html, fit, pageOf, pageParts, has, surahsOn, firstAyah, downloadAll, saved, remove, get ready() { return !!layout; } };
 })();

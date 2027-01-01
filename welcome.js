@@ -45,10 +45,8 @@
     watch.disconnect();
   }
 
-  async function askMushaf(){
+  function askMushaf(){
     const reciter=window.QuranDownloads.reciter();
-    // The app already carries the pages, so only the recitation is left to offer.
-    if(await window.QuranMushaf?.bundled?.())return askAudio(false,reciter);
     show('Download the Mushaf?','Read the Mushaf pages with no internet. This uses about 100 MB, so Wi-Fi is best.',[
       button('Download','primary',()=>askAudio(true,reciter)),
       button('Skip','secondary',()=>askAudio(false,reciter))]);

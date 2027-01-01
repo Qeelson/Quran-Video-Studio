@@ -234,13 +234,7 @@
       await renderDownloads();
     }
   }
-  async function deleteKhalaf() {
-    if (!await QuranAsk('Delete the saved Khalaf Mushaf pages?', '', 'Delete')) return;
-    const store = await caches.open(TEXT_CACHE);
-    for (const request of await store.keys()) if (request.url.includes('/khalaf/')) await store.delete(request);
-    await renderDownloads();
-  }
-  const downloadButtons = () => ['#s3-download', '#s3-download-all', '#s3-download-mushaf'].map(id => $(id)).filter(Boolean);
+  const downloadButtons = () => ['#s3-download', '#s3-download-all'].map(id => $(id)).concat(Array.from(document.querySelectorAll('[data-s3-mushaf]'))).filter(Boolean);
 
   async function fetchAudio(track, part = () => {}) {
     let failure;
@@ -351,6 +345,20 @@
     async response(url) {
       const item = await QuranLocalStore.get(url.slice('offline:'.length));
       return item?.blob ? new Response(item.blob) : new Response(null, { status: 404 });
+    },
+    // What is really in the saved file of a Surah, for the message when it will not play.
+    async check(surah, reciter) {
+      try {
+        const track = packs()[reciter]?.[surah]?.tracks?.[0];
+        const item = track && await QuranLocalStore.get(track.key);
+        if (!item) return 'no saved file';
+        if (!item.blob?.size) return 'the saved file is empty';
+        const head = new Uint8Array(await item.blob.slice(0, 4).arrayBuffer());
+        const text = String.fromCharCode(...head);
+        const audio = text.startsWith('ID3') || (head[0] === 255 && (head[1] & 224) === 224);
+        return (audio ? 'audio file' : 'not an audio file, starts ' + Array.from(head, n => n.toString(16).padStart(2, '0')).join(' ')) +
+          ', ' + Math.round(item.blob.size / 1024) + ' KB, ' + (item.blob.type || 'no type');
+      } catch (error) { return 'the saved file cannot be read (' + (error.name || error.message) + ')'; }
     },
     async downloaded(reciter) { return new Set(Object.keys(packs()[reciter] || {}).map(Number)); },
     saved: reciter => Object.keys(packs()[reciter] || {}).length,
@@ -610,8 +618,7 @@
     const riwayah = riwayahName(reciter);
     const edition = QuranData.textEditionForReciter(reciter);
     if (!edition) return report('There is no Mushaf to download for this reciter\'s riwayah yet.');
-    const inApp = edition === 'hafs' && await window.QuranMushaf.bundled();
-    if (!agreed && !await QuranAsk('Download the Mushaf for reading without internet?', (inApp ? 'The pages are already in the app. This saves only a little.' : edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.', 'Download')) return;
+    if (!agreed && !await QuranAsk('Download the Mushaf for reading without internet?', (edition === 'hafs' ? 'This uses about 100 MB.' : 'This uses a few MB.') + ' Wi-Fi is best.', 'Download')) return;
     if (downloading) return;
     downloading = true; downloadCancelled = false;
     const buttons = downloadButtons();
@@ -690,11 +697,36 @@
   // A Mushaf belongs to a riwayah, not to a reciter.
   const MUSHAFS = [['hafs', 'Hafs'], ['warsh', 'Warsh'], ['qalun', 'Qalun'], ['shubah', 'Shu\u2019bah'], ['duri', 'Al-Duri'], ['susi', 'Al-Susi'], ['bazzi', 'Al-Bazzi'], ['khalaf', 'Khalaf']];
   const reciterFor = riwayah => QuranData.availableReciters.find(r => riwayah === 'khalaf' ? isKhalaf(r.id) : QuranData.textEditionForReciter(r.id) === riwayah)?.id;
-  function downloadChosenMushaf() {
-    const riwayah = $('#s3-riwayah').value;
-    if (riwayah === 'khalaf') return downloadKhalaf();
+  function downloadChosenMushaf(riwayah) {
+    if (riwayah === 'khalaf') return downloadKhalaf().then(renderMushafs);
     const reciter = reciterFor(riwayah);
-    return reciter ? downloadMushaf(reciter) : say('#s3-download-progress', 'This Mushaf is not available right now. Connect to the internet and try again.');
+    return reciter ? downloadMushaf(reciter).then(renderMushafs) : say('#s3-download-progress', 'This Mushaf is not available right now. Connect to the internet and try again.');
+  }
+  // Each Mushaf with what it needs: a download, or nothing because the app carries it.
+  async function renderMushafs() {
+    const host = $('#s3-mushaf-list');
+    if (!host) return;
+    const native = !!window.Capacitor?.isNativePlatform?.();
+    const hafs = await window.QuranMushaf?.saved() || 0, khalaf = await khalafSaved();
+    const button = (attribute, id, label) => '<button type="button" class="secondary" ' + attribute + '="' + id + '">' + label + '</button>';
+    host.innerHTML = MUSHAFS.map(([id, name]) => {
+      const pages = id === 'hafs' ? hafs : id === 'khalaf' ? khalaf : null;
+      let note, actions = '';
+      if (pages === null && native) note = 'Already in the app';
+      else if (pages === null) { note = 'A few MB'; actions = button('data-s3-mushaf', id, 'Download'); }
+      else {
+        note = pages >= 604 ? 'Downloaded' : pages ? pages + ' of 604 pages' : id === 'hafs' ? 'About 100 MB' : '604 pictures · large';
+        if (pages < 604) actions += button('data-s3-mushaf', id, pages ? 'Continue' : 'Download');
+        if (pages) actions += button('data-s3-mushaf-delete', id, 'Delete');
+      }
+      return '<div class="s3-download-row"><div><b>' + name + '</b><small>' + note + '</small></div><div class="s3-actions">' + actions + '</div></div>';
+    }).join('');
+  }
+  async function deleteMushaf(id) {
+    if (!await QuranAsk('Delete these Mushaf pages?', 'You can download them again later.', 'Delete')) return;
+    if (id === 'hafs') await window.QuranMushaf.remove();
+    else { const store = await caches.open(TEXT_CACHE); for (const request of await store.keys()) if (request.url.includes('/khalaf/')) await store.delete(request); }
+    await renderDownloads();
   }
   // What each button will save for the reciter and Surah chosen.
   function describeDownloads() {
@@ -718,13 +750,12 @@
     if (!host) return;
     const open = new Set([...host.querySelectorAll('details[open]')].map(d => d.dataset.reciter));
     const groups = Object.entries(packs()).filter(([, surahs]) => Object.keys(surahs).length);
-    const pages = await khalafSaved();
-    const khalaf = pages ? '<div class="s3-download-row"><div><b>Khalaf Mushaf pages</b><small>' + pages + ' of 604 \u00b7 reading only</small></div><div class="s3-actions"><button type="button" class="secondary" data-s3-khalaf-delete>Delete</button></div></div>' : '';
-    if (!groups.length) { host.innerHTML = khalaf || '<p class="s3-empty">Nothing downloaded yet.</p>'; return; }
+    await renderMushafs();
+    if (!groups.length) { host.innerHTML = '<p class="s3-empty">Nothing downloaded yet.</p>'; return; }
     let names = [];
     try { names = await cachedJson('surahs', () => QuranData.surahs()); } catch (_) {}
     const title = n => names.find(s => Number(s.number) === Number(n))?.englishName || 'Surah ' + n;
-    host.innerHTML = khalaf + groups.map(([reciter, surahs]) => {
+    host.innerHTML = groups.map(([reciter, surahs]) => {
       const numbers = Object.keys(surahs).map(Number).sort((a, b) => a - b);
       const size = numbers.reduce((sum, n) => sum + (surahs[n].size || 0), 0);
       return '<details class="s3-reciter-group" data-reciter="' + esc(reciter) + '"' + (open.has(reciter) || groups.length === 1 ? ' open' : '') + '><summary><b>' + esc(reciterTitle(reciter)) + '</b><small>' + 'Audio · ' + numbers.length + ' of 114 Surahs · ' + (size / 1048576).toFixed(1) + ' MB</small></summary>' +
@@ -779,7 +810,7 @@
       '<div class="s3-tabs" role="tablist">' + tabs.map(([id, name], i) => '<button type="button" data-s3-tab="' + id + '" aria-pressed="' + (i === 0) + '">' + name + '</button>').join('') + '</div>' +
       '<section class="s3-panel" id="s3-prayer-panel"><div class="s3-section-head"><div><span class="eyebrow">NEXT PRAYER</span><h3 id="s3-next-prayer">Set your location</h3><p id="s3-prayer-place">Times are worked out on your phone.</p></div></div><div id="s3-prayer-list"></div><button type="button" class="primary" id="s3-locate">Use my location</button><button type="button" class="secondary" data-open-notifications>Prayer reminders</button><div class="s3-download-controls"><label>Calculation method<select id="s3-method">' + Object.entries(METHODS).map(([id, m]) => '<option value="' + id + '">' + esc(m.name) + '</option>').join('') + '</select></label><label>Asr time<select id="s3-asr"><option value="1">Shafiʿi, Maliki, Hanbali</option><option value="2">Hanafi</option></select></label></div><p class="s3-status" id="s3-prayer-status" aria-live="polite">Please compare with your local mosque’s timetable.</p></section>' +
       '<section class="s3-panel hidden" id="s3-qibla-panel"><div class="s3-section-head"><div><span class="eyebrow">DIRECTION OF THE KAABA</span><h3>Qibla compass</h3><p>Allow location, then hold your phone flat.</p></div></div>' + window.QuranQibla.markup() + '</section>';
-    $('#downloads-view').innerHTML = '<section class="s3-panel" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div id="s3-download-what"></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download all Surahs</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><div class="s3-download-controls"><label>Mushaf to read (no reciter needed)<select id="s3-riwayah">' + MUSHAFS.map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join('') + '</select></label></div><div class="s3-actions"><button type="button" class="secondary" id="s3-download-mushaf">Download this Mushaf</button></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
+    $('#downloads-view').innerHTML = '<section class="s3-panel" id="s3-offline-panel"><div class="s3-section-head"><div><span class="eyebrow">LISTEN WITHOUT INTERNET</span><h3>Download the Quran</h3><p>Downloaded Surahs play in Listen with verses, translation, repeat and sleep timer.</p></div></div><div class="s3-download-controls"><label>Reciter<select id="s3-reciter"></select></label><label>Surah<select id="s3-surah"></select></label></div><div id="s3-download-what"></div><div class="s3-actions"><button type="button" class="primary" id="s3-download">Download Surah</button><button type="button" class="primary" id="s3-download-all">Download all Surahs</button><button type="button" class="secondary" id="s3-cancel-download">Stop download</button></div><h4>Mushaf to read</h4><div id="s3-mushaf-list"></div><p class="s3-status" id="s3-download-progress" aria-live="polite">Keep the app open while downloading.</p><h4>On this phone</h4><div id="s3-download-list"><p class="s3-empty">Loading downloads…</p></div></section>';
     $('#s3-method').value = prayer.method;
     $('#s3-asr').value = String(prayer.asr);
     ['#s3-method', '#s3-asr'].forEach(id => $(id).addEventListener('change', changePrayerSettings));
@@ -806,8 +837,10 @@
     if (event.target.closest('#s3-locate')) return locatePrayers();
     if (event.target.closest('#s3-download')) return download(false);
     if (event.target.closest('#s3-download-all')) return download(true);
-    if (event.target.closest('#s3-download-mushaf')) return downloadChosenMushaf();
-    if (event.target.closest('[data-s3-khalaf-delete]')) return deleteKhalaf();
+    const mushaf = event.target.closest('[data-s3-mushaf]');
+    if (mushaf) return downloadChosenMushaf(mushaf.dataset.s3Mushaf);
+    const mushafDelete = event.target.closest('[data-s3-mushaf-delete]');
+    if (mushafDelete) return deleteMushaf(mushafDelete.dataset.s3MushafDelete);
     if (event.target.closest('#s3-cancel-download')) return stopDownload();
     const play = event.target.closest('[data-s3-play]');
     if (play) return playOffline(play.dataset.s3Play);
