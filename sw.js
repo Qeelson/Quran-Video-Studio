@@ -8,7 +8,7 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.includes('/api/') || /\/(mushaf-fonts|quran-bundle)\//.test(url.pathname)) return;
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.includes('/api/') || /\/(quran-bundle)\//.test(url.pathname)) return;
   // Always prefer the live page/assets. Use the cache only when the network is unavailable.
   event.respondWith(
     fetch(event.request, { cache: 'no-cache' }).then(response => {

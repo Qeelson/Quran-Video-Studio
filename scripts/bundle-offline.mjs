@@ -1,4 +1,4 @@
-// Packs the Quran text, English and Mushaf page fonts into the Android app, so
+// Packs the Quran text and English into the Android app, so
 // reading works from the first opening with no internet. Runs in the APK build:
 //   node scripts/bundle-offline.mjs www
 // It stops the build if anything essential is missing.
@@ -7,9 +7,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const out = process.argv[2] || 'www';
-const text = path.join(out, 'quran-bundle'), fonts = path.join(out, 'mushaf-fonts');
+const text = path.join(out, 'quran-bundle');
 fs.mkdirSync(path.join(text, 'pages'), { recursive: true });
-fs.mkdirSync(fonts, { recursive: true });
 const API = 'https://api.alquran.cloud/v1';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const realFetch = globalThis.fetch;
@@ -121,13 +120,5 @@ for (const [id, folder] of Object.entries(small)) {
 }
 save('small-audio.json', found);
 
-// ---- The 604 Hafs Mushaf page fonts ----
-const source = fs.readFileSync('mushaf.js', 'utf8').match(/const FONTS = '([^']+)'/)[1];
-await pool(Array.from({ length: 604 }, (_, i) => 'p' + String(i + 1).padStart(3, '0') + '.woff2'), 8, async name => {
-  const response = await retry(source + name);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (!response.ok || bytes.subarray(0, 4).toString() !== 'wOF2') throw new Error('Mushaf font ' + name + ' could not be downloaded.');
-  fs.writeFileSync(path.join(fonts, name), bytes);
-});
 const size = dir => fs.readdirSync(dir, { withFileTypes: true }).reduce((sum, e) => sum + (e.isDirectory() ? size(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).size), 0);
-console.log('Offline bundle: text ' + (size(text) / 1e6).toFixed(1) + ' MB, Mushaf pages ' + (size(fonts) / 1e6).toFixed(1) + ' MB.');
+console.log('Offline bundle: text ' + (size(text) / 1e6).toFixed(1) + ' MB.');

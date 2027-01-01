@@ -619,7 +619,7 @@
   function audioTrouble(otherwise) {
     const offline = window.QuranOffline;
     if (navigator.onLine !== false || !offline) return otherwise;
-    if (offline.has(reciterId(), surah)) return 'The saved audio of this Surah by ' + reciterName() + ' could not be opened. Delete it in Downloads and download it again.';
+    if (offline.has(reciterId(), surah)) return 'The saved audio of this Surah by ' + reciterName() + ' could not be played. Send a screenshot of this message.';
     const count = offline.saved(reciterId());
     const others = QuranData.availableReciters.filter(r => r.id !== reciterId() && offline.has(r.id, surah)).map(r => r.name);
     return 'This Surah is not saved on this phone for ' + reciterName() + ' (' + count + ' of 114 Surahs saved).' + (others.length ? ' It is saved for ' + others.join(', ') + '.' : ' Download it while connected.');
@@ -633,7 +633,13 @@
     whole = whole || new Audio();
     const timed = Number.isFinite(track.segmentStartMs);
     const urls = [track.audioUrl, ...(track.audioSecondary || [])];
-    const failed = () => { if (mine !== run) return; wantPlay = false; updatePlayButton(); status(audioTrouble('This reciter’s audio could not be loaded. Check your connection or choose another reciter.')); };
+    const failed = async () => {
+      if (mine !== run) return;
+      wantPlay = false; updatePlayButton();
+      const message = audioTrouble('This reciter’s audio could not be loaded. Check your connection or choose another reciter.');
+      const found = window.QuranOffline?.has(reciterId(), surah) ? await window.QuranOffline.check(surah, reciterId()) : '';
+      if (mine === run) status(message + (found ? ' (Found: ' + found + (whole?.error ? ', error ' + whole.error.code : '') + ')' : ''));
+    };
     const load = async n => {
       let url = urls[n];
       if (url.startsWith('offline:')) url = URL.createObjectURL(await (await QuranOffline.response(url)).blob());
