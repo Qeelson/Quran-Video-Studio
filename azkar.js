@@ -1,6 +1,6 @@
 (function(){
 const $=s=>document.querySelector(s);
-const STORE={prefs:"quranStudioAzkarPreferences",progress:"quranStudioAzkarProgress",favs:"quranStudioAzkarFavourites",last:"quranStudioAzkarLast"};
+const STORE={prefs:"quranStudioAzkarPreferences",progress:"quranStudioAzkarProgress",favs:"quranStudioAzkarFavourites",last:"quranStudioAzkarLast",place:"quranStudioAzkarPlace"};
 const defaults={arabicSize:30,transliteration:true,translation:true,references:true,keepProgress:true};
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch(e){return fallback}};
 let prefs={...defaults,...read(STORE.prefs,{})},progress=read(STORE.progress,{}),favs=read(STORE.favs,[]),activeCategory=null,activeChapter=null,showFavourites=false;
@@ -38,7 +38,10 @@ function fitFocus(){
 }
 window.addEventListener("resize",()=>requestAnimationFrame(fitFocus));
 document.fonts?.ready.then(fitFocus);
-function goTo(pos){clearTimeout(advance);focusPos=Math.max(0,Math.min(focusItems.length,pos));renderFocus();window.scrollTo(0,0)}
+/* Each category remembers today's place, so opening it again carries on from there. */
+const placeOf=key=>{const p=read(STORE.place,{})[key];return p?.date===today()?p.pos:null};
+function keepPlace(){if(focusKey)save(STORE.place,{...read(STORE.place,{}),[focusKey]:{date:today(),pos:focusPos}})}
+function goTo(pos){clearTimeout(advance);focusPos=Math.max(0,Math.min(focusItems.length,pos));keepPlace();renderFocus();window.scrollTo(0,0)}
 function renderFocus(){
  const host=$("#azkar-entries"),total=focusItems.length;if(!host)return;
  const finished=focusItems.filter(done).length,bar='<div class="focus-bar"><span style="width:'+Math.round(finished/total*100)+'%"></span></div>';
@@ -89,7 +92,7 @@ function renderEntries(){
  if(single){
   const key=activeCategory+":"+(activeChapter||"");
   focusItems=items;
-  if(key!==focusKey){focusKey=key;const first=items.findIndex(x=>!done(x));focusPos=first<0?items.length:first}
+  if(key!==focusKey){focusKey=key;const first=items.findIndex(x=>!done(x));focusPos=placeOf(key)??(first<0?items.length:first)}
   focusPos=Math.min(focusPos,items.length);focusMode(true);renderFocus();return
  }
  host.innerHTML=items.map((e,i)=>{

@@ -278,7 +278,9 @@
     const link = (url, name) => '<a href="' + url + '" target="_blank" rel="noopener">' + name + '</a>';
     box.innerHTML = '<div class="sleep-timer-panel"><div class="sleep-timer-heading"><div><span class="eyebrow">QURAN STUDIO</span><h3 id="about-title">About</h3></div><button type="button" class="tile-close" aria-label="Close">✕</button></div>' +
       '<p>Read, listen and remember. Questions or corrections are welcome.</p>' +
-      '<p>' + link('https://wa.me/2348066826663', 'WhatsApp +234 806 682 6663') + '</p>' +
+      '<a class="primary whatsapp-button" href="https://wa.me/2348066826663" target="_blank" rel="noopener">Chat on WhatsApp</a>' +
+      '<button type="button" class="secondary" id="share-app">Share this app</button>' +
+      '<h4>Your privacy</h4><p>Your bookmarks, progress and settings are saved on your phone. The internet is used to load Quran text, audio, pages and updates.</p>' +
       '<h4>Sources</h4><ul>' +
       '<li>Hadith text and explanations: ' + link('https://hadeethenc.com', 'HadeethEnc.com') + '</li>' +
       '<li>Quran text and translation: ' + link('https://alquran.cloud', 'AlQuran Cloud') + ', ' + link('https://quran.ws', 'quran.ws') + '</li>' +
@@ -290,6 +292,15 @@
       '<p class="hint">Recitations and fonts belong to their owners.</p>' +
       '<p class="hint" id="about-version">Website</p></div>';
     document.body.append(box);
+    box.querySelector('#share-app').onclick = async event => {
+      const url = 'https://qeelson.github.io/Quran-Video-Studio/', text = 'Quran Studio: read, listen and remember. ' + url;
+      const native = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.Share;
+      try {
+        if (native) await native.share({ text });
+        else if (navigator.share) await navigator.share({ text });
+        else { await navigator.clipboard.writeText(text); event.target.textContent = 'Link copied'; }
+      } catch (e) {}
+    };
     // Shown so anyone can say exactly which version and phone software they have.
     const engine = /Chrome\/(\d+)/.exec(navigator.userAgent)?.[1];
     if (window.Capacitor?.isNativePlatform?.()) {

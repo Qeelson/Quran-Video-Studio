@@ -1249,6 +1249,7 @@
     $('#app-translation').checked = p.readingLayout ? p.readingLayout === 'translation' : p.translation !== false;
     $('#app-verses').checked = p.showVerses !== false;
     $('#app-autonext').checked = p.autoNext !== false;
+    $('#app-awake').checked = !!p.keepAwake;
   }
   function changed(changes, message) {
     save(changes); applyReaderSettings(); highlightNav(); renderSettings();
@@ -1260,6 +1261,18 @@
   $('#app-textsize').addEventListener('input', e => changed({ textSize: Number(e.target.value) }, 'Text size'));
   $('#app-translation').addEventListener('change', e => changed({ translation: e.target.checked, readingLayout: e.target.checked ? 'translation' : 'mushaf' }, 'Reading layout'));
   $('#app-verses').addEventListener('change', e => changed({ showVerses: e.target.checked }, 'Show verses'));
+  // The screen stays on while the Quran is open, if asked for in Settings.
+  let screenLock = null;
+  async function holdScreen() {
+    const wanted = !!profile().keepAwake && document.body.dataset.view === 'reader' && document.visibilityState === 'visible';
+    try {
+      if (wanted && !screenLock) { screenLock = await navigator.wakeLock?.request('screen'); screenLock?.addEventListener('release', () => { screenLock = null; }); }
+      else if (!wanted && screenLock) { const lock = screenLock; screenLock = null; await lock.release(); }
+    } catch (e) {}
+  }
+  document.addEventListener('viewchange', () => setTimeout(holdScreen));
+  document.addEventListener('visibilitychange', holdScreen);
+  $('#app-awake').addEventListener('change', e => { save({ keepAwake: e.target.checked }); $('#app-settings-status').textContent = 'Saved.'; });
   $('#app-autonext').addEventListener('change', e => changed({ autoNext: e.target.checked }, 'Next Surah'));
   $('#clear-history').onclick = async () => {
     if (!await QuranAsk('Forget where you stopped reading and listening?', '', 'Forget')) return;
