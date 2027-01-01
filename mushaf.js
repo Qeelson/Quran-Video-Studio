@@ -110,10 +110,33 @@ window.QuranMushaf = (() => {
       '<div class="qm-body' + (page < 3 ? ' qm-opening' : '') + '">' + lines + '</div>' +
       '<footer class="qm-foot">' + digits(page) + '</footer></div></section>';
   }
+  // The same frame for the Khalaf pages, whose lines are drawn by khalaf.js.
+  function frame(page, nameOf, surah, lines) {
+    const juz = JUZ.filter(start => start <= page).length;
+    return '<section class="qm-page" data-page="' + page + '" dir="rtl" lang="ar"><div class="qm-frame">' +
+      '<header class="qm-head"><span>' + nameOf(surah || surahsOn(page)[0]) + '</span><span>الجزء ' + digits(juz) + '</span></header>' +
+      '<div class="qm-body' + (page < 3 ? ' qm-opening' : '') + '">' + lines + '</div>' +
+      '<footer class="qm-foot">' + digits(page) + '</footer></div></section>';
+  }
+  // The surahs whose title the Khalaf edition prints on this page. It carries a
+  // title left at the foot of a Madani page over to the top of the next one.
+  function khalafTitles(page) {
+    const lines = n => layouts.get('hafs')[n - 1] || [];
+    const atFoot = (all, i) => all.slice(i).every(line => line[0] === 'h');
+    const here = lines(page).filter((line, i, all) => line[0] === 'h' && !atFoot(all, i));
+    const before = page > 1 ? lines(page - 1).filter((line, i, all) => line[0] === 'h' && atFoot(all, i)) : [];
+    return [...before, ...here].map(line => line[1]);
+  }
   // Size the lettering so the longest line fills the page, as in print.
   function fit(host) {
     const body = host.querySelector('.qm-body');
     if (!body || !body.clientWidth) return;
+    // Khalaf rows are drawings that size themselves; only the page height is needed.
+    if (body.querySelector('.qm-row')) {
+      const size = Math.floor(body.clientWidth * .055);
+      body.style.setProperty('--qm-size', size + 'px');
+      return fitHeight(host, body, size);
+    }
     const spans = [...body.querySelectorAll('.qm-text > span')];
     if (!spans.length) return;
     body.style.setProperty('--qm-size', '40px');
@@ -148,7 +171,7 @@ window.QuranMushaf = (() => {
   }
   // Fit again when the screen or the reader's controls change.
   const refit = () => requestAnimationFrame(() => {
-    const host = document.getElementById('verses');
+    const host = document.querySelector('#reader-view .khalaf-frame') || document.getElementById('verses');
     if (host?.querySelector('.qm-page') && host.offsetParent !== null) fit(host);
   });
   window.addEventListener('resize', refit);
@@ -198,5 +221,5 @@ window.QuranMushaf = (() => {
   }
   const tajweedWords = (surah, ayah) => tajweedVerses.get(surah + ':' + ayah) || null;
 
-  return { loadTajweed, tajweedWords, use, supports: name => EDITIONS.includes(name), load, font, html, fit, pageOf, pageParts, has, surahsOn, firstAyah, downloadAll, saved, remove, colourOn, setColour, get ready() { return !!layout; } };
+  return { frame, khalafTitles, loadTajweed, tajweedWords, use, supports: name => EDITIONS.includes(name), load, font, html, fit, pageOf, pageParts, has, surahsOn, firstAyah, downloadAll, saved, remove, colourOn, setColour, get ready() { return !!layout; } };
 })();

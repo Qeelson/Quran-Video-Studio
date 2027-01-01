@@ -117,7 +117,7 @@
       n = Math.min(604, Math.max(1, Number(n) || 1));
       if (n === page) return;
       page = n; note.textContent = 'Loading page ' + n + '…';
-      window.QuranKhalaf.svg(n).then(drawing => { if (n === page) { frame.innerHTML = drawing; note.textContent = ''; } })
+      window.QuranKhalaf.html(n, arabicName).then(drawing => { if (n === page) { frame.innerHTML = drawing; note.textContent = ''; window.QuranMushaf.fit(frame); } })
         .catch(() => { if (n === page) { frame.innerHTML = ''; note.textContent = 'This page could not be loaded. Check your connection and try another page.'; } });
     };
     frame.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });

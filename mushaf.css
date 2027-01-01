@@ -37,7 +37,6 @@ a.primary,.riwayah-mushaf-fallback a.primary{color:var(--on-primary)!important}
 #reader-view #verses article.verse.audio-only .verse-tools{margin:0}
 
 .khalaf-pages{margin:0 0 12px}
-.khalaf-frame svg{display:block;width:100%;height:auto;min-height:0;touch-action:pan-y}
 .khalaf-nav{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:8px}
 .khalaf-nav input{width:76px;padding:10px;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--text);font:inherit}
 
@@ -101,6 +100,8 @@ body[data-view=reader] #reader-view .reader-row>button,body[data-view=reader] #r
 #reader-view .player .player-info select{background-color:transparent!important;border-color:transparent!important;box-shadow:none!important}
 .khalaf-pages .reader-note:empty{display:none}
 /* A Khalaf page stands in the middle of the screen, on paper as tall as the reading space. */
-#reader-view .khalaf-frame{display:flex;flex-direction:column;justify-content:center;min-height:calc(100vh - 210px);padding:12px 4px;box-sizing:border-box}
-body.page-full #reader-view .khalaf-frame{min-height:100vh}
 #reader-view #verses:empty{display:none}
+/* Khalaf lines are drawings inside the same page frame. */
+.qm-row{display:block;width:100%;height:auto;overflow:visible}
+.qm-fill .qm-row{flex:1 1 0;min-height:0;max-height:3.4em}
+.qm-fill .qm-opening .qm-row{flex:0 1 auto;height:auto;max-height:none}
