@@ -28,7 +28,7 @@
   function addQuranTabs(){
     const q=$('#quran-view');if(!q||$('#s1-quran-tabs'))return;
     const tabs=document.createElement('div');tabs.id='s1-quran-tabs';tabs.className='s1-tabs';tabs.innerHTML='<button type="button" data-s1-tab="surah" aria-pressed="true">Surah</button><button type="button" data-s1-tab="juz" aria-pressed="false">Juz</button>';
-    q.insertBefore(tabs,$('#surah-search'));
+    q.insertBefore(tabs,$('#surah-search').closest('.reading-tools')||$('#surah-search'));
     // All the bookmarks, from a button at the top of the screen. Tap it again for the Surahs.
     const marks=document.createElement('button');marks.type='button';marks.id='saved-top';marks.className='secondary';marks.setAttribute('data-s1-tab','saved');marks.setAttribute('aria-pressed','false');
     marks.innerHTML='<svg class="ui-icon" aria-hidden="true"><use href="#i-bookmark"/></svg> Bookmarks';

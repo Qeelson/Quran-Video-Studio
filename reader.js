@@ -1236,6 +1236,47 @@
     changeMushafPage(dx > 0 ? 1 : -1); // Like a printed Mushaf: swipe right for the next page.
   }, { passive: true });
 
+  /* ---------- riwayah beside the Quran search ---------- */
+  // The text follows the reciter, so choosing a riwayah moves to a reciter of it, remembering the one left behind.
+  const READING = [['hafs', 'Hafs'], ['tajweed', 'Hafs \u00b7 colour Tajweed'], ['warsh', 'Warsh'], ['qalun', 'Qalun'], ['shubah', 'Shu\u2019bah'], ['duri', 'Al-Duri (Abu Amr)'], ['susi', 'Al-Susi'], ['bazzi', 'Al-Bazzi'], ['khalaf', 'Khalaf']];
+  const LAST_KEY = 'quranStudioRiwayahReciter';
+  const readingOf = id => QuranData.textEditionForReciter(id) ||
+    (QuranData.availableReciters.find(r => r.id === id)?.riwayahCodes?.includes('khalaf_an_hamzah') ? 'khalaf' : '');
+  function showReading() {
+    const label = $('#reading-riwayah-name'), select = $('#reading-riwayah');
+    let value = readingOf(reciterId());
+    if (value === 'hafs' && window.QuranMushaf?.colourOn()) value = 'tajweed';
+    select.value = value;
+    label.textContent = value === 'tajweed' ? 'Tajweed' : (READING.find(r => r[0] === value)?.[1].split(' (')[0] || 'Riwayah');
+  }
+  function chooseReading(value) {
+    const riwayah = value === 'tajweed' ? 'hafs' : value, current = reciterId(), was = readingOf(current);
+    let last = {};
+    try { last = JSON.parse(localStorage.getItem(LAST_KEY)) || {}; } catch (e) {}
+    if (was) last[was] = current;
+    let next = was === riwayah ? current : last[riwayah];
+    if (!next || readingOf(next) !== riwayah) {
+      const choices = QuranData.availableReciters.filter(r => readingOf(r.id) === riwayah);
+      next = (choices.find(r => r.source !== 'mp3quran-surah') || choices[0])?.id;
+    }
+    if (!next) { showReading(); return status('No reciter for this riwayah is available right now.'); }
+    try { localStorage.setItem(LAST_KEY, JSON.stringify(last)); } catch (e) {}
+    if (riwayah === 'hafs') window.QuranMushaf?.setColour(value === 'tajweed');
+    // Colour Tajweed is drawn on the Mushaf pages only.
+    save({ reciter: next, ...(value === 'tajweed' ? { readingLayout: 'mushaf', translation: false } : {}) });
+    if (next !== current) stop();
+    showReading();
+  }
+  const searchRow = document.createElement('div');
+  searchRow.className = 'reading-tools';
+  searchRow.innerHTML = '<label class="rc-riwayah"><span id="reading-riwayah-name" aria-hidden="true">Riwayah</span><select id="reading-riwayah" aria-label="Riwayah to read">' +
+    READING.map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join('') + '</select></label>';
+  $('#surah-search').before(searchRow);
+  searchRow.prepend($('#surah-search'));
+  $('#reading-riwayah').onchange = event => chooseReading(event.target.value);
+  document.addEventListener('viewchange', showReading);
+  showReading();
+
   $('#surah-search').addEventListener('input', renderList);
   $('#surah-jump').addEventListener('change', e => open(e.target.value, 1));
   document.querySelectorAll('[data-reading-layout]').forEach(button => button.addEventListener('click', () => {
