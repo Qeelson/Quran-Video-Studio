@@ -100,3 +100,7 @@ body[data-view=reader] #reader-view .reader-row>button,body[data-view=reader] #r
 #qm-save[hidden]{display:none}
 #reader-view .player .player-info select{background-color:transparent!important;border-color:transparent!important;box-shadow:none!important}
 .khalaf-pages .reader-note:empty{display:none}
+/* A Khalaf page stands in the middle of the screen, on paper as tall as the reading space. */
+#reader-view .khalaf-frame{display:flex;flex-direction:column;justify-content:center;min-height:calc(100vh - 210px);padding:12px 4px;box-sizing:border-box}
+body.page-full #reader-view .khalaf-frame{min-height:100vh}
+#reader-view #verses:empty{display:none}
