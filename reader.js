@@ -477,7 +477,7 @@
   /* ---------- audio ---------- */
   // Like the video preview: the verses are downloaded and decoded first, then played
   // back to back on one audio clock, so there is nothing to wait for between them.
-  const FIRST_BATCH = 10, AHEAD_SECONDS = 90, BREATH = .35, LONG_SURAH = 50, HEAD_START = 30;
+  const FIRST_BATCH = 10, AHEAD_SECONDS = 90, BREATH = .1, LONG_SURAH = 50, HEAD_START = 30;
   let ctx = null, timeline = [], nextIndex = 0, filling = false, run = 0, monitor = 0;
   const buffers = new Map();
   const nativePlayback = window.Capacitor?.Plugins?.QuranPlayback;
