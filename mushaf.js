@@ -167,5 +167,35 @@ window.QuranMushaf = (() => {
     await Promise.all([worker(), worker(), worker(), worker()]);
     return done;
   }
-  return { use, supports: name => EDITIONS.includes(name), load, font, html, fit, pageOf, pageParts, has, surahsOn, firstAyah, downloadAll, saved, remove, colourOn, setColour, get ready() { return !!layout; } };
+  // Colour Tajweed words of one verse for the video canvas: the same glyphs the colour Mushaf uses.
+  const tajweedVerses = new Map(), tajweedLoading = new Map();
+  function loadTajweed(surah, ayah) {
+    const key = surah + ':' + ayah;
+    if (!tajweedLoading.has(key)) {
+      const promise = load('hafs').then(async () => {
+        const pages = layouts.get('hafs'), words = [];
+        for (let p = 0; p < pages.length; p++) {
+          for (const line of pages[p] || []) {
+            const runs = line.g || (Array.isArray(line[0]) ? line : []);
+            for (const g of runs) if (g[0] === surah && g[1] === ayah) {
+              for (const glyph of Array.from(g[2].replace(/\s/g, ''))) words.push({ text: glyph, family: 'qpct' + (p + 1), page: p + 1 });
+            }
+          }
+        }
+        if (!words.length) throw new Error('Colour Tajweed is not available for this verse.');
+        for (const page of new Set(words.map(w => w.page))) {
+          const face = await new FontFace('qpct' + page, await fontData(page, true)).load();
+          document.fonts.add(face);
+        }
+        tajweedVerses.set(key, words);
+        return words;
+      });
+      promise.catch(() => tajweedLoading.delete(key));
+      tajweedLoading.set(key, promise);
+    }
+    return tajweedLoading.get(key);
+  }
+  const tajweedWords = (surah, ayah) => tajweedVerses.get(surah + ':' + ayah) || null;
+
+  return { loadTajweed, tajweedWords, use, supports: name => EDITIONS.includes(name), load, font, html, fit, pageOf, pageParts, has, surahsOn, firstAyah, downloadAll, saved, remove, colourOn, setColour, get ready() { return !!layout; } };
 })();

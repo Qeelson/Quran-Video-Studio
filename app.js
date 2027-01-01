@@ -525,6 +525,7 @@ async function startAutomaticRender(){
  const verses=selectedVerses.map(v=>({number:v.numberInSurah,arabic:v.arabic,english:v.english}));
  if(range.start===1&&recitation.bismillah){selectedAudio.unshift(recitation.bismillah);const basmalah=currentVerses.find(v=>Number(v.numberInSurah)===0)||QuranData.BISMILLAH;verses.unshift({number:0,arabic:basmalah.arabic,english:basmalah.english})}
  else if(range.start===1&&(QuranData.hasBismillah(Number(surahSelect.value))||currentVerses.some(v=>Number(v.numberInSurah)===0))&&verses.length){const basmalah=currentVerses.find(v=>Number(v.numberInSurah)===0)||QuranData.BISMILLAH;verses[0].arabic=basmalah.arabic+' '+verses[0].arabic;verses[0].english=basmalah.english+' '+verses[0].english}
+ if(tajweedOn()){renderProgress(4,'Loading colour Tajweed','Keep the app open.');for(const verse of verses)for(const [s,a] of tajweedVersesFor(verse.arabic))await QuranMushaf.loadTajweed(s,a)}
  const timings=loadVerseTimingOverrides();
  renderProgress(5,'Loading recitation','Keep the app open.');
  const result=await QuranLocalRenderer.render({
@@ -548,7 +549,19 @@ $('#auto-create').onclick=async()=>{const b=$('#auto-create');b.disabled=true;b.
 $('#export-top').onclick=()=>$('#auto-create').click();
 
 // Everything that affects how text looks, shared by the preview and the export.
-function overlayOptions(){const p=readPreferences(),textEdition=QuranData.textEditionForReciter(reciterSelect.value)||'hafs';return {textEdition,arabicFontFamily:'\"Quran '+textEdition+'\", Amiri, serif',subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size').value||36),arabicFontWeight:Number($('#arabic-weight').value||400),englishFontSize:Number($('#english-size').value||12),textColor:$('#text-color').value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position').value||72),surahTitle:surahTitle(activeSurahArabicName),reciterName:reciterBannerName(),surahBannerPosition:p.surahBannerPosition||'top',surahBannerFontSize:Number(p.surahBannerFontSize||42),sourceVolume:Number($('#source-volume').value||0)/100,oneLine:$('#one-line-toggle')?.checked!==false,highlightWord:!!$('#word-highlight-toggle')?.checked,reciterId:reciterSelect.value,surahNumber:Number(surahSelect.value)}}
+function overlayOptions(){const p=readPreferences(),textEdition=QuranData.textEditionForReciter(reciterSelect.value)||'hafs';return {textEdition,arabicFontFamily:'\"Quran '+textEdition+'\", Amiri, serif',subtitleStyle:$('#canvas').dataset.style||'classic',showArabic:$('#arabic-toggle').checked,showEnglish:$('#english-toggle').checked,arabicFontSize:Number($('#arabic-size').value||36),arabicFontWeight:Number($('#arabic-weight').value||400),englishFontSize:Number($('#english-size').value||12),textColor:$('#text-color').value||'#FFFFFF',aspectRatio:$('#aspect-ratio').value,textPosition:Number($('#text-position').value||72),surahTitle:surahTitle(activeSurahArabicName),reciterName:reciterBannerName(),surahBannerPosition:p.surahBannerPosition||'top',surahBannerFontSize:Number(p.surahBannerFontSize||42),sourceVolume:Number($('#source-volume').value||0)/100,oneLine:$('#one-line-toggle')?.checked!==false,highlightWord:!!$('#word-highlight-toggle')?.checked,reciterId:reciterSelect.value,surahNumber:Number(surahSelect.value),tajweed:tajweedOn()?tajweedVersesFor:null}}
+// Colour Tajweed is the code maker's, and exists for the Hafs lettering only.
+const tajweedOn=()=>!!$('#tajweed-toggle')?.checked&&document.body.classList.contains('is-owner')&&(QuranData.textEditionForReciter(reciterSelect.value)||'')==='hafs';
+// Which verses make up a piece of Arabic on screen: one verse, the Bismillah, or the two together.
+function tajweedVersesFor(arabic){
+ const surah=Number(surahSelect.value),text=String(arabic||''),basmalah=currentVerses.find(v=>Number(v.numberInSurah)===0)||QuranData.BISMILLAH;
+ const exact=currentVerses.find(v=>v.arabic===text);
+ if(exact&&Number(exact.numberInSurah)>0)return [[surah,Number(exact.numberInSurah)]];
+ // The Bismillah is the first verse of Al-Fatihah without its verse number.
+ if(text===basmalah.arabic)return [[1,1,true]];
+ const first=currentVerses.find(v=>Number(v.numberInSurah)===1);
+ return first&&text===basmalah.arabic+' '+first.arabic?[[1,1,true],[surah,1]]:[];
+}
 let previewDirector=null,previewEntrance=null,previewPart={text:'',piece:0};
 function drawPreview(){const canvas=$('#overlay-preview'),options=overlayOptions(),portrait=options.aspectRatio==='portrait';canvas.width=portrait?720:1280;canvas.height=portrait?1280:720;const playing=previewPlaying||continuousContext;
  if(playing&&previewEntrance)options.appear=piece=>{previewPart={text:$('.arabic-preview').textContent,piece};return previewEntrance.at(previewPart.text+':'+piece,performance.now()/1000,canvas.height)};
@@ -607,3 +620,6 @@ document.addEventListener('quranmediadeleted',event=>{
  $('#image-count').textContent=activeBackgroundImages.length?activeBackgroundImages.length+' image(s) selected':'No background images selected';
  updateBackgroundMode();
 });
+
+$('#tajweed-toggle')?.addEventListener('change',()=>queuePreview());
+document.addEventListener('quran:tajweed-ready',()=>queuePreview());
