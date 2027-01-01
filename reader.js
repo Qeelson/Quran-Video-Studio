@@ -432,7 +432,7 @@
   /* ---------- audio ---------- */
   // Like the video preview: the verses are downloaded and decoded first, then played
   // back to back on one audio clock, so there is nothing to wait for between them.
-  const FIRST_BATCH = 10, AHEAD_SECONDS = 90;
+  const FIRST_BATCH = 10, AHEAD_SECONDS = 90, BREATH = .35, LONG_SURAH = 50, HEAD_START = 30;
   let ctx = null, timeline = [], nextIndex = 0, filling = false, run = 0, monitor = 0;
   const buffers = new Map();
   const nativePlayback = window.Capacitor?.Plugins?.QuranPlayback;
@@ -473,7 +473,39 @@
     if (first < 0) return { start: 0, end: buffer.duration };
     let last = levels.length - 1;
     while (levels[last] <= quiet) last--;
-    return { start: Math.max(0, first * .02 - .02), end: Math.min(buffer.duration, (last + 1) * .02) };
+    return { start: Math.max(0, first * .02 - .02), end: Math.min(buffer.duration, (last + 1) * .02 + .12) };
+  }
+  // The downloaded files of the Surah being played, so a slow connection cannot interrupt it.
+  const files = new Map();
+  let filesKey = '';
+  function audioFile(url) {
+    if (!files.has(url)) {
+      const promise = (url.startsWith('offline:') ? QuranOffline.response(url)
+        : fetch(url, { mode: 'cors', cache: 'force-cache', signal: AbortSignal.timeout?.(60000) }))
+        .then(response => { if (!response.ok) throw new Error('No audio.'); return response.blob(); });
+      promise.catch(() => files.delete(url));
+      files.set(url, promise);
+    }
+    return files.get(url);
+  }
+  // A short Surah is fetched whole before it starts; a long one starts after a good head start
+  // and the rest keeps coming in the background.
+  async function fetchSurah(from, mine) {
+    const key = filesKey, urls = [...new Set(verses.slice(from).map(v => tracks.find(t => t.numberInSurah === v.numberInSurah)?.audioUrl).filter(Boolean))];
+    if (urls.every(url => url.startsWith('offline:'))) return;
+    const first = urls.length > LONG_SURAH ? HEAD_START : urls.length;
+    let cursor = 0, done = 0;
+    await new Promise(ready => {
+      const worker = async () => {
+        while (cursor < urls.length && key === filesKey) {
+          await audioFile(urls[cursor++]).catch(() => {});
+          if (++done <= first && mine === run) status('Loading the Surah ' + Math.round(done / first * 100) + '%');
+          if (done >= first || mine !== run) ready();
+        }
+        ready();
+      };
+      for (let i = 0; i < 4; i++) worker();
+    });
   }
   function loadVerse(index) {
     const track = tracks.find(t => t.numberInSurah === verses[index]?.numberInSurah);
@@ -483,10 +515,7 @@
       const promise = (async () => {
         for (const url of [track.audioUrl, ...(track.audioSecondary || [])]) {
           try {
-            const response = url.startsWith('offline:') ? await QuranOffline.response(url)
-              : await fetch(url, { mode: 'cors', cache: 'force-cache', signal: AbortSignal.timeout?.(30000) });
-            if (!response.ok) continue;
-            const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+            const buffer = await ctx.decodeAudioData(await (await audioFile(url)).arrayBuffer());
             return { buffer, ...voiceBounds(buffer) };
           } catch (e) { console.warn('Could not load verse audio', url, e); }
         }
@@ -728,10 +757,10 @@
     const when = Math.max(ctx.currentTime + .08, previous ? previous.until : 0);
     const source = ctx.createBufferSource();
     source.buffer = data.buffer; source.connect(ctx.destination);
-    // The last echo of a verse keeps sounding underneath the start of the next one.
-    if(data.segment)source.start(when,offset,data.end-offset);else source.start(when,offset);
-    const until=when+(data.end-offset);
-    timeline.push({ index, source, when, offset, end:data.end, until, over:data.segment?until:when+(data.buffer.duration-offset) });
+    // The echo of a verse fades out in the breath before the next one, never underneath it.
+    source.start(when,offset,data.end-offset+(data.segment?0:BREATH));
+    const until=when+(data.end-offset)+BREATH;
+    timeline.push({ index, source, when, offset, end:data.end, until, over:until });
   }
   const firstIndex = () => verses.length > 1 && verses[0].numberInSurah === 0 && !tracks.some(t => t.numberInSurah === 0) && tracks.length ? 1 : 0;
   const following = index => repeatMode === 'page' && index >= pageEnd() ? verses.length : repeatMode === 'ayah' ? index : repeatMode === 'surah' && index + 1 >= verses.length ? firstIndex() : index + 1;
@@ -916,6 +945,9 @@
         tracks = result.bismillah ? [result.bismillah, ...result.ayahs] : result.ayahs; tracksKey = key; buffers.clear();
       }
       if (plainKey === reciterId() || tracks.some(t => Number.isFinite(t.segmentStartMs))) return playPlain(current, time);
+      if (filesKey !== key) { files.clear(); filesKey = key; }
+      if (repeatMode !== 'ayah' && repeatMode !== 'page') await fetchSurah(current, mine);
+      if (mine !== run) return;
       const batch = [];
       for (let i = current; batch.length < FIRST_BATCH && i < verses.length; i++) { batch.push(i); if (repeatMode === 'ayah' || repeatMode === 'page' && i >= pageEnd()) break; }
       let done = 0, cursor = 0;

@@ -328,17 +328,23 @@
     if (meta) writeJson(RECITERS_KEY, [...readJson(RECITERS_KEY, []).filter(r => r.id !== reciter), meta]);
   }
 
+  // A Surah with missing audio stays on the downloads list, flagged so it can be downloaded again.
+  function markMissing(reciter, surah) {
+    const all = packs();
+    if (!all[reciter]?.[surah]) return;
+    all[reciter][surah].missing = true;
+    writeJson(PACKS_KEY, all);
+  }
+
   // What the listening screen uses: the same shape as an online recitation.
-  // The list of downloads is only believed if the files are really there; a Surah with missing audio is taken off it.
+  // The list of downloads is only believed if the files are really there; a Surah with missing audio stays listed, marked to be downloaded again.
   async function intact(reciter, surah, quick) {
     const tracks = packs()[reciter]?.[surah]?.tracks;
     if (!tracks?.length) return false;
     const keys = [...new Set(tracks.map(track => track.key))];
     for (const key of quick ? keys.slice(0, 1) : keys) {
       if ((await QuranLocalStore.get(key))?.blob?.size) continue;
-      const all = packs();
-      delete all[reciter][surah];
-      writeJson(PACKS_KEY, all);
+      markMissing(reciter, surah);
       return false;
     }
     return true;
@@ -783,7 +789,7 @@
       const numbers = Object.keys(surahs).map(Number).sort((a, b) => a - b);
       const size = numbers.reduce((sum, n) => sum + (surahs[n].size || 0), 0);
       return '<details class="s3-reciter-group" data-reciter="' + esc(reciter) + '"' + (open.has(reciter) || groups.length === 1 ? ' open' : '') + '><summary><b>' + esc(reciterTitle(reciter)) + '</b><small>' + 'Audio · ' + numbers.length + ' of 114 Surahs · ' + (size / 1048576).toFixed(1) + ' MB</small></summary>' +
-        numbers.map(n => '<div class="s3-download-row"><div><b>' + n + '. ' + esc(title(n)) + '</b></div><div class="s3-actions"><button type="button" class="secondary" data-s3-play="' + esc(reciter + '|' + n) + '">▶ Play</button><button type="button" class="secondary" data-s3-delete="' + esc(reciter + '|' + n) + '">Delete</button></div></div>').join('') +
+        numbers.map(n => '<div class="s3-download-row"><div><b>' + n + '. ' + esc(title(n)) + '</b>' + (surahs[n].missing ? '<small>Audio missing \u00b7 download again</small>' : '') + '</div><div class="s3-actions"><button type="button" class="secondary" data-s3-play="' + esc(reciter + '|' + n) + '">▶ Play</button><button type="button" class="secondary" data-s3-delete="' + esc(reciter + '|' + n) + '">Delete</button></div></div>').join('') +
         '<button type="button" class="secondary" data-s3-delete="' + esc(reciter + '|all') + '">Delete all by this reciter</button></details>';
     }).join('');
   }
