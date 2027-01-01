@@ -12,6 +12,7 @@
   panel.id = 'colour-panel'; panel.hidden = true; panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', 'Display');
   panel.innerHTML = '<div class="display-row" data-for="layout"><button type="button" data-press="[data-reading-layout=mushaf]">Mushaf</button><button type="button" data-press="[data-reading-layout=translation]">Translation</button></div>' +
+    '<div class="display-row" data-for="tajweed"><button type="button" data-tajweed="0">Plain text</button><button type="button" data-tajweed="1">Colour Tajweed</button></div>' +
     '<div class="display-row" data-for="size"><button type="button" data-size="-1">A− Smaller</button><button type="button" data-size="1">A+ Larger</button></div>' +
     '<div class="display-row" data-for="colour">' + COLOURS.map(([id, name, fill]) => '<button type="button" data-colour="' + id + '"><i style="background:' + fill + '"></i>' + name + '</button>').join('') + '</div>';
   document.body.append(panel, bar);
@@ -49,6 +50,9 @@
     const reader = document.body.dataset.view === 'reader';
     panel.querySelector('[data-for=layout]').hidden = !reader;
     panel.querySelector('[data-for=colour]').hidden = !reader;
+    const tajweed = window.QuranTajweed, offered = reader && !!tajweed?.available();
+    panel.querySelector('[data-for=tajweed]').hidden = !offered;
+    if (offered) panel.querySelectorAll('[data-tajweed]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.tajweed === '1') === tajweed.on())));
   }];
   const main = () => [tab('home', 'Home', 'home'), tab('quran', 'Quran', 'quran'), tab('listen', 'Listen', 'listen'),
     ['dua', 'Du’a', view('azkar'), document.body.dataset.view === 'azkar'], tab('profile', 'Profile', 'profile')];
@@ -107,6 +111,8 @@
       const by = Number(size.dataset.size);
       if (document.body.dataset.view === 'azkar') azkarSize(by * 2)(); else press(by < 0 ? '#text-smaller' : '#text-larger')();
     }
+    const colouring = event.target.closest('[data-tajweed]');
+    if (colouring) { window.QuranTajweed.set(colouring.dataset.tajweed === '1'); panel.hidden = true; }
     const button = event.target.closest('[data-colour]');
     if (button) { setColour(button.dataset.colour); panel.hidden = true; }
   });

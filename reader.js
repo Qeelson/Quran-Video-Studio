@@ -311,6 +311,7 @@
     $('#surah-jump').value = surah;
     const nextButton = surah < 114 ? '<button type="button" class="secondary next-surah" id="next-surah">Next Surah →</button>' : '';
     qmPage = 0;
+    $('#reader-view').classList.toggle('tajweed', currentTextEdition === 'hafs' && !!window.QuranMushaf?.colourOn());
     // Every riwayah with a verified text has its printed page.
     if (readingLayout === 'mushaf' && window.QuranMushaf?.supports(currentTextEdition) && (QuranMushaf.use(currentTextEdition), true)) $('#verses').innerHTML = '<div class="qm-host"><p class="qm-wait">Opening the Mushaf…</p></div>';
     else if (readingLayout === 'mushaf') { mushafPageIndex = 0; $('#verses').innerHTML = mushafPages(); renderMushafPager(); }
@@ -326,6 +327,7 @@
         '<p class="verse-english">' + esc(v.english) + '</p></article>';
     }).join('') + nextButton;
     $('#next-surah')?.addEventListener('click', () => open(surah + 1, 1));
+    if (readingLayout === 'translation' && $('#reader-view').classList.contains('tajweed')) paintTajweed();
   }
 
   let qmPage = 0, qmTurn = 0;
@@ -477,7 +479,7 @@
   /* ---------- audio ---------- */
   // Like the video preview: the verses are downloaded and decoded first, then played
   // back to back on one audio clock, so there is nothing to wait for between them.
-  const FIRST_BATCH = 10, AHEAD_SECONDS = 90, BREATH = .1, LONG_SURAH = 50, HEAD_START = 30;
+  const FIRST_BATCH = 10, AHEAD_SECONDS = 90, BREATH = .25, LONG_SURAH = 50, HEAD_START = 30;
   let ctx = null, timeline = [], nextIndex = 0, filling = false, run = 0, monitor = 0;
   const buffers = new Map();
   const nativePlayback = window.Capacitor?.Plugins?.QuranPlayback;
@@ -801,10 +803,19 @@
     const previous = timeline[timeline.length - 1];
     const when = Math.max(ctx.currentTime + .08, previous ? previous.until : 0);
     const source = ctx.createBufferSource();
-    source.buffer = data.buffer; source.connect(ctx.destination);
-    // The echo of a verse fades out in the breath before the next one, never underneath it.
-    source.start(when,offset,data.end-offset+(data.segment?0:BREATH));
-    const until=when+(data.end-offset)+BREATH;
+    const gain = ctx.createGain();
+    source.buffer = data.buffer; source.connect(gain); gain.connect(ctx.destination);
+    // Parts of one continuous recording run straight on. Separate verses get a short breath, in
+    // which the echo dies away gently: never cut off, and never underneath the next verse.
+    const voice = data.end - offset, pause = data.segment ? 0 : BREATH;
+    const length = Math.max(.05, Math.min(voice + pause, data.buffer.duration - offset));
+    const fade = Math.min(data.segment ? .015 : pause + .08, length / 3);
+    gain.gain.setValueAtTime(0, when);
+    gain.gain.linearRampToValueAtTime(1, when + .015);
+    gain.gain.setValueAtTime(1, when + length - fade);
+    gain.gain.linearRampToValueAtTime(0, when + length);
+    source.start(when,offset,length);
+    const until=when+voice+pause;
     timeline.push({ index, source, when, offset, end:data.end, until, over:until });
   }
   const firstIndex = () => verses.length > 1 && verses[0].numberInSurah === 0 && !tracks.some(t => t.numberInSurah === 0) && tracks.length ? 1 : 0;
@@ -1339,10 +1350,40 @@
     if (!next) { showReading(); return status('No reciter for this riwayah is available right now.'); }
     try { localStorage.setItem(LAST_KEY, JSON.stringify(last)); } catch (e) {}
     if (riwayah === 'hafs') window.QuranMushaf?.setColour(value === 'tajweed');
-    // Colour Tajweed is drawn on the Mushaf pages only.
-    save({ reciter: next, ...(value === 'tajweed' ? { readingLayout: 'mushaf', translation: false } : {}) });
+    save({ reciter: next });
     if (next !== current) stop();
+    else if (document.body.dataset.view === 'reader') redraw();
     showReading();
+  }
+  function redraw() { renderVerses(); select(current, false); }
+  window.QuranTajweed = {
+    available: () => readingOf(reciterId()) === 'hafs' && !!window.QuranMushaf,
+    on: () => !!window.QuranMushaf?.colourOn(),
+    set(on) { QuranMushaf.setColour(on); showReading(); redraw(); }
+  };
+  // In the translation layout the Arabic of each verse is swapped for the colour lettering as it
+  // comes into view. The plain text stays if the colour font cannot be loaded.
+  let tajweedWatch = null;
+  function paintTajweed() {
+    tajweedWatch?.disconnect();
+    const paint = async block => {
+      const v = verses[Number(block.dataset.index)], line = block.querySelector('p.verse-arabic'), number = surah;
+      if (!v || !line) return;
+      const bismillah = !v.numberInSurah;
+      let words;
+      try { words = await QuranMushaf.loadTajweed(bismillah ? 1 : number, bismillah ? 1 : v.numberInSurah); }
+      catch (e) { return status('Colour Tajweed could not be loaded. Connect to the internet and try again.'); }
+      if (!line.isConnected) return;
+      line.classList.add('tajweed-text');
+      line.innerHTML = (bismillah ? words.filter(w => !w.end) : words).map(w => '<span style="font-family:' + w.family + '">' + w.text + '</span>').join(' ');
+    };
+    const blocks = document.querySelectorAll('#verses article.verse');
+    if (!('IntersectionObserver' in window)) return blocks.forEach(paint);
+    tajweedWatch = new IntersectionObserver(entries => entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      tajweedWatch.unobserve(entry.target); paint(entry.target);
+    }), { rootMargin: '600px' });
+    blocks.forEach(block => tajweedWatch.observe(block));
   }
   const searchRow = document.createElement('div');
   searchRow.className = 'reading-tools';

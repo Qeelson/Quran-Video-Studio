@@ -155,7 +155,7 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--prim
 #colour-panel{flex-direction:column;border-radius:20px;bottom:calc(82px + env(safe-area-inset-bottom))}
 #colour-panel .display-row{display:flex;justify-content:space-around;gap:6px}
 #colour-panel .display-row[hidden]{display:none}
-#colour-panel [data-press],#colour-panel [data-size]{flex:1;display:block;padding:11px;border:1px solid var(--line);border-radius:12px;font-size:13px}
+#colour-panel [data-press],#colour-panel [data-size],#colour-panel [data-tajweed]{flex:1;display:block;padding:11px;border:1px solid var(--line);border-radius:12px;font-size:13px}
 body.bar-hidden #toolbar{display:none}
 #mini-player{position:fixed;left:14px;right:14px;max-width:560px;margin:auto;bottom:calc(14px + env(safe-area-inset-bottom));z-index:29;display:flex;align-items:center;gap:6px;padding:6px 10px 6px 16px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 26px -12px rgba(0,0,0,.45)}
 #mini-player[hidden]{display:none}
@@ -554,3 +554,8 @@ body.page-full #page-full-toggle{top:auto;bottom:calc(10px + env(safe-area-inset
 .style-options .style-group{flex:1 1 100%;margin:8px 0 0;font-weight:600;font-size:13px}
 .subtitle-toggles{flex-direction:column;align-items:flex-start;gap:6px}
 .subtitle-toggles label{margin:0}
+#colour-panel [data-tajweed][aria-pressed=true]{border:2px solid var(--accent-gold)}
+/* The colour Tajweed lettering has black base letters, so it is always read on a cream page. */
+#reader-view.tajweed .qm-frame,#reader-view.tajweed p.verse-arabic{background:#fbf5e4;color:#1b1b1b}
+#reader-view.tajweed .qm-frame :is(.qm-head,.qm-foot,.qm-surah,.qm-basmala){color:#1b1b1b}
+#reader-view.tajweed p.verse-arabic{border-radius:12px;padding:8px 12px}
