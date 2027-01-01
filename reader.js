@@ -76,8 +76,53 @@
     return low + 1;
   }
   let khalafFollow = null;
+  // Cuts the scan's white edge and green border, keeping the text, page number and colour key.
+  const TRIM_X = .068, TRIM_Y = .044;
+  function trimScan(image) {
+    const frame = image.parentElement, w = image.naturalWidth, h = image.naturalHeight;
+    // Only a page of the usual shape is trimmed, so nothing else can be cut by mistake.
+    if (!w || h / w < 1.3 || h / w > 1.55) { frame.style.cssText = image.style.cssText = ''; return; }
+    const wide = 1 / (1 - 2 * TRIM_X);
+    frame.style.aspectRatio = (w * (1 - 2 * TRIM_X)) + ' / ' + (h * (1 - 2 * TRIM_Y));
+    image.style.cssText = 'width:' + wide * 100 + '%;max-width:none;min-height:0;margin:' + (-TRIM_Y * h / w * wide * 100) + '% 0 0 ' + (-TRIM_X * wide * 100) + '%';
+  }
+
+  /* ---------- full screen for every Mushaf page: tap to enter or leave, pinch to enlarge ---------- */
+  let pageZoom = 1, pinch = null;
+  const zoomed = () => document.querySelector('#reader-view .khalaf-frame, #verses .qm-page');
+  function setZoom(value) {
+    pageZoom = Math.min(3, Math.max(1, value));
+    const page = zoomed();
+    if (page) page.style.zoom = pageZoom === 1 ? '' : pageZoom;
+  }
+  function fullPage(on) {
+    if (document.body.classList.contains('page-full') === on) return;
+    setZoom(1);
+    document.body.classList.toggle('page-full', on);
+    window.dispatchEvent(new Event('resize'));
+  }
+  window.QuranFullPage = fullPage;
+  const view = $('#reader-view');
+  view?.addEventListener('click', event => {
+    // A tap on a word still chooses that verse; anywhere else on the page changes the screen.
+    if (!event.target.closest('.khalaf-frame, .qm-page') || event.target.closest('.qm-page [data-s], button')) return;
+    fullPage(!document.body.classList.contains('page-full'));
+  });
+  view?.addEventListener('click', event => { if (event.target.closest('#page-full-toggle')) fullPage(!document.body.classList.contains('page-full')); });
+  const spread = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  view?.addEventListener('touchstart', e => { pinch = e.touches.length === 2 && document.body.classList.contains('page-full') ? { from: spread(e), zoom: pageZoom } : null; }, { passive: true });
+  view?.addEventListener('touchmove', e => { if (pinch && e.touches.length === 2) { e.preventDefault(); setZoom(pinch.zoom * spread(e) / pinch.from); } }, { passive: false });
+  view?.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; }, { passive: true });
+  document.addEventListener('viewchange', event => { if (event.detail !== 'reader') fullPage(false); });
+  // A corner button too, since words fill most of a page. It shows only when a Mushaf page does.
+  if (view) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.id = 'page-full-toggle'; button.textContent = '\u26f6';
+    button.setAttribute('aria-label', 'Full screen');
+    view.append(button);
+  }
   function khalafPages(host, number) {
-    host.innerHTML = '<div class="khalaf-pages"><img alt="" draggable="false"><p class="reader-note" role="status"></p></div>';
+    host.innerHTML = '<div class="khalaf-pages"><div class="khalaf-frame"><img alt="" draggable="false"></div><p class="reader-note" role="status"></p></div>';
     const image = host.querySelector('img'), note = host.querySelector('p');
     let page = 0, x = null, y = 0;
     const show = n => {
@@ -87,11 +132,11 @@
       image.alt = 'Khalaf an Hamzah Mushaf, page ' + n;
       Promise.resolve(window.QuranOffline?.khalafPage(n) || KHALAF_PAGE(n)).then(src => { if (n === page) image.src = src; });
     };
-    image.onload = () => { note.textContent = ''; };
+    image.onload = () => { note.textContent = ''; trimScan(image); };
     image.onerror = () => { note.textContent = 'This page could not be loaded. Check your connection and try another page.'; };
     image.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
     image.addEventListener('touchend', e => {
-      if (x === null) return;
+      if (x === null || pageZoom > 1) return;
       const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y; x = null;
       // As in a printed Mushaf, swiping right turns to the next page.
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) show(page + (dx > 0 ? 1 : -1));

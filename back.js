@@ -33,6 +33,7 @@
 
   // One step back. False means there is nowhere left to go.
   function back() {
+    if (document.body.classList.contains('page-full') && !document.querySelector('dialog[open], .ui-sheet')) { window.QuranFullPage(false); return true; }
     const sheet = $('.ui-sheet .ui-sheet-close');
     if (sheet) { sheet.click(); return true; }
     const dialogs = document.querySelectorAll('dialog[open]');
