@@ -80,3 +80,28 @@
   }
   window.QuranBack = back;
 })();
+
+// The Mushaf download list opens in a pop-up on the Downloads screen.
+(() => {
+  function popup() {
+    const list = document.querySelector('#s3-mushaf-list');
+    if (!list || document.querySelector('#s3-mushaf-dialog')) return;
+    const opener = document.createElement('button');
+    opener.type = 'button'; opener.className = 'secondary'; opener.textContent = 'Download Mushaf';
+    const box = document.createElement('dialog');
+    box.id = 's3-mushaf-dialog'; box.className = 'sleep-timer-dialog tile-dialog';
+    box.setAttribute('aria-label', 'Mushaf to read');
+    box.innerHTML = '<div class="sleep-timer-panel" style="max-height:70vh;overflow-y:auto"><div class="sleep-timer-heading"><h3>Mushaf to read</h3></div><button type="button" class="secondary" data-close>Close</button></div>';
+    list.before(opener, box);
+    box.querySelector('[data-close]').before(list);
+    opener.onclick = () => box.showModal();
+    // Close on Download, so the progress on the screen behind can be seen.
+    box.addEventListener('click', event => {
+      if (event.target.closest('[data-close], [data-s3-mushaf]')) box.close();
+    });
+    // The old heading would repeat what the button says.
+    if (opener.previousElementSibling?.tagName === 'H4') opener.previousElementSibling.remove();
+  }
+  document.addEventListener('viewchange', () => setTimeout(popup));
+  window.addEventListener('load', popup);
+})();
