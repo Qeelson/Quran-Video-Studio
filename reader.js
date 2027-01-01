@@ -48,6 +48,37 @@
   // Page repeat: the page being repeated, which Surah of it is playing and how many rounds are left.
   let pageRun = null, pageTimes = 3, switchingPart = false;
 
+  // Reading has its own choice of Mushaf; listening follows the reciter's riwayah.
+  const READ_KEY = 'quranStudioReadMushaf';
+  const MUSHAFS = [['hafs', 'Hafs'], ['tajweed', 'Hafs · colour Tajweed'], ['warsh', 'Warsh'], ['qalun', 'Qalun'], ['shubah', 'Shu’bah'], ['duri', 'Al-Duri'], ['susi', 'Al-Susi'], ['bazzi', 'Al-Bazzi']];
+  const readChoice = () => { try { const value = localStorage.getItem(READ_KEY); return MUSHAFS.some(m => m[0] === value) ? value : ''; } catch (e) { return ''; } };
+  function setReadChoice(value) {
+    try { localStorage.setItem(READ_KEY, value); } catch (e) {}
+    if (value === 'hafs' || value === 'tajweed') window.QuranMushaf?.setColour(value === 'tajweed');
+    const select = document.querySelector('#read-mushaf');
+    if (select) select.value = value;
+  }
+  // The reciter whose text is shown: any one of the chosen riwayah while reading.
+  function textReciter() {
+    const choice = mode === 'read' ? readChoice() : '';
+    if (!choice) return reciterId();
+    const edition = choice === 'tajweed' ? 'hafs' : choice;
+    if (QuranData.textEditionForReciter(reciterId()) === edition) return reciterId();
+    return QuranData.availableReciters.find(r => QuranData.textEditionForReciter(r.id) === edition)?.id || reciterId();
+  }
+  let choosing = null;
+  function chooseMushaf() {
+    return choosing ||= new Promise(resolve => {
+      const box = document.createElement('dialog');
+      box.className = 'sleep-timer-dialog tile-dialog ask-dialog';
+      box.setAttribute('aria-label', 'Choose a Mushaf');
+      box.innerHTML = '<div class="sleep-timer-panel"><div class="sleep-timer-heading"><h3>Choose a Mushaf to read</h3></div><div class="ask-actions" style="flex-direction:column">'
+        + MUSHAFS.map(([id, name]) => '<button type="button" class="secondary" value="' + id + '">' + name + '</button>').join('') + '</div></div>';
+      box.querySelectorAll('button').forEach(button => button.onclick = () => box.close(button.value));
+      box.addEventListener('close', () => { box.remove(); choosing = null; resolve(box.returnValue); });
+      document.body.append(box); box.showModal();
+    });
+  }
   const reciterId = () => profile().reciter || readStudioReciter() || 'abu-bakr-shatri';
   function readStudioReciter() {
     try { return JSON.parse(localStorage.getItem('quranStudioPreferences') || '{}').reciter || ''; } catch (e) { return ''; }
@@ -108,22 +139,24 @@
   async function open(number, ayah, newMode, stay) {
     if (newMode === 'read' && mode === 'listen' && wantPlay) pause();
     mode = newMode || mode;
+    if (mode === 'read' && !readChoice()) { const chosen = await chooseMushaf(); if (chosen) setReadChoice(chosen); }
+    else if (mode === 'read') setReadChoice(readChoice());
     number = Number(number) || 1;
     if (number !== surah) { mark = null; markStart = null; setTimeout(renderPartBar); }
     if (!stay) show('reader');
     applyReaderSettings();
     const token = ++loading;
-    const selectedTextEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported:' + reciterId();
-    if (number !== surah || loadedTextEdition !== selectedTextEdition || loadedReciterId !== reciterId()) {
+    const selectedTextEdition = QuranData.textEditionForReciter(textReciter()) || 'unsupported:' + textReciter();
+    if (number !== surah || loadedTextEdition !== selectedTextEdition || loadedReciterId !== textReciter()) {
       stop();
       surah = 0; verses = []; loadedTextEdition = '', loadedReciterId = '';
       $('#riwayah-mushaf-fallback')?.classList.add('hidden');
       $('#verses').innerHTML = '<p class="reader-note">Loading the selected riwayah text…</p>';
       try {
         await surahs();
-        const list = await cached('surah-pages-' + selectedTextEdition + '-' + number, () => QuranData.verses(number, reciterId()));
+        const list = await cached('surah-pages-' + selectedTextEdition + '-' + number, () => QuranData.verses(number, textReciter()));
         if (token !== loading) return;
-        surah = number; loadedTextEdition = selectedTextEdition; loadedReciterId = reciterId(); verses = QuranData.splitBismillah(list, number);
+        surah = number; loadedTextEdition = selectedTextEdition; loadedReciterId = textReciter(); verses = QuranData.splitBismillah(list, number);
         // The Bismillah stands on its own as "verse 0".
         if (QuranData.hasBismillah(number)) verses = [{ numberInSurah: 0, ...QuranData.BISMILLAH }, ...verses];
       } catch (e) {
@@ -260,7 +293,7 @@
       $('#verses').innerHTML = '';
       return;
     }
-    const marks = profile().bookmarks, currentTextEdition = QuranData.textEditionForReciter(reciterId()) || 'unsupported';
+    const marks = profile().bookmarks, currentTextEdition = QuranData.textEditionForReciter(textReciter()) || 'unsupported';
     const prefs = profile(), readingLayout = prefs.readingLayout === 'mushaf' || (!prefs.readingLayout && prefs.translation === false) ? 'mushaf' : 'translation';
     $('#surah-jump').innerHTML = surahList.map(s => '<option value="' + s.number + '">' + s.number + '. ' + esc(s.englishName) + '</option>').join('');
     $('#surah-jump').value = surah;
@@ -768,6 +801,7 @@
   }
   // Each riwayah has its own page layout. Khalaf is numbered and paged like Hafs.
   const pageEdition = () => {
+    if (mode === 'read' && readChoice()) return readChoice() === 'tajweed' ? 'hafs' : readChoice();
     const edition = QuranData.textEditionForReciter(reciterId());
     if (edition) return window.QuranMushaf?.supports(edition) ? edition : null;
     return QuranData.availableReciters.find(r => r.id === reciterId())?.riwayahCodes?.includes('khalaf_an_hamzah') ? 'hafs' : null;
@@ -885,6 +919,11 @@
 
   async function play(index, time = 0) {
     if (!verses.length) return;
+    // Reading another riwayah than the reciter's: show the reciter's text before playing.
+    if (mode === 'read' && textReciter() !== reciterId() && QuranData.textEditionForReciter(textReciter()) !== QuranData.textEditionForReciter(reciterId())) {
+      await open(surah, verses[index]?.numberInSurah, 'listen', true);
+      index = current;
+    }
     window.AyahPlayer?.stop();
     if (wholeReciter()) return playWhole(time);
     mode = 'listen'; applyReaderSettings();
@@ -1170,6 +1209,16 @@
     stop(); $('#listen-reciter').value = e.target.value; changed({ reciter: e.target.value }, 'Reciter');
   });
   $('#app-textsize').addEventListener('input', e => changed({ textSize: Number(e.target.value) }, 'Text size'));
+  const readSelect = $('#read-mushaf');
+  if (readSelect) {
+    readSelect.innerHTML = '<option value="" disabled>Choose Mushaf</option>' + MUSHAFS.map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join('');
+    readSelect.value = readChoice();
+    readSelect.addEventListener('change', () => {
+      setReadChoice(readSelect.value);
+      loadedTextEdition = '';
+      if (surah) open(surah, verses[current]?.numberInSurah, 'read', true);
+    });
+  }
   $('#app-translation').addEventListener('change', e => changed({ translation: e.target.checked, readingLayout: e.target.checked ? 'translation' : 'mushaf' }, 'Reading layout'));
   $('#app-verses').addEventListener('change', e => changed({ showVerses: e.target.checked }, 'Show verses'));
   $('#app-autonext').addEventListener('change', e => changed({ autoNext: e.target.checked }, 'Next Surah'));

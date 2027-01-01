@@ -49,6 +49,16 @@ window.QuranLocalStore = (() => {
       tx.oncomplete = () => db.close();
     });
   }
+  async function keys() {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const req = tx.objectStore(STORE).getAllKeys();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => db.close();
+    });
+  }
   async function remove(id) {
     const db = await open();
     return new Promise((resolve, reject) => {
@@ -63,5 +73,5 @@ window.QuranLocalStore = (() => {
       tx.onabort = () => { db.close(); reject(tx.error || new Error('Local removal was cancelled.')); };
     });
   }
-  return { put, get, all, remove };
+  return { put, get, all, keys, remove };
 })();
