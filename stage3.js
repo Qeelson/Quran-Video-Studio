@@ -283,7 +283,7 @@
   async function saveSurah(surah, reciter, progress) {
     await saveText(surah, reciter);
     await QuranData.keepTiming(surah, reciter).catch(() => {});
-    if (packs()[reciter]?.[surah]) return;
+    if (await intact(reciter, surah)) return;
     // A whole-Surah recording is one file, with no verse timing.
     const pack = isWhole(reciter) ? { ayahs: [{ numberInSurah: 1, audioUrl: QuranData.availableReciters.find(r => r.id === reciter).server + String(surah).padStart(3, '0') + '.mp3' }] }
       : await QuranData.recitation(surah, reciter);
@@ -329,14 +329,31 @@
   }
 
   // What the listening screen uses: the same shape as an online recitation.
+  // The list of downloads is only believed if the files are really there; a Surah with missing audio is taken off it.
+  async function intact(reciter, surah, quick) {
+    const tracks = packs()[reciter]?.[surah]?.tracks;
+    if (!tracks?.length) return false;
+    const keys = [...new Set(tracks.map(track => track.key))];
+    for (const key of quick ? keys.slice(0, 1) : keys) {
+      if ((await QuranLocalStore.get(key))?.blob?.size) continue;
+      const all = packs();
+      delete all[reciter][surah];
+      writeJson(PACKS_KEY, all);
+      return false;
+    }
+    return true;
+  }
+
   window.QuranOffline = {
     khalafPage,
     async wholeUrl(surah, reciter) {
+      if (!await intact(reciter, surah, true)) return null;
       const key = packs()[reciter]?.[surah]?.tracks?.[0]?.key;
       const item = key && await QuranLocalStore.get(key);
       return item?.blob ? URL.createObjectURL(item.blob) : null;
     },
     async recitation(surah, reciter) {
+      if (!await intact(reciter, surah, true)) return null;
       const saved = packs()[reciter]?.[surah];
       if (!saved) return null;
       const tracks = saved.tracks.map(t => ({ numberInSurah: t.ayah, audioUrl: 'offline:' + t.key, audioSecondary: [], ...(t.startMs === null ? {} : { segmentStartMs: t.startMs, segmentEndMs: t.endMs }) }));
@@ -473,7 +490,7 @@
     let ready = 0;
     for (const [at, surah] of list.entries()) {
       if (downloadCancelled) return false;
-      if (packs()[reciter]?.[surah]) { ready++; continue; }
+      if (await intact(reciter, surah)) { ready++; continue; }
       report('Preparing ' + Math.floor(at / list.length * 100) + '% \u00b7 keep the app open for a moment');
       let plan = null;
       for (let attempt = 0; attempt < 3 && !plan && !downloadCancelled; attempt++) {
