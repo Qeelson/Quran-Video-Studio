@@ -57,7 +57,7 @@ if (!renderer.includes('const stream=canvas.captureStream(30)') ||
   throw new Error('Shared recording stream scope or creator engine integration is invalid.');
 }
 if (!appJs.includes("quran-studio-timings-v2-'+surahSelect.value+'-'+(reciterSelect.value||'unselected')") ||
-    !appJs.includes('loadVerseTimingOverrides()') || !renderer.includes('visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration')) {
+    !appJs.includes('loadVerseTimingOverrides()') || !renderer.includes('visibleEnd=Number.isFinite(override?.end)?override.end:durations[current]')) {
   throw new Error('Reciter-specific, audio-duration-based subtitle timing is incomplete.');
 }
 if (!azkarStudio.includes("kind:'creator-audio'") ||

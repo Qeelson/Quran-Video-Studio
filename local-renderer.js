@@ -150,7 +150,7 @@ window.QuranLocalRenderer = {
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=e=>{failed=e.error||new Error('Browser video recorder failed.')};
   let current=0,elapsed=0,total=0,raf=0,failed=null;
   const decodedTracks=[],decodedByUrl=new Map();for(const [position,track] of audioTracks.entries()){onLoad?.(position,audioTracks.length);let buffer=decodedByUrl.get(track.audioUrl);if(!buffer){buffer=(await window.QuranAudio.load(track,audioContext)).buffer;decodedByUrl.set(track.audioUrl,buffer)}const start=Number.isFinite(track.segmentStartMs)?track.segmentStartMs/1000:0;const end=Number.isFinite(track.segmentEndMs)?track.segmentEndMs/1000:buffer.duration;if(start<0||end<=start||end>buffer.duration+.25)throw new Error('Invalid verse timing data for verse '+track.numberInSurah+'.');decodedTracks.push({track,buffer,start,end,duration:end-start});if(decodedTracks.reduce((a,b)=>a+b.duration,0)>900)throw new Error('Choose a shorter verse range: one export is limited to 15 minutes.');onProgress?.(Math.round(decodedTracks.length/audioTracks.length*10))}
-  const durations=decodedTracks.map(item=>item.duration);if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations.');total=durations.reduce((a,b)=>a+b,0);
+  const durations=decodedTracks.map(item=>item.duration+this.versePause(item.track));if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations.');total=durations.reduce((a,b)=>a+b,0);
   const scheduledSources=[];let audioStart=0;
   await document.fonts?.ready;
   if(options.oneLine)await window.QuranSplit?.load(options.reciterId);
@@ -166,7 +166,7 @@ window.QuranLocalRenderer = {
    lastIndex=sequenceIndex;lastTime=kind==='video'?element.currentTime:0;
    videoGains.forEach((gain,i)=>{gain.gain.value=i===sequenceIndex?options.sourceVolume:0});
    paint(ctx,sequenceIndex+':'+passes,elapsed,layer=>FX.cover(layer,element,canvas.width,canvas.height,sequence.length===1&&kind==='image'?FX.zoomAt(elapsed):1));
-const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Number(item.number)===Number(activeTrack.track.numberInSurah)),localElapsed=elapsed-offset,visibleStart=Number.isFinite(override?.start)?override.start:0,visibleEnd=Number.isFinite(override?.end)?override.end:activeTrack.duration;let shown=localElapsed>=visibleStart&&localElapsed<visibleEnd?verses[current]||null:null;
+const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Number(item.number)===Number(activeTrack.track.numberInSurah)),localElapsed=elapsed-offset,visibleStart=Number.isFinite(override?.start)?override.start:0,visibleEnd=Number.isFinite(override?.end)?override.end:durations[current];let shown=localElapsed>=visibleStart&&localElapsed<visibleEnd?verses[current]||null:null;
    if(shown&&options.oneLine&&window.QuranSplit){
     if(!activeTrack.timing)activeTrack.timing=window.QuranSplit.timing({reciter:options.reciterId,surah:options.surahNumber,ayah:Number(activeTrack.track.numberInSurah),arabic:shown.arabic,buffer:activeTrack.buffer,start:activeTrack.start,duration:activeTrack.duration});
     shown={...shown,time:localElapsed,timing:activeTrack.timing};
@@ -185,7 +185,7 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
    await new Promise((resolve,reject)=>{
     let cursor=audioStart;
     onHidden=()=>{if(document.hidden)reject(new Error('Export stopped because the app left the screen. Keep it open and try again.'))};document.addEventListener('visibilitychange',onHidden);onHidden();
-    decodedTracks.forEach((item,index)=>{const source=audioContext.createBufferSource();source.buffer=item.buffer;source.connect(destination);scheduledSources.push(source);if(index===decodedTracks.length-1)source.onended=resolve;source.start(cursor,item.start,item.duration);cursor+=item.duration});
+    decodedTracks.forEach((item,index)=>{const source=this.playVerse(audioContext,item,destination,cursor);scheduledSources.push(source);if(index===decodedTracks.length-1)source.onended=resolve;cursor+=durations[index]});
     if(!scheduledSources.length)reject(new Error('No audio tracks were prepared.'));
    });
    await new Promise(resolve=>setTimeout(resolve,300));
@@ -197,6 +197,16 @@ const activeTrack=decodedTracks[current],override=options.timings?.find(item=>Nu
   finally{cancelAnimationFrame(raf);if(onHidden)document.removeEventListener('visibilitychange',onHidden);if(wakeLock){try{await wakeLock.release()}catch(error){}}videos.forEach(video=>video.pause());videoUrls.forEach(URL.revokeObjectURL);imageUrls.forEach(URL.revokeObjectURL);scheduledSources.forEach(source=>{try{source.stop()}catch(error){}});stream.getTracks().forEach(t=>t.stop());destination.stream.getTracks().forEach(t=>t.stop());await audioContext.close()}
  }
  ,
+ // Verses are joined as in Listen: the end of each fades away, then a short breath. Parts of one
+ // continuous recording run straight on.
+ versePause(track){return Number.isFinite(track?.segmentStartMs)?0:.25},
+ playVerse(context,item,destination,when){
+  const source=context.createBufferSource(),gain=context.createGain();source.buffer=item.buffer;source.connect(gain);gain.connect(destination);
+  const fade=Math.min(this.versePause(item.track)?.12:.015,item.duration/3);
+  gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(1,when+.015);
+  gain.gain.setValueAtTime(1,when+item.duration-fade);gain.gain.linearRampToValueAtTime(0,when+item.duration);
+  source.start(when,item.start,item.duration);return source;
+ },
  async renderSlides({slides,mediaFiles,mediaType,audioFile=null,options={},onProgress=()=>{}}){
   if(!Array.isArray(slides)||!slides.length)throw new Error('Choose at least one item to include in the video.');
   if(!Array.isArray(mediaFiles)||!mediaFiles.length)throw new Error('Choose at least one background file.');

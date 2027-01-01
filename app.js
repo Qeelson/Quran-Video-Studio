@@ -152,24 +152,24 @@ async function startContinuousPlayback(tracks,mode){
  const previewTimings=loadVerseTimingOverrides();
  await window.QuranSplit?.load(reciterSelect.value);if(generation!==continuousGeneration)return;
  for(const item of buffers){const override=previewTimings.find(row=>Number(row.number)===Number(item.track.numberInSurah));if((Number.isFinite(override?.start)&&override.start>=item.duration)||(Number.isFinite(override?.end)&&override.end>item.duration+.05)||(Number.isFinite(override?.start)&&Number.isFinite(override?.end)&&override.end<=override.start))throw new Error('Custom subtitle timing for verse '+item.track.numberInSurah+' is outside its recitation audio length.');}
- continuousBuffers=buffers;continuousDuration=buffers.reduce((sum,item)=>sum+item.duration,0);
+ const slots=buffers.map(item=>item.duration+QuranLocalRenderer.versePause(item.track));
+ continuousBuffers=buffers;continuousDuration=slots.reduce((sum,slot)=>sum+slot,0);
  const video=$('#uploaded-video');if(mode==='preview'&&video)video.play().catch(()=>{});
  continuousStart=continuousContext.currentTime+0.12;let cursor=continuousStart;
  buffers.forEach((item,index)=>{
-  const source=continuousContext.createBufferSource();source.buffer=item.buffer;source.connect(continuousContext.destination);
-  source.start(cursor,item.start,item.duration);continuousSources.push(source);
+  const source=QuranLocalRenderer.playVerse(continuousContext,item,continuousContext.destination,cursor);continuousSources.push(source);
   source.onended=()=>{if(generation!==continuousGeneration)return;if(index===buffers.length-1){stopContinuousPlayback();if(mode==='preview'){previewPlaying=false;$('#preview-state').textContent='Preview complete';$('#play-preview').textContent='▶ Preview with recitation'}else{recitationBusy=false;$('#play-recitation').textContent='▶ Play recitation';audioStatus('Recitation finished.')}}};
-  cursor+=item.duration;
+  cursor+=slots[index];
  });
  if(mode==='preview')previewLoading(null);
  continuousPaused=false;previewPlaying=mode==='preview';if(mode==='preview')$('#play-preview').textContent='Ⅱ Pause preview';else $('#play-recitation').textContent='Ⅱ Pause recitation';
  previewDirector=QuranTransitions.director(previewSequence.map(item=>item.kind));previewEntrance=QuranTransitions.words();previewPart={text:'',piece:0};
  if(mode==='preview'&&previewSequence.length){QuranPreviewEngine.show(0,previewSequence);$('#preview-state').textContent='Preview ready · Playing';}
- let cumulative=[];let sum=0;buffers.forEach(item=>{cumulative.push(sum);sum+=item.duration});let lastPreviewMediaStep=0;
+ let cumulative=[];let sum=0;slots.forEach(slot=>{cumulative.push(sum);sum+=slot});let lastPreviewMediaStep=0;
  clearInterval(continuousTimer);continuousTimer=setInterval(()=>{
   if(generation!==continuousGeneration||!continuousContext)return;
-  const elapsed=Math.max(0,continuousContext.currentTime-continuousStart);let index=cumulative.findIndex((v,i)=>elapsed>=v&&elapsed<v+buffers[i].duration);if(index<0)index=buffers.length-1;
-  const track=tracks[index],verseIndex=currentVerses.findIndex(v=>v.numberInSurah===track.numberInSurah),override=previewTimings.find(item=>Number(item.number)===Number(track.numberInSurah)),localElapsed=elapsed-cumulative[index],visibleStart=Number.isFinite(override?.start)?override.start:0,visibleEnd=Number.isFinite(override?.end)?override.end:buffers[index].duration;if(mode==='preview'&&window.QuranSplit){const item=buffers[index];const ayah=Number(track.numberInSurah);lineState={number:ayah,time:localElapsed,timing:QuranSplit.timing({reciter:reciterSelect.value,surah:Number(surahSelect.value),ayah,arabic:lineArabic(ayah),buffer:item.buffer,start:item.start,duration:item.duration})};queuePreview()}
+  const elapsed=Math.max(0,continuousContext.currentTime-continuousStart);let index=cumulative.findIndex((v,i)=>elapsed>=v&&elapsed<v+slots[i]);if(index<0)index=buffers.length-1;
+  const track=tracks[index],verseIndex=currentVerses.findIndex(v=>v.numberInSurah===track.numberInSurah),override=previewTimings.find(item=>Number(item.number)===Number(track.numberInSurah)),localElapsed=elapsed-cumulative[index],visibleStart=Number.isFinite(override?.start)?override.start:0,visibleEnd=Number.isFinite(override?.end)?override.end:slots[index];if(mode==='preview'&&window.QuranSplit){const item=buffers[index];const ayah=Number(track.numberInSurah);lineState={number:ayah,time:localElapsed,timing:QuranSplit.timing({reciter:reciterSelect.value,surah:Number(surahSelect.value),ayah,arabic:lineArabic(ayah),buffer:item.buffer,start:item.start,duration:item.duration})};queuePreview()}
   if(localElapsed>=visibleStart&&localElapsed<visibleEnd){if(verseIndex>=0)renderVerse(verseIndex);else if(track.numberInSurah===0)showBismillah()}else{$('.arabic-preview').textContent='';$('.translation-preview').textContent=''}
   if(mode==='preview'){$('#preview-state').textContent=ayahLabel(track.numberInSurah);$('#preview-clock').textContent=clock(elapsed)+' / '+clock(continuousDuration);if(previewSequence.length){const at=previewDirector(index+':'+(previewPart.text===$('.arabic-preview').textContent?previewPart.piece:0),index,elapsed);if(at!==lastPreviewMediaStep){lastPreviewMediaStep=at;QuranPreviewEngine.show(at,previewSequence);$('#preview-state').textContent='Playing '+ayahLabel(track.numberInSurah)+' · Background '+(at+1)+' of '+previewSequence.length}const single=previewSequence.length===1&&previewSequence[0].kind==='image'?$('#image-preview-layer'):null;if(single)single.style.transform='scale('+QuranTransitions.zoomAt(elapsed)+')'}queuePreview();}
   else audioStatus('Playing '+ayahLabel(track.numberInSurah)+'…');
