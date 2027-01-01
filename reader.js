@@ -615,6 +615,15 @@
   }
   // Plain streaming, for audio the gapless player cannot use: whole-Surah files with verse
   // timing (too long to decode on a phone) and servers that only allow direct playback.
+  // Without internet, say what is really wrong: not saved, or saved but unreadable.
+  function audioTrouble(otherwise) {
+    const offline = window.QuranOffline;
+    if (navigator.onLine !== false || !offline) return otherwise;
+    if (offline.has(reciterId(), surah)) return 'The saved audio of this Surah by ' + reciterName() + ' could not be opened. Delete it in Downloads and download it again.';
+    const count = offline.saved(reciterId());
+    const others = QuranData.availableReciters.filter(r => r.id !== reciterId() && offline.has(r.id, surah)).map(r => r.name);
+    return 'This Surah is not saved on this phone for ' + reciterName() + ' (' + count + ' of 114 Surahs saved).' + (others.length ? ' It is saved for ' + others.join(', ') + '.' : ' Download it while connected.');
+  }
   let plainKey = '';
   const EARLY_MS = 120;
   async function playPlain(index, time = 0) {
@@ -624,7 +633,7 @@
     whole = whole || new Audio();
     const timed = Number.isFinite(track.segmentStartMs);
     const urls = [track.audioUrl, ...(track.audioSecondary || [])];
-    const failed = () => { if (mine !== run) return; wantPlay = false; updatePlayButton(); status('This reciter’s audio could not be loaded. Check your connection or choose another reciter.'); };
+    const failed = () => { if (mine !== run) return; wantPlay = false; updatePlayButton(); status(audioTrouble('This reciter’s audio could not be loaded. Check your connection or choose another reciter.')); };
     const load = async n => {
       let url = urls[n];
       if (url.startsWith('offline:')) url = URL.createObjectURL(await (await QuranOffline.response(url)).blob());
@@ -923,7 +932,7 @@
       // The audio is known but could not be processed: stream it directly instead.
       if (tracksKey === key) { plainKey = reciterId(); return playPlain(current, time); }
       silence(); wantPlay = false; updatePlayButton();
-      status(e.message || 'Could not load the recitation. Check your internet connection.');
+      status(audioTrouble(e.message || 'Could not load the recitation. Check your internet connection.'));
       return;
     }
     status(''); pendingSeek = 0;
