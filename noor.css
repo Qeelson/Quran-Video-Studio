@@ -558,3 +558,7 @@ body.page-full #page-full-toggle{top:auto;bottom:calc(10px + env(safe-area-inset
 #reader-view.tajweed .qm-frame,#reader-view.tajweed p.verse-arabic{background:#fbf5e4;color:#1b1b1b}
 #reader-view.tajweed .qm-frame :is(.qm-head,.qm-foot,.qm-surah,.qm-basmala){color:#1b1b1b}
 #reader-view.tajweed p.verse-arabic{border-radius:12px;padding:8px 12px}
+#about-dialog summary,#appsettings-view summary{cursor:pointer;font-weight:600;padding:10px 0}
+#app-adjust input{width:72px;margin-left:auto}
+#appsettings-view .panel select{width:100%}
+#about-dialog #share-app,#about-dialog #report-problem{display:block;width:100%;margin-top:8px}

@@ -1474,7 +1474,7 @@
     renderPartBar();
     $('#player-repeat').setAttribute('aria-expanded', String(open));
   }
-  function setRepeat(choice) {
+  function setRepeat(choice, quiet) {
     if (!REPEAT[choice]) return;
     const changed = choice !== repeatMode, button = $('#player-repeat'), [icon, name, note] = REPEAT[choice];
     repeatMode = choice;
@@ -1484,7 +1484,7 @@
     $('#repeat-times').hidden = true;
     if (choice !== 'page') { pageRun = null; mark = null; markStart = null; }
     renderPartBar();
-    if (!changed) return;
+    if (!changed || quiet) return;
     // Repeating a Surah starts again from its first ayah.
     if (choice === 'surah') { if (wantPlay) play(firstIndex()); else { silence(); pendingSeek = 0; select(firstIndex(), true); remember(0); } return; }
     requeue();
@@ -1500,6 +1500,16 @@
     else setRepeat('off');
   }
   $('#player-repeat').onclick = () => showRepeatMenu(true);
+  // The repeat chosen in Settings applies from the start.
+  function defaultRepeat(choice) { setRepeat(choice === 'ayah' || choice === 'surah' ? choice : 'off', true); if (wantPlay) requeue(); }
+  defaultRepeat(profile().defaultRepeat);
+  window.QuranSettings = {
+    repeat: () => profile().defaultRepeat || 'off',
+    setRepeat(choice) { save({ defaultRepeat: choice }); defaultRepeat(choice); },
+    riwayat: () => READING.filter(r => r[0] !== 'tajweed'),
+    riwayah: () => readingOf(reciterId()),
+    setRiwayah(value) { chooseReading(value === 'hafs' && window.QuranMushaf?.colourOn() ? 'tajweed' : value); renderSettings(); }
+  };
   $('#part-bar').addEventListener('click', event => {
     const list = marksStore()[markKey()] || [];
     const saved = event.target.closest('[data-part-play]'), removed = event.target.closest('[data-part-delete]');

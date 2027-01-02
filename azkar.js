@@ -1,7 +1,7 @@
 (function(){
 const $=s=>document.querySelector(s);
 const STORE={prefs:"quranStudioAzkarPreferences",progress:"quranStudioAzkarProgress",favs:"quranStudioAzkarFavourites",last:"quranStudioAzkarLast",place:"quranStudioAzkarPlace"};
-const defaults={arabicSize:30,transliteration:true,translation:true,references:true,keepProgress:true};
+const defaults={arabicSize:30,transliteration:true,translation:true,references:true,keepProgress:true,vibrate:true,autoNext:true};
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch(e){return fallback}};
 let prefs={...defaults,...read(STORE.prefs,{})},progress=read(STORE.progress,{}),favs=read(STORE.favs,[]),activeCategory=null,activeChapter=null,showFavourites=false;
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
@@ -9,7 +9,7 @@ const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}cat
 const setStatus=message=>{const el=$("#azkar-status");if(el)el.textContent=message};
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function updateProgress(){const el=$("#azkar-progress-count");if(el)el.textContent=Object.values(progress).reduce((n,p)=>n+(p.date===today()?(p.count||0):0),0)}
-function applyPrefs(){requestAnimationFrame(()=>requestAnimationFrame(fitFocus));document.documentElement.style.setProperty("--azkar-arabic-size",prefs.arabicSize+"px");const size=$("#azkar-arabic-size"),out=$("#azkar-arabic-size-out");if(size)size.value=prefs.arabicSize;if(out)out.textContent=prefs.arabicSize+" px";const ids={transliteration:"azkar-show-transliteration",translation:"azkar-show-translation",references:"azkar-show-references",keepProgress:"azkar-keep-progress"};Object.keys(ids).forEach(k=>{const el=$("#"+ids[k]);if(el)el.checked=!!prefs[k]})}
+function applyPrefs(){requestAnimationFrame(()=>requestAnimationFrame(fitFocus));document.documentElement.style.setProperty("--azkar-arabic-size",prefs.arabicSize+"px");const size=$("#azkar-arabic-size"),out=$("#azkar-arabic-size-out");if(size)size.value=prefs.arabicSize;if(out)out.textContent=prefs.arabicSize+" px";const ids={transliteration:"azkar-show-transliteration",translation:"azkar-show-translation",references:"azkar-show-references",keepProgress:"azkar-keep-progress",vibrate:"azkar-vibrate",autoNext:"azkar-auto-next"};Object.keys(ids).forEach(k=>{const el=$("#"+ids[k]);if(el)el.checked=!!prefs[k]})}
 const ICONS={morning:'sun',evening:'moon',daily:'tasbih',salah:'dua',sleep:'bed',waking:'sunrise',protection:'shield',travel:'bag',food:'food',mosque:'mosque',home:'home',quran:'quran',forgiveness:'dua',guidance:'explore',patience:'leaf',provision:'sprout',family:'home',wellbeing:'sun',prayer:'mosque',sickness:'heart','hisnul-muslim':'quran'};
 function iconFor(c){return ICONS[c.id]?'<svg class="ui-icon"><use href="#i-'+ICONS[c.id]+'"/></svg>':c.icon}
 function renderCategories(){const host=$("#azkar-categories");if(!host)return;host.classList.toggle("hidden",!!activeCategory||showFavourites);const card=c=>'<button class="azkar-category" data-category="'+c.id+'"><span class="azkar-category-icon">'+iconFor(c)+'</span><span><b>'+esc(c.name)+'</b><small dir="rtl">'+esc(c.arabic)+'</small></span></button>';
@@ -61,7 +61,7 @@ function focusAction(action){
  if(action==="count"&&e){
   if(done(e)){goTo(focusPos+1);return}
   setCount(e,countOf(e)+1);
-  if(done(e)){navigator.vibrate?.(120);renderFocus();advance=setTimeout(()=>goTo(focusPos+1),700)}else{navigator.vibrate?.(15);renderFocus()}
+  if(done(e)){if(prefs.vibrate)navigator.vibrate?.(120);renderFocus();if(prefs.autoNext)advance=setTimeout(()=>goTo(focusPos+1),700)}else{if(prefs.vibrate)navigator.vibrate?.(15);renderFocus()}
  }
  else if(action==="undo"&&e){clearTimeout(advance);setCount(e,countOf(e)-1);renderFocus()}
  else if(action==="reset"&&e){clearTimeout(advance);setCount(e,0);renderFocus()}
@@ -102,7 +102,7 @@ function renderEntries(){
 }
 function shareEntry(id){const e=window.AzkarData.entries.find(x=>x.id===id);if(!e)return;const text=[e.title,e.arabic,e.transliteration,e.translation,e.reference,e.url].filter(Boolean).join("\n\n");QuranShareChoice({arabic:e.arabic,english:e.translation||"",reference:e.reference||e.title,text})}
 function openCategory(id){focusKey=null;activeCategory=id;activeChapter=null;showFavourites=false;save(STORE.last,id);renderCategories();renderEntries();if(document.body.classList.contains("azkar-counting"))window.scrollTo(0,0);else $("#azkar-list-panel").scrollIntoView({behavior:"smooth",block:"start"})}
-function updatePrefs(){prefs={arabicSize:Number($("#azkar-arabic-size").value),transliteration:$("#azkar-show-transliteration").checked,translation:$("#azkar-show-translation").checked,references:$("#azkar-show-references").checked,keepProgress:$("#azkar-keep-progress").checked};save(STORE.prefs,prefs);applyPrefs();if(activeCategory||showFavourites)renderEntries();const s=$("#azkar-settings-status");if(s)s.textContent="Azkar preferences saved on this device."}
+function updatePrefs(){prefs={arabicSize:Number($("#azkar-arabic-size").value),transliteration:$("#azkar-show-transliteration").checked,translation:$("#azkar-show-translation").checked,references:$("#azkar-show-references").checked,keepProgress:$("#azkar-keep-progress").checked,vibrate:$("#azkar-vibrate").checked,autoNext:$("#azkar-auto-next").checked};save(STORE.prefs,prefs);applyPrefs();if(activeCategory||showFavourites)renderEntries();const s=$("#azkar-settings-status");if(s)s.textContent="Azkar preferences saved on this device."}
 document.addEventListener("click",event=>{
  const cat=event.target.closest("[data-category]");if(cat){openCategory(cat.dataset.category);return}
  const chapter=event.target.closest("[data-chapter]");if(chapter){focusKey=null;activeChapter=Number(chapter.dataset.chapter);renderEntries();if(document.body.classList.contains("azkar-counting"))window.scrollTo(0,0);else $("#azkar-list-panel").scrollIntoView({block:"start"});return}
@@ -116,7 +116,7 @@ document.addEventListener("click",event=>{
 $("#azkar-back")?.addEventListener("click",()=>{focusKey=null;if(activeChapter){activeChapter=null;renderEntries();return}focusMode(false);activeCategory=null;showFavourites=false;$("#azkar-list-panel").classList.add("hidden");renderCategories()});
 $("#azkar-favourites")?.addEventListener("click",()=>{activeCategory=null;activeChapter=null;showFavourites=true;focusMode(false);$("#azkar-categories").classList.add("hidden");renderEntries()});
 $("#azkar-search")?.addEventListener("input",()=>{const q=$("#azkar-search").value.trim();if(q){activeCategory=null;showFavourites=false;$("#azkar-categories").classList.add("hidden");renderEntries()}else if(!activeCategory&&!showFavourites){$("#azkar-list-panel").classList.add("hidden");renderCategories()}else renderEntries()});
-["azkar-arabic-size","azkar-show-transliteration","azkar-show-translation","azkar-show-references","azkar-keep-progress"].forEach(id=>$("#"+id)?.addEventListener("input",updatePrefs));
+["azkar-arabic-size","azkar-show-transliteration","azkar-show-translation","azkar-show-references","azkar-keep-progress","azkar-vibrate","azkar-auto-next"].forEach(id=>$("#"+id)?.addEventListener("input",updatePrefs));
 document.addEventListener("viewchange",event=>{if(event.detail!=="azkar"){document.body.classList.remove("azkar-counting");RecordedAudio.stop();clearTimeout(advance);keepAwake(false)}if(event.detail==="azkar"){updateProgress();/* Always begin at the categories; today's counts are kept. */focusKey=null;activeCategory=null;activeChapter=null;showFavourites=false;focusMode(false);const search=$("#azkar-search");if(search)search.value="";$("#azkar-list-panel")?.classList.add("hidden");renderCategories();window.scrollTo(0,0)}});
 applyPrefs();renderCategories();updateProgress();
 })();

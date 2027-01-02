@@ -25,6 +25,7 @@
     try { localStorage.setItem(COLOUR_KEY, choice); } catch (e) {}
   }
   document.addEventListener('themechange', () => setColour(choice));
+  window.QuranPageColour = { list: COLOURS.map(([id, name]) => [id, name]), get: () => choice, set: setColour };
 
   // Reuse the app's own buttons and links, so each action behaves as it does elsewhere.
   const press = selector => () => $(selector)?.click();

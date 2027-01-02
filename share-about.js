@@ -394,3 +394,57 @@
   }
   checkForUpdate();
 })();
+
+// The parts of Settings that change choices made on other screens, and the fuller About.
+(() => {
+  const $ = s => document.querySelector(s);
+  const options = (select, list) => { select.innerHTML = ''; list.forEach(([value, label]) => select.add(new Option(label, value))); };
+  async function fill() {
+    const colours = window.QuranPageColour, quran = window.QuranSettings, prayer = window.QuranPrayerSettings;
+    if (colours) { options($('#app-page-colour'), colours.list); $('#app-page-colour').value = colours.get(); }
+    if (quran) { options($('#app-riwayah'), quran.riwayat()); $('#app-riwayah').value = quran.riwayah(); $('#app-repeat').value = quran.repeat(); }
+    const tajweed = window.QuranTajweed;
+    if (tajweed) { $('#app-tajweed').checked = tajweed.on(); $('#app-tajweed').disabled = !tajweed.available(); }
+    if (prayer) {
+      const now = prayer.get();
+      options($('#app-method'), prayer.methods()); $('#app-method').value = now.method; $('#app-asr').value = String(now.asr);
+      $('#app-adjust').innerHTML = prayer.names().map((name, i) => '<label class="setting-row">' + name + '<input type="number" min="-30" max="30" data-adjust="' + i + '" value="' + (Number(now.adjust?.[i]) || 0) + '"></label>').join('');
+    }
+    const used = (await navigator.storage?.estimate?.().catch(() => null))?.usage;
+    $('#app-storage').textContent = used ? 'Storage used by the app: ' + (used < 1048576 ? 'less than 1' : 'about ' + Math.round(used / 1048576)) + ' MB. Remove downloads under Downloads.' : '';
+  }
+  document.addEventListener('viewchange', event => { if (event.detail === 'appsettings') fill(); });
+  const saved = () => { $('#app-settings-status').textContent = 'Saved.'; };
+  $('#appsettings-view').addEventListener('change', event => {
+    const el = event.target;
+    if (el.id === 'app-page-colour') window.QuranPageColour.set(el.value);
+    else if (el.id === 'app-riwayah') { window.QuranSettings.setRiwayah(el.value); fill(); }
+    else if (el.id === 'app-tajweed') window.QuranTajweed.set(el.checked);
+    else if (el.id === 'app-repeat') window.QuranSettings.setRepeat(el.value);
+    else if (el.id === 'app-method') window.QuranPrayerSettings.set({ method: el.value });
+    else if (el.id === 'app-asr') window.QuranPrayerSettings.set({ asr: Number(el.value) });
+    else if (el.dataset.adjust !== undefined) {
+      const adjust = [0, 1, 2, 3, 4, 5].map(i => Math.max(-30, Math.min(30, Math.round(Number($('[data-adjust="' + i + '"]')?.value) || 0))));
+      window.QuranPrayerSettings.set({ adjust });
+    } else return;
+    saved();
+  });
+  $('#app-backup').addEventListener('click', () => $('#backup-toggle')?.click());
+
+  const box = $('#about-dialog'), privacy = box && [...box.querySelectorAll('h4')].find(h => h.textContent === 'Your privacy');
+  if (!privacy) return;
+  privacy.nextElementSibling.remove(); privacy.remove();
+  const section = (title, items) => '<details><summary>' + title + '</summary><ul>' + items.map(i => '<li>' + i + '</li>').join('') + '</ul></details>';
+  box.querySelector('#share-app').insertAdjacentHTML('afterend',
+    section('What\u2019s in the app', ['Quran: read in several riwayat, with translation and colour Tajweed', 'Listen: many reciters, repeat and sleep timer', 'Azkar &amp; Dua with a counter', 'Hadith', 'Prayer times and Qibla', 'Hifz and reading plans', 'Zakat calculator', 'Studio: make Quran videos (by invitation)']) +
+    section('How to use', ['<b>Download:</b> open Listen, tap Downloads, choose a reciter.', '<b>Read offline:</b> under Downloads, also download the Mushaf.', '<b>Reminders:</b> Profile, then Notifications. Use Test to hear one.', '<b>Make a video:</b> open Studio, choose the reciter and verses, preview, then generate.']) +
+    section('Common problems', ['<b>Audio will not play offline:</b> connect and download the Surah again.', '<b>Reminders do not ring:</b> allow notifications and set the app\u2019s battery use to Unrestricted.', '<b>App will not install:</b> allow installs from your browser and pause any app blocker.', '<b>Screens look wrong:</b> update Android System WebView in the Play Store.']) +
+    section('What\u2019s new', ['Plain or colour Tajweed under Display', 'Gentler joins between ayahs', 'Azkar carries on where you stopped today', 'More choices in Settings']) +
+    section('Privacy', ['Bookmarks, progress and settings are saved on your phone.', 'Your location is used only for prayer times and Qibla, and is worked out on your phone.', 'The internet is used to load Quran text, audio, pages and updates from the sources below.']) +
+    section('Terms of use', ['The app is free to use. Studio is by invitation.', 'Recitations, fonts and texts belong to their owners. Respect their terms when you share videos.', 'Please check prayer times with your local mosque, and ask a scholar about Zakat or religious rulings.']) +
+    '<button type="button" class="secondary" id="report-problem">Report a problem</button>');
+  box.querySelector('#report-problem').onclick = () => {
+    const text = 'Assalamu alaikum. I have a problem in Quran Studio:\n\n\n(' + (box.querySelector('#about-version')?.textContent || '') + ')';
+    window.open('https://wa.me/2348066826663?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  };
+})();

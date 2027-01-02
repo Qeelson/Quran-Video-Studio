@@ -58,9 +58,10 @@
     if (!rule.ishaMinutes && !(isha - sunset <= night * rule.isha / 60)) isha = sunset + night * rule.isha / 60;
     const hours = [fajr, sunrise, noon(12), at(asrAngle, 15, false), sunset, isha];
     const midnight = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    const adjust = prayerSettings().adjust || [];
     return hours.map((hour, i) => {
       if (!Number.isFinite(hour)) return { name: PRAYERS[i], time: null };
-      const local = new Date(midnight + Math.round((hour + zone - place.lon / 15) * 60) * 60000);
+      const local = new Date(midnight + Math.round((hour + zone - place.lon / 15) * 60 + (Number(adjust[i]) || 0)) * 60000);
       return { name: PRAYERS[i], time: new Date(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), local.getUTCHours(), local.getUTCMinutes()) };
     });
   }
@@ -114,10 +115,24 @@
     catch (error) { say('#s3-prayer-status', 'Could not get your location: ' + error.message); }
   }
   function changePrayerSettings() {
-    save({ prayer: { method: $('#s3-method').value, asr: Number($('#s3-asr').value), notify: !!prayerSettings().notify } });
+    save({ prayer: { ...prayerSettings(), method: $('#s3-method').value, asr: Number($('#s3-asr').value), notify: !!prayerSettings().notify } });
     renderPrayers();
     schedulePrayers();
   }
+
+  // Lets Settings change the same prayer choices as the Prayer screen.
+  window.QuranPrayerSettings = {
+    methods: () => Object.entries(METHODS).map(([id, m]) => [id, m.name]),
+    names: () => PRAYERS,
+    get: () => prayerSettings(),
+    set(changes) {
+      save({ prayer: { ...prayerSettings(), ...changes } });
+      const method = $('#s3-method'), asr = $('#s3-asr');
+      if (method) method.value = prayerSettings().method;
+      if (asr) asr.value = String(prayerSettings().asr);
+      renderPrayers(); schedulePrayers();
+    }
+  };
 
   function nativeNotifications() { return window.Capacitor?.Plugins?.LocalNotifications || null; }
   /* ---------- offline Quran: audio and text kept on this device ---------- */
