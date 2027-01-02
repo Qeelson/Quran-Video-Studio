@@ -562,3 +562,5 @@ body.page-full #page-full-toggle{top:auto;bottom:calc(10px + env(safe-area-inset
 #app-adjust input{width:72px;margin-left:auto}
 #appsettings-view .panel select{width:100%}
 #about-dialog #share-app,#about-dialog #report-problem{display:block;width:100%;margin-top:8px}
+/* No blue flash from the phone when something is touched. */
+html,body *{-webkit-tap-highlight-color:transparent}
