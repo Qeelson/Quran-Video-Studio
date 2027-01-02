@@ -60,6 +60,7 @@
   let turn=0;
   function pickReciter(wantMushaf,mushafReciter,chosen){
     const label=document.createElement('label'),select=document.createElement('select'),result=document.createElement('p');
+    select.id='welcome-reciter';
     select.append(...window.QuranData.availableReciters.map(r=>new Option(r.name,r.id)));
     select.value=chosen;if(!select.value)select.selectedIndex=0;
     label.append('Reciter',select);

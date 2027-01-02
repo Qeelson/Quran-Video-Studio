@@ -228,5 +228,5 @@
   });
   // Leaving the reciter pages ends the sample.
   document.addEventListener('viewchange',event=>{if(event.detail!=='listen'){$('#rc-choose')?.close();stop()}});
-  window.QuranReciters={render,page,describe,riwayah,mark,stop};
+  window.QuranReciters={render,page,person,favourites,describe,riwayah,mark,stop};
 })();
