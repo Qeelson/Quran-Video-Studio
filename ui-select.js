@@ -10,43 +10,79 @@
     sheet.remove(); sheet = null;
     opener?.focus({ preventScroll: true }); opener = null;
   }
-  // Every reciter list is laid out like the Listen page: A to Z, search on the left, riwayah on the right.
+  // Every reciter list is laid out like the Listen page: one name for each reciter, A to Z with
+  // favourites first, search on the left and riwayah on the right. A name opens its recitations.
   function reciterList(select, list) {
     const listed = window.QuranData?.availableReciters, tools = window.QuranReciters;
-    if (!/reciter/.test(select.id) || !listed || !tools?.riwayah) return;
-    const rows = [...list.children], known = [];
-    rows.forEach(row => {
+    if (!/reciter/.test(select.id) || !listed || !tools?.person) return;
+    const people = new Map(), favourites = tools.favourites();
+    const button = (title, note) => {
+      const row = document.createElement('button'), name = document.createElement('b'), detail = document.createElement('small');
+      row.type = 'button'; row.className = 'ui-reciter'; name.textContent = title; detail.textContent = note; row.append(name, detail);
+      return row;
+    };
+    [...list.children].forEach(row => {
       const item = listed.find(r => r.id === row.dataset.value);
       if (!item) return;
-      const about = tools.describe(item), name = document.createElement('b'), detail = document.createElement('small');
-      name.textContent = about.name; detail.textContent = about.recitation;
-      row.textContent = ''; row.append(name, detail); row.classList.add('ui-reciter');
+      const who = tools.person(item), about = tools.describe(item);
+      const [title, ...rest] = about.recitation.split(' · ');
+      row.replaceChildren(...button(title, rest.join(' · ')).children); row.classList.add('ui-reciter');
       row.dataset.riwayah = tools.riwayah(item); row.dataset.search = item.name + ' ' + (item.arabicName || '');
-      known.push([about.name, row]);
+      row.dataset.about = about.recitation;
+      if (!people.has(who.key)) people.set(who.key, { name: who.name, arabic: '', favourite: false, rows: [] });
+      const person = people.get(who.key);
+      person.rows.push(row);
+      person.arabic ||= String(item.arabicName || '').replace(/\s*[([].*$/, '');
+      person.favourite ||= favourites.includes(item.id);
     });
-    known.sort((a, b) => a[0].localeCompare(b[0])).forEach(([, row]) => list.append(row));
     const search = sheet.querySelector('.ui-sheet-search');
-    if (!search) return;
-    const bar = document.createElement('div'), button = document.createElement('button'), menu = document.createElement('div');
-    bar.className = 'ui-reciter-tools'; button.type = 'button'; button.textContent = 'All riwayat';
-    menu.className = 'ui-sheet-list'; menu.hidden = true;
-    search.before(bar); bar.append(search, button); list.after(menu);
-    let chosen = '';
-    const filter = () => {
-      const q = searchable(search.value.trim());
-      list.querySelectorAll('button').forEach(row => {
-        row.hidden = (!!chosen && row.dataset.riwayah !== chosen) || (!!q && !searchable(row.dataset.search || row.textContent).includes(q));
+    const heading = sheet.querySelector('b'), title = heading.textContent;
+    let chosen = '', opened = null;
+    const back = button('\u2190 All reciters', '');
+    back.hidden = true; list.append(back);
+    const fits = row => !chosen || row.dataset.riwayah === chosen;
+    const ordered = [...people.values()].sort((a, b) => b.favourite - a.favourite || a.name.localeCompare(b.name));
+    ordered.forEach(person => {
+      person.row = button(person.name, '');
+      if (person.rows.some(row => row.getAttribute('aria-selected') === 'true')) person.row.setAttribute('aria-selected', 'true');
+      person.row.onclick = () => {
+        const held = person.rows.filter(fits);
+        if (held.length === 1) return held[0].click();
+        opened = person; filter(); list.scrollTop = 0;
+      };
+      list.append(person.row, ...person.rows);
+    });
+    const others = [...list.querySelectorAll('button:not(.ui-reciter)')];
+    function filter() {
+      const q = searchable((search?.value || '').trim());
+      back.hidden = !opened;
+      heading.textContent = opened ? opened.name : title;
+      others.forEach(row => { row.hidden = !!opened || !!chosen || (!!q && !searchable(row.textContent).includes(q)); });
+      ordered.forEach(person => {
+        const held = person.rows.filter(fits);
+        const found = !q || searchable(person.name + ' ' + person.rows.map(row => row.dataset.search).join(' ')).includes(q);
+        person.row.hidden = !!opened || !held.length || !found;
+        const note = held.length === 1 ? held[0].dataset.about : held.length + ' recitations \u203a';
+        person.row.lastChild.textContent = [person.arabic, note].filter(Boolean).join(' \u00b7 ');
+        person.rows.forEach(row => { row.hidden = opened !== person || !fits(row); });
       });
-    };
+    }
+    back.onclick = () => { opened = null; filter(); };
+    filter();
+    if (!search) return;
+    const bar = document.createElement('div'), riwayahButton = document.createElement('button'), menu = document.createElement('div');
+    bar.className = 'ui-reciter-tools'; riwayahButton.type = 'button'; riwayahButton.textContent = 'All riwayat';
+    menu.className = 'ui-sheet-list'; menu.hidden = true;
+    search.before(bar); bar.append(search, riwayahButton); list.after(menu);
     const show = open => { menu.hidden = !open; list.hidden = open; };
-    ['', ...[...new Set(known.map(([, row]) => row.dataset.riwayah))].sort()].forEach(name => {
+    ['', ...[...new Set(ordered.flatMap(person => person.rows.map(row => row.dataset.riwayah)))].sort()].forEach(name => {
       const row = document.createElement('button');
       row.type = 'button'; row.textContent = name || 'All riwayat';
-      row.onclick = () => { chosen = name; button.textContent = name ? name.split(' an ')[0] : 'All riwayat'; show(false); filter(); list.scrollTop = 0; };
+      row.onclick = () => { chosen = name; opened = null; riwayahButton.textContent = name ? name.split(' an ')[0] : 'All riwayat'; show(false); filter(); list.scrollTop = 0; };
       menu.append(row);
     });
-    button.onclick = () => show(menu.hidden);
-    search.oninput = () => { show(false); filter(); };
+    riwayahButton.onclick = () => show(menu.hidden);
+    search.oninput = () => { opened = null; show(false); filter(); };
   }
   function open(select) {
     close(); opener = select;
