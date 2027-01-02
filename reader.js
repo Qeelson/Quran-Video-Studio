@@ -199,6 +199,8 @@
           return;
         }
       }
+      await useTiming(number, token);
+      if (token !== loading) return;
       renderVerses();
     }
     const saved = profile()[mode === 'listen' ? 'listen' : 'read'];
@@ -647,7 +649,23 @@
   }
   // Some riwayat have only one recording per Surah: it plays as it is, without verse highlighting.
   let whole = null;
-  const wholeReciter = () => { const item = QuranData.availableReciters.find(x => x.id === reciterId()); return item?.source === 'mp3quran-surah' ? item : null; };
+  const wholeItem = () => { const item = QuranData.availableReciters.find(x => x.id === reciterId()); return item?.source === 'mp3quran-surah' ? item : null; };
+  // With verse timing, a one-file Surah plays verse by verse like any other recitation.
+  let timed = null;
+  const wholeReciter = () => timed?.key === surah + ':' + reciterId() ? null : wholeItem();
+  async function useTiming(number, token) {
+    timed = null;
+    if (!wholeItem()) return;
+    const pack = await QuranData.studioRecitation(number, reciterId()).catch(() => null);
+    if (token !== loading || !pack || pack.partial) return;
+    const heard = pack.ayahs.map(t => Number(t.numberInSurah));
+    const written = verses.filter(v => !v.audioOnly && Number(v.numberInSurah) > 0).map(v => Number(v.numberInSurah));
+    // Verse numbering that differs from the text keeps the Surah playing as one piece.
+    if (written.length && written.join() !== heard.join()) return;
+    if (!written.length) verses = [...(pack.bismillah ? [{ numberInSurah: 0 }] : []), ...pack.ayahs]
+      .map(t => ({ numberInSurah: Number(t.numberInSurah), arabic: '', english: '', audioOnly: true }));
+    timed = { key: number + ':' + reciterId(), pack };
+  }
   async function playWhole(time) {
     const url = wholeReciter().server + String(surah).padStart(3, '0') + '.mp3';
     mode = 'listen'; applyReaderSettings();
@@ -837,11 +855,11 @@
     status(ctx.currentTime > last.over ? 'Loading the next verses…' : '');
     fill();
   }
-  // Each riwayah has its own page layout. Khalaf is numbered and paged like Hafs.
+  // Each riwayah has its own page layout. Khalaf and Al-Kisai are numbered and paged like Hafs.
   const pageEdition = () => {
     const edition = QuranData.textEditionForReciter(reciterId());
     if (edition) return window.QuranMushaf?.supports(edition) ? edition : null;
-    return QuranData.availableReciters.find(r => r.id === reciterId())?.riwayahCodes?.includes('khalaf_an_hamzah') ? 'hafs' : null;
+    return QuranData.availableReciters.find(r => r.id === reciterId())?.riwayahCodes?.some(code => /khalaf|kisai/.test(code)) ? 'hafs' : null;
   };
   // Whole-Surah recordings have no verse timing, so the reader marks the page by ear.
   const canRepeatPage = () => !!wholeReciter() || !!(window.QuranMushaf?.pageParts && pageEdition());
@@ -947,7 +965,7 @@
     if (sleepTimer?.type === 'ayah' && sleepTimer.count >= sleepTimer.targetAyahs) { clearSleepTimer(); stop(); status('Ayah count reached. Recitation stopped.'); return; }
     if (surah >= 114 || profile().autoNext === false) { wantPlay = false; updatePlayButton(); stopNativePlayback(); return; }
     // A partial recording goes on to the next Surah it actually holds.
-    const next = wholeReciter() ? await neighbour(1) : surah + 1;
+    const next = wholeItem() ? await neighbour(1) : surah + 1;
     if (!next) { wantPlay = false; updatePlayButton(); stopNativePlayback(); return; }
     await open(next, 1, 'listen', document.body.dataset.view !== 'reader');
     if (surah === next) play(0);
@@ -971,7 +989,7 @@
     try {
       if (tracksKey !== key) {
         // A downloaded Surah plays from the phone, with everything the online player does.
-        const result = await window.QuranOffline?.recitation(surah, reciterId()).catch(() => null)
+        const result = (timed?.key === key ? timed.pack : await window.QuranOffline?.recitation(surah, reciterId()).catch(() => null))
           || await QuranData.recitation(surah, reciterId());
         if (mine !== run) return;
         const expected = verses.filter(v => Number(v.numberInSurah) > 0).map(v => Number(v.numberInSurah));

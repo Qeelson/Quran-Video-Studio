@@ -453,7 +453,11 @@
       .catch(()=>{reads=null;return []});
     return reads;
   }
-  const readFor=(edition,list)=>list.find(read=>folderKey(read.folder_url)===folderKey(edition.server));
+  // MP3Quran moved its files to new addresses. A recitation listed with an old server
+  // address is matched by its catalogue number, the second half of its id.
+  const readNumber=edition=>/^https:\/\/server\d+\.mp3quran\.net\//.test(edition.server)?Number(String(edition.id).split('-')[1]):0;
+  const readFor=(edition,list)=>list.find(read=>folderKey(read.folder_url)===folderKey(edition.server))
+    ||list.find(read=>Number(read.id)===readNumber(edition));
   // Kept once found, so a downloaded Surah still has its timing without internet.
   const READY_KEY='quranStudioReadyTimings';
   const keptTimings=()=>{try{return JSON.parse(localStorage.getItem(READY_KEY))||{}}catch(error){return {}}};
