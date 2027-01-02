@@ -559,8 +559,6 @@
     keepHeard(url, blob);
     return blob;
   }
-  // Surahs whose single file would not load: they use the ayah files instead.
-  const noSurahFile = new Set();
   // The downloaded files of the Surah being played, so a slow connection cannot interrupt it.
   const files = new Map();
   let filesKey = '';
@@ -755,7 +753,7 @@
     const others = QuranData.availableReciters.filter(r => r.id !== reciterId() && offline.has(r.id, surah)).map(r => r.name);
     return 'This Surah is not saved on this phone for ' + reciterName() + ' (' + count + ' of 114 Surahs saved).' + (others.length ? ' It is saved for ' + others.join(', ') + '.' : ' Download it while connected.');
   }
-  let plainKey = '', surahFileKey = '';
+  let plainKey = '';
   const EARLY_MS = 120;
   async function playPlain(index, time = 0) {
     silence();
@@ -766,8 +764,6 @@
     const urls = [track.audioUrl, ...(track.audioSecondary || [])];
     const failed = async () => {
       if (mine !== run) return;
-      // The single file of the Surah would not load: carry on with the ayah files.
-      if (surahFileKey && surahFileKey === tracksKey) { noSurahFile.add(surahFileKey); surahFileKey = ''; tracksKey = ''; return play(index); }
       wantPlay = false; updatePlayButton();
       const message = audioTrouble('This reciter’s audio could not be loaded. Check your connection or choose another reciter.');
       const found = window.QuranOffline?.has(reciterId(), surah) ? await window.QuranOffline.check(surah, reciterId()) : '';
@@ -1051,10 +1047,8 @@
       if (tracksKey !== key) {
         // A downloaded Surah plays from the phone, with everything the online player does.
         const result = (timed?.key === key ? timed.pack : await window.QuranOffline?.recitation(surah, reciterId()).catch(() => null))
-          || (!noSurahFile.has(key) && await QuranData.surahFile(surah, reciterId()))
           || await QuranData.recitation(surah, reciterId());
         if (mine !== run) return;
-        surahFileKey = result.surahFile ? key : '';
         const expected = verses.filter(v => Number(v.numberInSurah) > 0).map(v => Number(v.numberInSurah));
         const actual = (result.ayahs || []).map(v => Number(v.numberInSurah));
         if (expected.length !== actual.length || expected.some((number, index) => number !== actual[index])) {

@@ -510,26 +510,5 @@
     const bismillah=first>700&&hasBismillah(surahNumber)?track(0,0,first):null;
     return {edition,surahNumber,ayahs,bismillah,partial:!ready};
   }
-  /* ---------- one file per Surah ---------- */
-  // Listen takes one file for the whole Surah, with MP3Quran's ayah timings for that same folder,
-  // instead of one file per ayah. Anything missing or doubtful keeps the ayah files.
-  const SURAH_FOLDERS={'mishary-alafasy':'server8.mp3quran.net/afs','everyayah-sudais':'server11.mp3quran.net/sds',
-    'saood-ash-shuraym':'server7.mp3quran.net/shur','maher-almuaiqly':'server12.mp3quran.net/maher',
-    'husary':'server13.mp3quran.net/husr','minshawy-murattal':'server10.mp3quran.net/minsh',
-    'abdul-basit-murattal':'server7.mp3quran.net/basit','yasser-ad-dussary':'server11.mp3quran.net/yasser',
-    'ghamadi':'server7.mp3quran.net/s_gmd','abu-bakr-shatri':'server11.mp3quran.net/shatri'};
-  async function surahFile(surahNumber,editionId){
-    const folder=SURAH_FOLDERS[editionId];
-    if(!folder)return null;
-    const edition={id:'file:'+editionId,server:'https://'+folder+'/'};
-    const [rows,text]=await Promise.all([readyTiming(edition,surahNumber),get('/surah/'+surahNumber)]).catch(()=>[null,null]);
-    const total=text?.ayahs?.length,timed=(rows||[]).filter(row=>row.ayah>0).sort((a,b)=>a.ayah-b.ayah);
-    // Every ayah must be there once, in order, or the words and voice would part company.
-    if(!total||timed.length!==total||timed.some((row,i)=>row.ayah!==i+1||(i&&row.start<timed[i-1].start)))return null;
-    const audioUrl=wholeUrl(edition,surahNumber);
-    const track=(number,start,end)=>({numberInSurah:number,audioUrl,audioSecondary:[],segmentStartMs:start,segmentEndMs:end});
-    const bismillah=timed[0].start>700&&hasBismillah(surahNumber)?track(0,0,timed[0].start):null;
-    return {surahNumber,bismillah,ayahs:timed.map(row=>track(row.ayah,row.start,row.end)),surahFile:true};
-  }
-  window.QuranData={surahFile,bundled,keepTiming,studioRecitation,studioNote,readyReads,ayahMarks,saveAyahMarks,wholeUrl,rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
+  window.QuranData={bundled,keepTiming,studioRecitation,studioNote,readyReads,ayahMarks,saveAyahMarks,wholeUrl,rememberReciter,surahs,surahsForReciter,verses,recitation,splitBismillah,hasBismillah,BISMILLAH,audioEditions,get availableReciters(){return availableReciters},loadReciters,englishEdition:ENGLISH_EDITION,textEditionForReciter,mushafUrlForReciter};
 })();
