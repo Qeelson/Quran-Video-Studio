@@ -112,12 +112,13 @@
   function khalafPages(host, number) {
     host.innerHTML = '<div class="khalaf-pages"><div class="khalaf-frame"></div><p class="reader-note" role="status"></p></div>';
     const frame = host.querySelector('.khalaf-frame'), note = host.querySelector('p');
-    let page = 0, x = null, y = 0;
+    let page = 0, x = null, y = 0, reciting = '';
+    const shade = () => frame.querySelectorAll('.kh-verse').forEach(r => r.classList.toggle('active', r.dataset.v === reciting));
     const show = n => {
       n = Math.min(604, Math.max(1, Number(n) || 1));
       if (n === page) return;
       page = n; note.textContent = 'Loading page ' + n + '…';
-      window.QuranKhalaf.html(n, arabicName).then(drawing => { if (n === page) { frame.innerHTML = drawing; note.textContent = ''; window.QuranMushaf.fit(frame); } })
+      window.QuranKhalaf.html(n, arabicName).then(drawing => { if (n === page) { frame.innerHTML = drawing; note.textContent = ''; window.QuranMushaf.fit(frame); shade(); } })
         .catch(() => { if (n === page) { frame.innerHTML = ''; note.textContent = 'This page could not be loaded. Check your connection and try another page.'; } });
     };
     frame.addEventListener('touchstart', e => { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
@@ -132,6 +133,7 @@
     let heard = pageOfVerse(number, 1);
     khalafFollow = (surahNumber, ayah) => {
       if (!frame.isConnected || surahNumber !== number) return;
+      reciting = surahNumber + ':' + ayah; shade();
       const next = pageOfVerse(number, ayah || 1);
       if (next !== heard) { heard = next; show(next); }
     };
