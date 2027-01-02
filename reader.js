@@ -512,14 +512,63 @@
     while (levels[last] <= quiet) last--;
     return { start: Math.max(0, first * .02 - .02), end: Math.min(buffer.duration, (last + 1) * .02 + .12) };
   }
+  /* ---------- what has been played stays on the phone ---------- */
+  // Apart from downloads: the oldest played audio makes room when the chosen limit is reached.
+  const HEARD = 'quran-studio-heard', HEARD_INDEX = 'quranStudioHeard';
+  const heardLimit = () => { const mb = profile().heardLimit; return (mb === undefined ? 1024 : Number(mb)) * 1048576; };
+  const heardList = () => { try { return JSON.parse(localStorage.getItem(HEARD_INDEX)) || {}; } catch (e) { return {}; } };
+  const writeHeard = list => { try { localStorage.setItem(HEARD_INDEX, JSON.stringify(list)); } catch (e) {} };
+  async function heardBlob(url) {
+    try {
+      const hit = await (await caches.open(HEARD)).match(url);
+      if (!hit) return null;
+      const list = heardList();
+      if (list[url]) { list[url][1] = Date.now(); writeHeard(list); }
+      return hit.blob();
+    } catch (e) { return null; }
+  }
+  let heardQueue = Promise.resolve();
+  function keepHeard(url, blob) {
+    heardQueue = heardQueue.then(async () => {
+      if (!heardLimit() || !blob.size || blob.size > heardLimit()) return;
+      const store = await caches.open(HEARD);
+      await store.put(url, new Response(blob, { headers: { 'content-type': blob.type || 'audio/mpeg' } }));
+      const list = heardList(); list[url] = [blob.size, Date.now()];
+      await trimHeard(store, list);
+    }).catch(() => {});
+    return heardQueue;
+  }
+  async function trimHeard(store, list) {
+    let total = Object.values(list).reduce((sum, item) => sum + item[0], 0);
+    for (const [url, item] of Object.entries(list).sort((a, b) => a[1][1] - b[1][1])) {
+      if (total <= heardLimit()) break;
+      await store.delete(url); delete list[url]; total -= item[0];
+    }
+    writeHeard(list);
+  }
+  window.QuranHeard = {
+    limit: () => heardLimit() / 1048576,
+    used: () => Object.values(heardList()).reduce((sum, item) => sum + item[0], 0),
+    async setLimit(mb) { save({ heardLimit: mb }); await trimHeard(await caches.open(HEARD), heardList()); },
+    async clear() { await caches.delete(HEARD); writeHeard({}); }
+  };
+  async function downloadAudio(url) {
+    const response = await fetch(url, { mode: 'cors', cache: 'force-cache', signal: AbortSignal.timeout?.(60000) });
+    if (!response.ok) throw new Error('No audio.');
+    const blob = await response.blob();
+    keepHeard(url, blob);
+    return blob;
+  }
+  // Surahs whose single file would not load: they use the ayah files instead.
+  const noSurahFile = new Set();
   // The downloaded files of the Surah being played, so a slow connection cannot interrupt it.
   const files = new Map();
   let filesKey = '';
   function audioFile(url) {
     if (!files.has(url)) {
-      const promise = (url.startsWith('offline:') ? QuranOffline.response(url)
-        : fetch(url, { mode: 'cors', cache: 'force-cache', signal: AbortSignal.timeout?.(60000) }))
-        .then(response => { if (!response.ok) throw new Error('No audio.'); return response.blob(); });
+      const promise = url.startsWith('offline:')
+        ? QuranOffline.response(url).then(response => { if (!response.ok) throw new Error('No audio.'); return response.blob(); })
+        : heardBlob(url).then(blob => blob || downloadAudio(url));
       promise.catch(() => files.delete(url));
       files.set(url, promise);
     }
@@ -706,7 +755,7 @@
     const others = QuranData.availableReciters.filter(r => r.id !== reciterId() && offline.has(r.id, surah)).map(r => r.name);
     return 'This Surah is not saved on this phone for ' + reciterName() + ' (' + count + ' of 114 Surahs saved).' + (others.length ? ' It is saved for ' + others.join(', ') + '.' : ' Download it while connected.');
   }
-  let plainKey = '';
+  let plainKey = '', surahFileKey = '';
   const EARLY_MS = 120;
   async function playPlain(index, time = 0) {
     silence();
@@ -717,6 +766,8 @@
     const urls = [track.audioUrl, ...(track.audioSecondary || [])];
     const failed = async () => {
       if (mine !== run) return;
+      // The single file of the Surah would not load: carry on with the ayah files.
+      if (surahFileKey && surahFileKey === tracksKey) { noSurahFile.add(surahFileKey); surahFileKey = ''; tracksKey = ''; return play(index); }
       wantPlay = false; updatePlayButton();
       const message = audioTrouble('This reciter’s audio could not be loaded. Check your connection or choose another reciter.');
       const found = window.QuranOffline?.has(reciterId(), surah) ? await window.QuranOffline.check(surah, reciterId()) : '';
@@ -725,6 +776,12 @@
     const load = async n => {
       let url = urls[n];
       if (url.startsWith('offline:')) url = URL.createObjectURL(await (await QuranOffline.response(url)).blob());
+      else if (whole.dataset.src !== urls[n] || whole.ended || whole.error) {
+        let blob = await heardBlob(url);
+        // A short Surah is fetched once and kept. A long one starts at once and is kept afterwards.
+        if (!blob && heardLimit() && verses.length <= LONG_SURAH) { status('Loading the Surah…'); blob = await downloadAudio(url).catch(() => null); }
+        if (blob) url = URL.createObjectURL(blob);
+      }
       if (mine !== run) return;
       if (whole.dataset.src !== urls[n] || whole.ended || whole.error) { whole.src = url; whole.dataset.src = urls[n]; }
       const start = timed ? track.segmentStartMs / 1000 : 0;
@@ -741,6 +798,8 @@
     const heard = i => document.dispatchEvent(new CustomEvent('quran:ayah-played', { detail: { surah, ayah: Number(verses[i]?.numberInSurah) || 0 } }));
     const ended = () => {
       if (mine !== run) return;
+      const played = urls[0];
+      if (heardLimit() && !played.startsWith('offline:') && navigator.onLine !== false) heardBlob(played).then(blob => blob || downloadAudio(played)).catch(() => {});
       if (repeatMode === 'ayah') { whole.currentTime = timed ? track.segmentStartMs / 1000 : 0; whole.play(); return; }
       if (repeatMode === 'page' && (timed || index >= pageEnd())) return pagePartDone();
       if (!timed && index + 1 < verses.length) return playPlain(index + 1);
@@ -992,8 +1051,10 @@
       if (tracksKey !== key) {
         // A downloaded Surah plays from the phone, with everything the online player does.
         const result = (timed?.key === key ? timed.pack : await window.QuranOffline?.recitation(surah, reciterId()).catch(() => null))
+          || (!noSurahFile.has(key) && await QuranData.surahFile(surah, reciterId()))
           || await QuranData.recitation(surah, reciterId());
         if (mine !== run) return;
+        surahFileKey = result.surahFile ? key : '';
         const expected = verses.filter(v => Number(v.numberInSurah) > 0).map(v => Number(v.numberInSurah));
         const actual = (result.ayahs || []).map(v => Number(v.numberInSurah));
         if (expected.length !== actual.length || expected.some((number, index) => number !== actual[index])) {

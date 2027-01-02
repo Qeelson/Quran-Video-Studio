@@ -410,6 +410,8 @@
       options($('#app-method'), prayer.methods()); $('#app-method').value = now.method; $('#app-asr').value = String(now.asr);
       $('#app-adjust').innerHTML = prayer.names().map((name, i) => '<label class="setting-row">' + name + '<input type="number" min="-30" max="30" data-adjust="' + i + '" value="' + (Number(now.adjust?.[i]) || 0) + '"></label>').join('');
     }
+    const heard = window.QuranHeard;
+    if (heard) { $('#app-heard').value = String(heard.limit()); $('#app-heard-used').textContent = 'Using ' + Math.round(heard.used() / 1048576) + ' MB now.'; }
     const used = (await navigator.storage?.estimate?.().catch(() => null))?.usage;
     $('#app-storage').textContent = used ? 'Storage used by the app: ' + (used < 1048576 ? 'less than 1' : 'about ' + Math.round(used / 1048576)) + ' MB. Remove downloads under Downloads.' : '';
   }
@@ -421,6 +423,7 @@
     else if (el.id === 'app-riwayah') { window.QuranSettings.setRiwayah(el.value); fill(); }
     else if (el.id === 'app-tajweed') window.QuranTajweed.set(el.checked);
     else if (el.id === 'app-repeat') window.QuranSettings.setRepeat(el.value);
+    else if (el.id === 'app-heard') window.QuranHeard.setLimit(Number(el.value)).then(fill);
     else if (el.id === 'app-method') window.QuranPrayerSettings.set({ method: el.value });
     else if (el.id === 'app-asr') window.QuranPrayerSettings.set({ asr: Number(el.value) });
     else if (el.dataset.adjust !== undefined) {
@@ -429,6 +432,7 @@
     } else return;
     saved();
   });
+  $('#app-heard-clear').addEventListener('click', () => window.QuranHeard.clear().then(() => { fill(); saved(); }));
   $('#app-backup').addEventListener('click', () => $('#backup-toggle')?.click());
 
   const box = $('#about-dialog'), privacy = box && [...box.querySelectorAll('h4')].find(h => h.textContent === 'Your privacy');
