@@ -189,6 +189,7 @@ async function toggleContinuous(mode){
  inlineBasmalahForPreview=range.start===1&&!result.bismillah&&(QuranData.hasBismillah(Number(surahSelect.value))||currentVerses.some(v=>Number(v.numberInSurah)===0));
  const tracks=result.ayahs.filter(x=>x.numberInSurah>=range.start&&x.numberInSurah<=range.end);if(range.start===1&&result.bismillah)tracks.unshift(result.bismillah);
  if(!tracks.length)throw new Error('No recitation tracks found for this selection.');
+ await window.QuranSplit?.load(reciterSelect.value,Number(surahSelect.value));
  await startContinuousPlayback(tracks,mode);
 }
 async function startCanvasPreview(){
