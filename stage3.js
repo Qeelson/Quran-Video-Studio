@@ -180,50 +180,24 @@
       return response.ok ? await response.blob() : null;
     } finally { fs.deleteFile({ path, directory: 'CACHE' }).catch(() => {}); }
   }
-  // The scanned Khalaf Mushaf: 604 pictures, kept in the same store as the other Mushaf pages.
-  const KHALAF_PAGE = n => 'https://archive.org/download/ALAJRE_KHOLFHAMZA/KHOLF_HAMZA-' + n + '.jpg';
-  const khalafKey = n => './khalaf/' + n + '.jpg';
+  // Khalaf an Hamzah pages (khalaf.js), kept in the same store as the other Mushaf pages.
   const isKhalaf = id => !!QuranData.availableReciters.find(r => r.id === id)?.riwayahCodes?.includes('khalaf_an_hamzah');
-  async function khalafSaved() {
-    try {
-      const store = await caches.open(TEXT_CACHE);
-      return (await store.keys()).filter(request => request.url.includes('/khalaf/')).length;
-    } catch (_) { return 0; }
-  }
-  async function khalafPage(n) {
-    try { const hit = await (await caches.open(TEXT_CACHE)).match(khalafKey(n)); if (hit) return URL.createObjectURL(await hit.blob()); } catch (_) {}
-    return KHALAF_PAGE(n);
-  }
+  const khalafSaved = () => window.QuranKhalaf.saved();
   async function downloadKhalaf() {
     if (downloading) return;
-    if (!await QuranAsk('Download the Khalaf Mushaf pages?', '604 pictures, for reading without internet. The size may be large, so use Wi-Fi. No audio is included.', 'Download')) return;
+    if (!await QuranAsk('Download the Khalaf Mushaf pages?', '604 pages for reading without internet. About 5 MB to download and 40 MB on the phone. No audio is included.', 'Download')) return;
     if (downloading) return;
     downloading = true; downloadCancelled = false;
     const buttons = downloadButtons(); buttons.forEach(button => button.disabled = true);
     const report = message => say('#s3-download-progress', message);
-    let lock = null, saved = 0, bytes = 0;
+    let lock = null, saved = 0;
     try {
       try { await navigator.storage?.persist?.(); } catch (_) {}
       try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
-      const store = await caches.open(TEXT_CACHE);
-      let next = 1;
-      const worker = async () => {
-        while (next <= 604 && !downloadCancelled) {
-          const n = next++;
-          let hit = await store.match(khalafKey(n));
-          if (!hit) {
-            let blob = null;
-            try { const response = await fetch(KHALAF_PAGE(n), { signal: AbortSignal.timeout?.(60000) }); if (response.ok) blob = await response.blob(); } catch (_) {}
-            blob ||= await nativeBlob(KHALAF_PAGE(n));
-            if (!blob?.size) throw new Error('Page ' + n + ' could not be downloaded.');
-            await store.put(khalafKey(n), new Response(blob, { headers: { 'Content-Type': 'image/jpeg', 'X-Size': String(blob.size) } }));
-            hit = await store.match(khalafKey(n));
-          }
-          bytes += Number(hit.headers.get('X-Size')) || 0; saved++;
-          report('Downloading ' + Math.floor(saved / 604 * 100) + '% · Khalaf Mushaf page ' + saved + ' of 604 · ' + (bytes / 1048576).toFixed(0) + ' MB so far');
-        }
-      };
-      await Promise.all([worker(), worker(), worker()]);
+      await window.QuranKhalaf.download(done => {
+        saved = done;
+        report('Downloading ' + Math.floor(done / 604 * 100) + '% · Khalaf Mushaf page ' + done + ' of 604');
+      }, () => downloadCancelled);
       report(downloadCancelled ? 'Stopped at ' + saved + ' of 604 Khalaf pages. Tap download again to continue.' : 'All 604 Khalaf Mushaf pages are ready to read without internet.');
     } catch (error) {
       report('Download paused at ' + saved + ' of 604 Khalaf pages: ' + error.message + ' Check your connection and free space, then tap download again to continue.');
@@ -351,7 +325,6 @@
   }
 
   window.QuranOffline = {
-    khalafPage,
     async wholeUrl(surah, reciter) {
       if (!await intact(reciter, surah, true)) return null;
       const key = packs()[reciter]?.[surah]?.tracks?.[0]?.key;
@@ -741,7 +714,7 @@
       if (pages === null && native) note = 'Already in the app';
       else if (pages === null) { note = 'A few MB'; actions = button('data-s3-mushaf', id, 'Download'); }
       else {
-        note = pages >= 604 ? 'Downloaded' : pages ? pages + ' of 604 pages' : id === 'hafs' ? 'About 100 MB' : id === 'tajweed' ? 'Over 100 MB' : '604 pictures · large';
+        note = pages >= 604 ? 'Downloaded' : pages ? pages + ' of 604 pages' : id === 'hafs' ? 'About 100 MB' : id === 'tajweed' ? 'Over 100 MB' : 'About 5 MB';
         if (pages < 604) actions += button('data-s3-mushaf', id, pages ? 'Continue' : 'Download');
         if (pages >= 604 && (id === 'hafs' || id === 'tajweed')) {
           if ((id === 'tajweed') === window.QuranMushaf.colourOn()) note = 'Downloaded \u00b7 in use';
@@ -755,7 +728,7 @@
   async function deleteMushaf(id) {
     if (!await QuranAsk('Delete these Mushaf pages?', 'You can download them again later.', 'Delete')) return;
     if (id === 'hafs' || id === 'tajweed') await window.QuranMushaf.remove(id === 'tajweed');
-    else { const store = await caches.open(TEXT_CACHE); for (const request of await store.keys()) if (request.url.includes('/khalaf/')) await store.delete(request); }
+    else await window.QuranKhalaf.remove();
     await renderDownloads();
   }
   // What each button will save for the reciter and Surah chosen.

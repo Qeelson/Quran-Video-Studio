@@ -536,8 +536,7 @@ body:not(.is-owner) .style-choice[data-style=cinematic]{display:none}
 body:not(.is-owner) .owner-only-row{display:none}
 
 /* Mushaf pages: the whole width, and full screen on a tap. */
-.khalaf-frame{overflow:hidden;width:100%;max-width:640px;margin:0 auto;background:#fff;touch-action:pan-x pan-y}
-.khalaf-frame img{border-radius:0}
+.khalaf-frame{overflow:hidden;width:100%;max-width:640px;margin:0 auto;background:#fffaf1;border-radius:8px;touch-action:pan-x pan-y}
 @media(max-width:640px){.khalaf-pages{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}#reader-view #riwayah-mushaf-fallback{overflow:visible}}
 #page-full-toggle{display:none;position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:8px;z-index:41;width:38px;height:38px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:20px;line-height:1}
 body.page-full #page-full-toggle{display:block}
