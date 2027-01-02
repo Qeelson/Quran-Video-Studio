@@ -137,7 +137,28 @@
   // These are played from the very files that were measured.
   const SAME_FILES=['mishary-alafasy','everyayah-sudais'];
   const tables={};
-  function load(reciter){
+  // One-file recitations with word timing measured on the very same files:
+  // github.com/mwiederrecht/quran-timings (CC BY 4.0), fetched Surah by Surah.
+  const WORDED={'surah:shirazad-taher-hafs':'shirzad-taher-r1'};
+  const WORDED_URL='https://quran.software/timings/v1/recordings/';
+  async function worded(url){
+    let store;
+    try{store=await caches.open('quran-studio-text');const hit=await store.match(url);if(hit)return await hit.json()}catch(error){}
+    const response=await fetch(url,{signal:AbortSignal.timeout?.(15000)});
+    if(!response.ok)throw new Error('timings');
+    try{await store?.put(url,response.clone())}catch(error){}
+    return response.json();
+  }
+  function load(reciter,surah){
+    if(WORDED[reciter]){
+      const key=reciter+':'+Number(surah);
+      if(!(key in tables)){
+        tables[key]=null;
+        load.pending[key]=worded(WORDED_URL+WORDED[reciter]+'/surahs/'+Number(surah)+'.json').then(data=>tables[key]=data)
+          .catch(()=>{delete tables[key];return null});
+      }
+      return load.pending[key];
+    }
     const folder=TIMED[reciter];
     if(!folder)return Promise.resolve(null);
     if(!(folder in tables)){
@@ -158,13 +179,23 @@
     return {from:Math.max(0,heard.indexOf(true))*.05,to:(heard.lastIndexOf(true)+1)*.05};
   }
 
+  // A one-file recitation's words are timed from the start of the file; count them from the verse's start.
+  function fromFile(reciter,surah,ayah,start){
+    const verse=tables[reciter+':'+Number(surah)]?.ayahs?.find(item=>item.ayah===Number(ayah));
+    if(!verse?.words?.length)return null;
+    const times=Array(Math.max(...verse.words.map(word=>word[0]))).fill(null);
+    // Where the reciter goes back over a word, its first time counts.
+    for(const [word,from] of verse.words)times[word-1]??=Math.max(0,from/1000-start);
+    return [...times.map(time=>time===null?-1:Math.round(time*100)),Math.round((verse.end/1000-start)*100)];
+  }
+
   function measured(reciter,surah,ayah,arabic,buffer,start,duration){
-    const row=tables[TIMED[reciter]]?.[surah+':'+ayah];
+    const row=WORDED[reciter]?fromFile(reciter,surah,ayah,start):tables[TIMED[reciter]]?.[surah+':'+ayah];
     if(!row||!(Number(ayah)>0))return null;
     const times=row.slice(0,-1).map(v=>v<0?null:v/100),end=row[row.length-1]/100;
     // Another copy of the recitation must start and end where the measured one does.
-    if(end>duration+.4)return null;
-    if(!SAME_FILES.includes(reciter)){
+    if(end>duration+(WORDED[reciter]?1.5:.4))return null;
+    if(!SAME_FILES.includes(reciter)&&!WORDED[reciter]){
       const heard=voice(buffer,start,duration);
       if(Math.abs(heard.to-end)>1.2||Math.abs(heard.from-(times[0]??0))>.9)return null;
     }
@@ -197,5 +228,5 @@
     return {duration,pauses:pauses(buffer,start,duration).map(p=>p*duration),
       words:measured(reciter,surah,ayah,arabic,buffer,start,duration),manual:corrections(reciter,surah)[ayah]||{}};
   }
-  window.QuranSplit={timed:reciter=>reciter in TIMED,lines,words,translation,schedule,at,pauses,load,timing,corrections,correct};
+  window.QuranSplit={timed:reciter=>reciter in TIMED||reciter in WORDED,lines,words,translation,schedule,at,pauses,load,timing,corrections,correct};
 })();

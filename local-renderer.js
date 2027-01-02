@@ -153,7 +153,7 @@ window.QuranLocalRenderer = {
   const durations=decodedTracks.map(item=>item.duration+this.versePause(item.track));if(durations.some(d=>!Number.isFinite(d)||d<=0))throw new Error('One or more recitation files have invalid durations.');total=durations.reduce((a,b)=>a+b,0);
   const scheduledSources=[];let audioStart=0;
   await document.fonts?.ready;
-  if(options.oneLine)await window.QuranSplit?.load(options.reciterId);
+  if(options.oneLine)await window.QuranSplit?.load(options.reciterId,options.surahNumber);
   const sequence=[...videos.map(element=>({kind:'video',element})),...images.map(element=>({kind:'image',element}))];
   const FX=window.QuranTransitions,choose=FX.director(sequence.map(item=>item.kind)),paint=FX.painter(canvas.width,canvas.height),entrance=FX.words();
   let part={ayah:-1,piece:0},passes=0,lastTime=0,lastIndex=0;
